@@ -37,6 +37,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillCheck;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillFinding;
 import dev.omatheusmesmo.qlawkus.text.Trailing;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.ArchiveSkillReader.ArchivedSkill;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.ArchiveSource;
@@ -227,21 +228,32 @@ public class HttpSkillHub implements SkillHub {
      * {@code MeteredToolExecutor} counts it as {@code outcome=error}.
      */
     @Override
-    public Skill install(String source) {
-        return install(source, null);
+    public Skill install(String source, Set<String> accepted) {
+        return install(source, null, accepted);
     }
 
     @Override
-    public Skill reinstall(String expectedName, String source, SkillCandidate candidate) {
-        return candidate == null ? install(source, expectedName) : installCandidate(candidate, expectedName);
+    public Skill installText(String text, Set<String> accepted) {
+        Skill pasted = SkillMarkdown.parsePasted(text, config.maxSkillBytes());
+        holdWhenFlagged(pasted, Map.of(), null, accepted);
+        return skillStore.save(pasted, SkillCreator.INSTALLED);
     }
 
-    private Skill install(String source, String expectedName) {
+    @Override
+    public Skill reinstall(String expectedName, String source, SkillCandidate candidate, Set<String> accepted) {
+        return candidate == null ? install(source, expectedName, accepted)
+                : installCandidate(candidate, expectedName, accepted);
+    }
+
+    private Skill install(String source, String expectedName, Set<String> accepted) {
         try {
             SkillSource parsed = SkillSourceParser.parse(source);
             Fetched fetched = singleContent(parsed, source.strip());
             return saveWithScripts(SkillMarkdown.parse(fetched.content(), deriveName(parsed, source.strip())),
-                    new SkillOrigin(source.strip(), null, System.currentTimeMillis()), expectedName, fetched.scripts());
+                    new SkillOrigin(source.strip(), null, System.currentTimeMillis()), expectedName, fetched.scripts(),
+                    accepted);
+        } catch (SkillHeldException e) {
+            throw held(e);
         } catch (RuntimeException e) {
             Log.warnf("Skill install failed for source '%s': %s", source, e.getMessage());
             throw e;
@@ -298,16 +310,18 @@ public class HttpSkillHub implements SkillHub {
     }
 
     @Override
-    public Skill installCandidate(SkillCandidate candidate) {
-        return installCandidate(candidate, null);
+    public Skill installCandidate(SkillCandidate candidate, Set<String> accepted) {
+        return installCandidate(candidate, null, accepted);
     }
 
-    private Skill installCandidate(SkillCandidate candidate, String expectedName) {
+    private Skill installCandidate(SkillCandidate candidate, String expectedName, Set<String> accepted) {
         try {
             Fetched fetched = contentOf(candidate);
             return saveWithScripts(SkillMarkdown.parse(fetched.content(), candidate.name()),
                     new SkillOrigin(candidate.source(), candidate.name(), System.currentTimeMillis()), expectedName,
-                    fetched.scripts());
+                    fetched.scripts(), accepted);
+        } catch (SkillHeldException e) {
+            throw held(e);
         } catch (RuntimeException e) {
             Log.warnf("Skill install failed for candidate '%s' from '%s': %s", candidate.name(), candidate.source(),
                     e.getMessage());
@@ -380,17 +394,33 @@ public class HttpSkillHub implements SkillHub {
         return script.content() != null ? script.content() : download(script.location(), config.scripts().maxBytes());
     }
 
+    /** Nothing may be written before this. The owner accepts a content, so another one from the same source is held again. */
+    private void holdWhenFlagged(Skill parsed, Map<String, byte[]> scripts, String source, Set<String> accepted) {
+        SkillContent content = new SkillContent(parsed.name(), parsed.description(), parsed.body(), scripts, source);
+        List<SkillFinding> findings = check.check(content);
+        if (!findings.isEmpty() && !accepted.contains(content.digest())) {
+            throw new SkillHeldException(content, findings);
+        }
+    }
+
+    private static SkillHeldException held(SkillHeldException e) {
+        Log.infof("Skill install held for the owner: %s", e.getMessage());
+        return e;
+    }
+
     /**
      * Saves the skill, records where it came from and writes its scripts. A skill that was not there before
      * is removed again when its scripts cannot be written, so a fresh install is all or nothing; an existing
      * skill keeps the version it had, since the save already replaced it and cannot be undone.
      */
-    private Skill saveWithScripts(Skill parsed, SkillOrigin origin, String expectedName, List<SkillScript> files) {
+    private Skill saveWithScripts(Skill parsed, SkillOrigin origin, String expectedName, List<SkillScript> files,
+            Set<String> accepted) {
         if (expectedName != null && !expectedName.equals(parsed.name())) {
             throw new IllegalArgumentException("Cannot update '" + expectedName + "': the source now names '"
                     + parsed.name() + "'. No skills were changed.");
         }
         Map<String, byte[]> scripts = fetchScripts(files);
+        holdWhenFlagged(parsed, scripts, origin.source(), accepted);
         boolean existed = !scripts.isEmpty() && skillStore.get(parsed.name()).isPresent();
         Skill saved = saveFrom(origin, parsed);
         if (scripts.isEmpty()) {

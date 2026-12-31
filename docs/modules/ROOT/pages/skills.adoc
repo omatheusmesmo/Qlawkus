@@ -227,7 +227,7 @@ When the console and the skill hub are both in the distribution (composition cap
 * *Upload* - choose a SKILL.md, or a `.zip` or `.tar.gz` archive. An archive is listed, then a selection is installed. The upload is read in memory and held to the same caps as a download: `archive.max-bytes` for an archive, `max-skill-bytes` for a SKILL.md.
 * *Installed skills* - each skill with its recorded source and install time. A skill installed from a link or repository offers *Update* (re-fetch from the same source) and *Uninstall*. A pasted skill has no source, so it offers only *Uninstall*. An uploaded skill cannot be fetched again, so it offers *Uninstall* only; upload a newer file to replace it.
 
-Every result states what happened: *Installed*, *Refused* (with the reason), *Over a cap* (the selection exceeds `max-installs-per-call`, or the upload exceeds the upload limit), *Source unreachable* (the host could not be reached), or *Skill hub disabled*. Skill names, descriptions, sources and reasons are shown as text, never as markup.
+Every result states what happened: *Installed*, *Refused* (with the reason), *The check found something* (with the findings, see <<_what_the_check_looks_for,What the check looks for>>), *Over a cap* (the selection exceeds `max-installs-per-call`, or the upload exceeds the upload limit), *Source unreachable* (the host could not be reached), or *Skill hub disabled*. Skill names, descriptions, sources and reasons are shown as text, never as markup.
 
 The panel's per-call cap is `qlawkus.skill-hub.max-installs-per-call` and its upload limit is `qlawkus.skill-hub.archive.max-bytes`; both are shown on the page. An install from the panel is approved by the owner's request, the same as the admin REST endpoints. The panel does not ask for approval in HITL mode.
 
@@ -282,7 +282,18 @@ A preview also reads the text and every script of the skill for things you shoul
 |It borrows a name |Almost the name of a skill that comes with the agent, or "the official skill" of a vendor from an account that is not theirs
 |===
 
-The check knows a list of wordings, and no model is asked. *When it finds nothing, that does not mean the skill is safe.* When it finds something, the skill can still be a good one: a skill that sets up a tool has reasons to write to your home folder. Read the line and decide. A script still waits for your approval each time it runs.
+The check knows a list of wordings, and no model is asked. *When it finds nothing, that does not mean the skill is safe.* When it finds something, the skill can still be a good one: a skill that sets up a tool has reasons to write to your home folder. Read the line and decide. A place such as `scripts/setup.sh:2` is a line of that file; `instructions:3` is the third line after the frontmatter of the `SKILL.md`. A script still waits for your approval each time it runs.
+
+=== When it finds something in a skill you install
+
+The skill is not installed, in `hitl` and in `yolo` alike, until you have seen what was found:
+
+* *When the agent installs or updates it*, you get a request in the chat with the first finding, and the console shows all of them under *Approvals*. The agent only learns what kind of thing was found and in which file and line, never the text of it. In `hitl` this is a second question: the first one comes before the skill is read, when nobody knows yet what is in it.
+* *In the install panel*, the findings are listed with the line of the skill they are in, and *Install anyway* installs it.
+* *Several skills at once*: the others are installed, and each one with a finding waits on its own.
+* *In an archive you import*, the skill is left out and the report says why. Install it from its source to decide. A skill your agent wrote itself is not checked.
+
+Your yes is for the content you were shown. The skill is read again when you approve, and when the text or any script has changed meanwhile nothing is written and you have to ask for it again.
 
 == Safety of every fetch
 
@@ -306,7 +317,7 @@ A residual risk remains: the host is resolved when the request is checked and ag
 
 == Approval
 
-Every install path honors `qlawkus.skill-hub.approval-mode`. In `hitl` the agent's tools do not write on the model's say-so: the platform records an owner approval request (see xref:approvals.adoc[Owner Approvals]) naming the tool and its arguments, and the tool writes only when the owner approves it and the call is released. In `yolo` they write immediately. The admin REST install endpoints do not preview: the request itself is the owner's approval, since the owner is authenticated and posts it directly. They keep every other limit above.
+Every install path honors `qlawkus.skill-hub.approval-mode`. In `hitl` the agent's tools do not write on the model's say-so: the platform records an owner approval request (see xref:approvals.adoc[Owner Approvals]) naming the tool and its arguments, and the tool writes only when the owner approves it and the call is released. In `yolo` they write immediately, except a skill <<_when_it_finds_something_in_a_skill_you_install,the check finds something in>>. The admin REST install endpoints do not preview: the request itself is the owner's approval, since the owner is authenticated and posts it directly. They keep every other limit above, and answer `409` with `"kind": "flagged"`, the findings and a `digest` for a skill the check finds something in. Sending the same request again with `?accepted=<digest>` installs that content; repeat the parameter for several skills.
 
 == Where skills come from later
 
@@ -344,7 +355,7 @@ Chat attachments on Discord and Telegram are not part of this release. The conso
 
 [IMPORTANT]
 ====
-The extension defaults to `hitl`, but the reference `app` ships `yolo` - so a stock build installs a skill the moment the agent asks for one. Set `SKILL_HUB_APPROVAL_MODE=hitl` (or `qlawkus.skill-hub.approval-mode=hitl`) to be asked first, through the owner approvals queue (chat commands, Telegram and Discord buttons, the admin API and the console).
+The extension defaults to `hitl`, but the reference `app` ships `yolo` - so a stock build installs a skill the moment the agent asks for one, unless the check finds something in it. Set `SKILL_HUB_APPROVAL_MODE=hitl` (or `qlawkus.skill-hub.approval-mode=hitl`) to be asked first, through the owner approvals queue (chat commands, Telegram and Discord buttons, the admin API and the console).
 ====
 
 All settings live under `qlawkus.skill-hub.*`: `enabled`, `base-url`, `well-known-hosts`, `approval-mode`, `max-results`, `request-timeout`, `max-installs-per-call`, `max-skill-bytes`, `archive.max-bytes`, `archive.max-entries`, `archive.max-expanded-bytes`, `scripts.enabled`, `scripts.max-bytes`, `publish.enabled` and `publish.dir`. Publishing is opt-in (`publish.enabled=false` by default). The install panel adds no settings of its own.

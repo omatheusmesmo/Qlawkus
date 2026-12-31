@@ -7,8 +7,8 @@ import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 /**
  * One thing in a skill the owner should see before it is installed.
  *
- * @param file {@code name}, {@code description}, {@code SKILL.md} or {@code scripts/<path>}
- * @param line the first line of it in that file, from 1; in {@code SKILL.md} counted from the first line of the steps
+ * @param file {@code name}, {@code description}, {@code instructions} or {@code scripts/<path>}
+ * @param line the first line of it in that file, from 1; the instructions start after the frontmatter
  * @param excerpt that line, for a person: what cannot be seen is spelled out, and it is never longer than
  *        {@value #MAX_EXCERPT} characters. Someone else wrote it, so it does not go to the model outside a frame.
  */

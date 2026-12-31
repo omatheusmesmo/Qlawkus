@@ -16,7 +16,8 @@ public interface ApprovalGate {
 
     /**
      * Records an {@link OwnerAction} as pending and tells the owner how to decide it. Used by the owner's
-     * own frontends, never by a tool call. Empty when the queue is full.
+     * own frontends, never by a tool call. Empty when the queue is full. The same action with the same
+     * arguments from the same chat is one request while it waits.
      *
      * @return the id of the pending request
      */

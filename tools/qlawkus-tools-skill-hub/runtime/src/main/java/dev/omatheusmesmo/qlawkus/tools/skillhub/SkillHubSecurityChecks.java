@@ -22,7 +22,7 @@ class SkillHubSecurityChecks implements SecurityChecks {
     @Override
     public List<SecurityCheck> checks() {
         return List.of(new SecurityCheck("skill-install-unreviewed", SecurityCheck.Level.HIGH,
-                "The agent installs skills from the internet without showing them to you.",
+                "The agent installs skills from the internet without showing them to you, unless its check finds something.",
                 "Set qlawkus.skill-hub.approval-mode=hitl",
                 List.of("qlawkus.skill-hub.enabled", "qlawkus.skill-hub.approval-mode"),
                 () -> SecurityCheck.when(
