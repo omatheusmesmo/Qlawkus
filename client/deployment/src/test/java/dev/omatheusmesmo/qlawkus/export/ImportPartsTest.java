@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,6 +62,7 @@ import dev.omatheusmesmo.qlawkus.store.markdown.ScheduledTaskJson;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskRestoreReport;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** What each part does with what the agent already has, over the stores on files. */
@@ -211,6 +213,57 @@ class ImportPartsTest {
         var scripts = skills.scriptsOf("deploy").orElseThrow();
         assertTrue(scripts.installed());
         assertEquals("bin/run.sh", scripts.names());
+    }
+
+    @Test
+    void aSkillThatWasChangedSinceItsInstallComesBackAsItWasWithANote() throws IOException {
+        SkillStore from = skills();
+        from.save(new Skill("same", "Same", "1. Run a.sh"), SkillCreator.INSTALLED);
+        from.saveScripts("same", Map.of("a.sh", "echo a".getBytes(StandardCharsets.UTF_8)), "example/skills");
+        from.save(new Skill("edited", "Edited", "1. Run a.sh"), SkillCreator.INSTALLED);
+        from.saveScripts("edited", Map.of("a.sh", "echo a".getBytes(StandardCharsets.UTF_8)), "example/skills");
+        Files.writeString(from.scriptsOf("edited").orElseThrow().dir().resolve("a.sh"), "echo edited");
+        Map<String, String> written = new LinkedHashMap<>();
+        new SkillsExport(from).write(new CollectedEntries(written));
+        String[] entries = written.entrySet().stream()
+                .flatMap(entry -> Stream.of("skills/" + entry.getKey(), entry.getValue())).toArray(String[]::new);
+        from.delete("same");
+        from.delete("edited");
+
+        Map<String, String> notes = new LinkedHashMap<>();
+        try (ImportSource source = ImportSource.open(Archives.of(root, entries), ImportSource.Limits.DEFAULT)) {
+            for (ImportItem item : skillsImport(from).plan(ImportEntries.of(source, "skills"), ImportMode.ADD)) {
+                item.change().run();
+                notes.put(item.name(), String.valueOf(item.note()));
+            }
+        }
+
+        assertEquals(Map.of("same", "null", "edited", "changed since its install: changed scripts/a.sh"), notes);
+        assertEquals("echo edited", Files.readString(from.scriptsOf("edited").orElseThrow().dir().resolve("a.sh")));
+        assertTrue(from.changesSinceInstall("edited").orElseThrow().isEmpty(), "what was restored is the new start");
+    }
+
+    private record CollectedEntries(Map<String, String> entries) implements ExportSink {
+
+        @Override
+        public void text(String name, String content) {
+            entries.put(name, content);
+        }
+
+        @Override
+        public void file(String name, byte[] content) {
+            entries.put(name, new String(content, StandardCharsets.UTF_8));
+        }
+
+        @Override
+        public void json(String name, JsonNode content) {
+            entries.put(name, content.toString());
+        }
+
+        @Override
+        public void jsonLines(String name, List<? extends JsonNode> documents) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     @Test

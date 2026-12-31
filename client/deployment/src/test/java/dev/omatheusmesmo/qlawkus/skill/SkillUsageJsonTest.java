@@ -25,7 +25,7 @@ class SkillUsageJsonTest {
         Map<String, SkillUsage> usage = new LinkedHashMap<>();
         usage.put("deploy", new SkillUsage(1_700_000_000_000L, 7, SkillState.STALE, true,
                 new SkillOrigin("owner/repo", "deploy-skill", 1_690_000_000_000L), SkillCreator.INSTALLED,
-                1_690_000_000_000L));
+                1_690_000_000_000L, Map.of("SKILL.md", "sha256:ab", "scripts/run.sh", "sha256:cd")));
         usage.put("waiting", SkillUsage.created(SkillCreator.LEARNED, SkillState.PROPOSED, 1_700_000_000_000L));
         usage.put("plain", SkillUsage.initial());
 
@@ -35,7 +35,7 @@ class SkillUsageJsonTest {
     @Test
     void theWrittenJsonCarriesEveryRecordComponent() throws Exception {
         SkillUsage full = new SkillUsage(1L, 2, SkillState.ARCHIVED, true, new SkillOrigin("s", "c", 3L), SkillCreator.AGENT,
-                4L);
+                4L, Map.of());
 
         String json = SkillUsageJson.write(Map.of("skill", full));
 
@@ -57,9 +57,10 @@ class SkillUsageJsonTest {
         Map<String, SkillUsage> read = SkillUsageJson.read(legacy);
 
         assertEquals(new SkillUsage(5, 2, SkillState.ACTIVE, false, new SkillOrigin("owner/repo", null, 9),
-                SkillCreator.UNKNOWN, 0L),
+                SkillCreator.UNKNOWN, 0L, Map.of()),
                 read.get("deploy"));
-        assertEquals(new SkillUsage(0, 0, SkillState.ARCHIVED, true, null, SkillCreator.UNKNOWN, 0L), read.get("old"));
+        assertEquals(new SkillUsage(0, 0, SkillState.ARCHIVED, true, null, SkillCreator.UNKNOWN, 0L, Map.of()),
+                read.get("old"));
     }
 
     @Test

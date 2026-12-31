@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
@@ -22,8 +23,9 @@ public class SkillInstallPage {
 
     private static final long KIB = 1024;
 
+    /** @param files how the files compare with the installed ones, or {@code null} when nobody recorded those */
     public record InstalledSkill(String name, String description, String source, String installedAt,
-            boolean updatable) {
+            boolean updatable, String files, boolean changed) {
     }
 
     public record Model(List<InstalledSkill> installed, int maxInstalls, long uploadLimit, long uploadLimitKib) {
@@ -49,6 +51,9 @@ public class SkillInstallPage {
         String installedAt = origin.map(recorded -> Instant.ofEpochMilli(recorded.installedEpochMs()).toString())
                 .orElse(null);
         boolean updatable = origin.map(SkillUpdates::fetchable).orElse(false);
-        return new InstalledSkill(summary.name(), summary.description(), source, installedAt, updatable);
+        Optional<SkillChanges> changes = skillStore.changesSinceInstall(summary.name());
+        String files = changes.map(found -> found.isEmpty() ? "as they were installed" : found.describe()).orElse(null);
+        return new InstalledSkill(summary.name(), summary.description(), source, installedAt, updatable, files,
+                changes.filter(found -> !found.isEmpty()).isPresent());
     }
 }

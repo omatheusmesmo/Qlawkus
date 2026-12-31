@@ -29,6 +29,7 @@ import org.mockito.ArgumentCaptor;
 
 import dev.omatheusmesmo.qlawkus.config.SkillScriptsConfig;
 import dev.omatheusmesmo.qlawkus.dto.CommandResult;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillUses;
@@ -144,6 +145,30 @@ class SkillScriptToolTest {
         CommandResult result = tool.runInstalledSkillScript("triage", "run.sh", null, null);
 
         assertEquals(0, result.exitCode());
+    }
+
+    @Test
+    void anInstalledScriptRunsOnlyWhileTheScriptsAreTheInstalledOnes() {
+        skillHasScripts(true);
+        for (SkillChanges changes : List.of(changes(List.of("scripts/run.sh"), List.of()),
+                changes(List.of("scripts/lib/util.sh"), List.of()), changes(List.of(), List.of("scripts/run.sh")))) {
+            when(skills.changesSinceInstall("triage")).thenReturn(Optional.of(changes));
+
+            CommandResult refused = tool.runInstalledSkillScript("triage", "run.sh", null, null);
+
+            assertEquals(ShellTool.SECURITY_BLOCK_EXIT_CODE, refused.exitCode());
+            assertTrue(refused.stderr().contains(changes.describe()), refused.stderr());
+        }
+        verify(shell, never()).runCommand(anyString(), any(), any());
+        for (SkillChanges changes : List.of(changes(List.of(), List.of()), changes(List.of("SKILL.md"), List.of()),
+                changes(List.of(), List.of("scripts/out.log")))) {
+            when(skills.changesSinceInstall("triage")).thenReturn(Optional.of(changes));
+            assertEquals(0, tool.runInstalledSkillScript("triage", "./run.sh", null, null).exitCode(), changes.toString());
+        }
+    }
+
+    private static SkillChanges changes(List<String> changed, List<String> added) {
+        return new SkillChanges(added, changed, List.of());
     }
 
     @Test

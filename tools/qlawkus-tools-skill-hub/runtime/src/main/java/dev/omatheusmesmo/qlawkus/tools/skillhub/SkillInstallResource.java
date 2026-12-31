@@ -78,12 +78,15 @@ public class SkillInstallResource {
     private final SkillHub skillHub;
     private final SkillStore skillStore;
     private final SkillHubConfig config;
+    private final InstalledFiles installedFiles;
 
     @Inject
-    public SkillInstallResource(SkillHub skillHub, SkillStore skillStore, SkillHubConfig config) {
+    public SkillInstallResource(SkillHub skillHub, SkillStore skillStore, SkillHubConfig config,
+            InstalledFiles installedFiles) {
         this.skillHub = skillHub;
         this.skillStore = skillStore;
         this.config = config;
+        this.installedFiles = installedFiles;
     }
 
     @POST
@@ -164,6 +167,15 @@ public class SkillInstallResource {
                 throw new IllegalArgumentException("Name the installed skill to update.");
             }
             SkillUpdates.refresh(skillHub, skillStore, name.strip(), Set.copyOf(accepted));
+            return Response.noContent().build();
+        });
+    }
+
+    @POST
+    @Path("/accept/{name}")
+    public Response accept(@PathParam("name") String name, @RestQuery List<String> accepted) {
+        return attempt(() -> {
+            installedFiles.accept(name.strip(), Set.copyOf(accepted));
             return Response.noContent().build();
         });
     }

@@ -879,6 +879,10 @@ They do not make the instance degraded, because nothing is broken. The xref:cons
 |The skill hub is on and `qlawkus.skill-hub.approval-mode` is `yolo`, as the reference distribution ships it.
 |High
 
+|[[security-skill-files-changed]]`skill-files-changed`
+|The files of an installed skill are not the ones that were installed. See xref:skills.adoc#_files_that_change_after_the_install[Files that change after the install].
+|High
+
 |[[security-mcp-configure-unreviewed]]`mcp-configure-unreviewed`
 |`qlawkus.mcp.approval-mode` is `yolo`.
 |High

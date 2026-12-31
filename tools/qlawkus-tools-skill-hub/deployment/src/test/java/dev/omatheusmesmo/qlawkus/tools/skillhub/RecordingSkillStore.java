@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
@@ -23,10 +24,16 @@ class RecordingSkillStore implements SkillStore {
     final Map<String, String> scriptSources = new LinkedHashMap<>();
     boolean failScripts;
     boolean keepsNoOrigin;
+    SkillChanges changes;
 
     @Override
     public List<SkillSummary> index() {
         return saved.values().stream().map(s -> new SkillSummary(s.name(), s.description())).toList();
+    }
+
+    @Override
+    public Optional<SkillChanges> changesSinceInstall(String name) {
+        return Optional.ofNullable(changes);
     }
 
     @Override

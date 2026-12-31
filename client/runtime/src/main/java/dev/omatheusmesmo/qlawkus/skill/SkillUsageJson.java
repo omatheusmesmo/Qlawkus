@@ -2,6 +2,8 @@ package dev.omatheusmesmo.qlawkus.skill;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -59,6 +61,8 @@ final class SkillUsageJson {
             originNode.put("candidate", origin.candidate());
             originNode.put("installedEpochMs", origin.installedEpochMs());
         }
+        ObjectNode files = node.putObject("files");
+        new TreeMap<>(value.files()).forEach(files::put);
         return node;
     }
 
@@ -70,7 +74,12 @@ final class SkillUsageJson {
                 node.path("pinned").asBoolean(false),
                 origin(node.path("origin")),
                 SkillCreator.valueOf(node.path("creator").asText(SkillCreator.UNKNOWN.name())),
-                node.path("createdEpochMs").asLong(0L));
+                node.path("createdEpochMs").asLong(0L),
+                files(node.path("files")));
+    }
+
+    private static Map<String, String> files(JsonNode node) {
+        return node.properties().stream().collect(Collectors.toMap(Map.Entry::getKey, file -> file.getValue().asString("")));
     }
 
     private static SkillState state(JsonNode node) {

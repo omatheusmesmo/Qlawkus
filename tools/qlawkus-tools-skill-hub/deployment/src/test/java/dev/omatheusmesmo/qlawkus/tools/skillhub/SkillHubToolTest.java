@@ -23,6 +23,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillFinding;
@@ -381,6 +382,12 @@ class SkillHubToolTest {
 
         assertTrue(listing.contains("foo") && listing.contains("acme/foo"), listing);
         assertTrue(listing.contains("bar") && listing.contains("no recorded source"), listing);
+        assertFalse(listing.contains("since the install"), listing);
+
+        store.changes = new SkillChanges(List.of(), List.of("scripts/run.sh"), List.of());
+
+        assertTrue(tool.listSkillSources().contains("- foo - from acme/foo, installed 2023-11-14T22:13:20Z; "
+                + "since the install: changed scripts/run.sh"), tool.listSkillSources());
     }
 
     @Test

@@ -1,11 +1,12 @@
 package dev.omatheusmesmo.qlawkus.export;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -47,9 +48,8 @@ class SkillsExport implements ExportPart {
             sink.text(info.name() + "/SKILL.md", SkillFrontmatter.render(skill.get()));
             Optional<SkillScripts> scripts = skills.scriptsOf(info.name());
             if (scripts.isPresent()) {
-                for (Path script : scripts.get().files()) {
-                    sink.file(info.name() + "/scripts/" + script.toString().replace(File.separatorChar, '/'),
-                            Files.readAllBytes(scripts.get().dir().resolve(script)));
+                for (Map.Entry<String, Path> script : scripts.get().byPath().entrySet()) {
+                    sink.file(info.name() + "/" + SkillStore.SCRIPTS + script.getKey(), Files.readAllBytes(script.getValue()));
                 }
             }
             describe(index.putObject(info.name()), info);
@@ -63,6 +63,11 @@ class SkillsExport implements ExportPart {
         node.put("state", info.state().name()).put("creator", info.creator().name()).put("pinned", info.pinned())
                 .put("uses", info.uses()).put("createdAt", text(info.createdAt()))
                 .put("lastActiveAt", text(info.lastActiveAt()));
+        Map<String, String> installed = skills.installedFiles(info.name());
+        if (!installed.isEmpty()) {
+            ObjectNode files = node.putObject("installedFiles");
+            new TreeMap<>(installed).forEach(files::put);
+        }
         skills.originOf(info.name()).ifPresent(origin -> describe(node.putObject("origin"), origin));
     }
 

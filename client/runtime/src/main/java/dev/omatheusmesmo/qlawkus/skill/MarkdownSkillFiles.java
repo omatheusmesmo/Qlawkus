@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.skill;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -13,6 +14,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +24,7 @@ import java.util.stream.Stream;
 
 import dev.langchain4j.skills.FileSystemSkill;
 import dev.langchain4j.skills.FileSystemSkillLoader;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillDigests;
 import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
 import io.quarkus.logging.Log;
 
@@ -30,13 +33,15 @@ import io.quarkus.logging.Log;
  * {@code <root>/<name>/SKILL.md}. All roots are read (first occurrence of a name wins); writes go
  * to the first root only (the owned, writable one). Usage telemetry and lifecycle state live in a
  * sidecar {@code .qlawkus-usage.json} in the owned root, keeping the SKILL.md content clean and
- * portable. Reused by {@link MarkdownSkillStore} and the hybrid backend.
+ * portable. Reused by {@link MarkdownSkillStore} and the hybrid backend. The sidecar is read and written whole, so every
+ * method that changes it holds the lock of this object.
  */
 public class MarkdownSkillFiles {
 
     private static final String SKILL_FILE = "SKILL.md";
     private static final String SCRIPTS_DIR = "scripts";
     private static final String USAGE_FILE = ".qlawkus-usage.json";
+    private static final String UNREADABLE = "unreadable";
 
     private final List<Path> roots;
 
@@ -102,12 +107,12 @@ public class MarkdownSkillFiles {
 
     public Skill save(Skill skill, SkillCreator creator) {
         return write(skill, SkillUsage.created(creator, SkillState.ACTIVE, System.currentTimeMillis()),
-                known -> known.savedBy(creator));
+                known -> known.savedBy(creator), creator == SkillCreator.INSTALLED);
     }
 
     public Skill learn(Skill skill) {
         return write(skill, SkillUsage.created(SkillCreator.LEARNED, SkillState.PROPOSED, System.currentTimeMillis()),
-                SkillUsage::improved);
+                SkillUsage::improved, false);
     }
 
     /** What is recorded of a skill that is there. */
@@ -115,7 +120,7 @@ public class MarkdownSkillFiles {
         return readUsage().getOrDefault(name, SkillUsage.initial());
     }
 
-    private Skill write(Skill skill, SkillUsage asNew, UnaryOperator<SkillUsage> asKnown) {
+    private synchronized Skill write(Skill skill, SkillUsage asNew, UnaryOperator<SkillUsage> asKnown, boolean installed) {
         if (skill.name() == null || skill.name().isBlank()) {
             throw new IllegalArgumentException("Skill name must not be blank");
         }
@@ -131,13 +136,75 @@ public class MarkdownSkillFiles {
             throw new UncheckedIOException("Failed to save skill " + skill.name(), e);
         }
         Map<String, SkillUsage> usage = readUsage();
-        usage.put(skill.name(),
-                known ? asKnown.apply(usage.getOrDefault(skill.name(), SkillUsage.initial())) : asNew);
+        SkillUsage before = usage.getOrDefault(skill.name(), SkillUsage.initial());
+        SkillUsage after = known ? asKnown.apply(before)
+                : Files.isDirectory(dir.resolve(SCRIPTS_DIR)) ? asNew.withFiles(before.files()) : asNew;
+        usage.put(skill.name(), installed ? withText(skill.name(), after) : after);
         writeUsage(usage);
         return skill;
     }
 
-    public void recordOrigin(String name, SkillOrigin origin) {
+    private SkillUsage withText(String name, SkillUsage usage) {
+        Map<String, String> files = new HashMap<>(usage.files());
+        get(name).ifPresent(saved -> files.put(SkillStore.TEXT, SkillDigests.ofText(saved)));
+        return usage.withFiles(files);
+    }
+
+    public Map<String, String> installedFiles(String name) {
+        return readUsage().getOrDefault(name, SkillUsage.initial()).files();
+    }
+
+    public Optional<SkillChanges> changesSinceInstall(String name) {
+        Map<String, String> installed = installedFiles(name);
+        Loaded loaded = installed.isEmpty() ? null : loadAll().get(name);
+        if (loaded == null) {
+            return Optional.empty();
+        }
+        Map<String, String> now = scriptDigests(loaded);
+        if (installed.containsKey(SkillStore.TEXT)) {
+            now.put(SkillStore.TEXT, SkillDigests.ofText(loaded.skill()));
+        }
+        return Optional.of(SkillChanges.between(installed, now));
+    }
+
+    public synchronized boolean acceptFiles(String name) {
+        Loaded loaded = loadAll().get(name);
+        if (loaded == null) {
+            return false;
+        }
+        Map<String, String> now = scriptDigests(loaded);
+        now.put(SkillStore.TEXT, SkillDigests.ofText(loaded.skill()));
+        Map<String, SkillUsage> usage = readUsage();
+        usage.put(name, usage.getOrDefault(name, SkillUsage.initial()).withFiles(now));
+        writeUsage(usage);
+        return true;
+    }
+
+    private static Map<String, String> scriptDigests(Loaded loaded) {
+        Path dir = loaded.file().getParent().resolve(SCRIPTS_DIR);
+        Map<String, String> digests = new HashMap<>();
+        if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
+            return digests;
+        }
+        try {
+            new SkillScripts(dir, true).byPath()
+                    .forEach((path, script) -> digests.put(SkillStore.SCRIPTS + path, digest(script)));
+        } catch (IOException | UncheckedIOException e) {
+            Log.warnf(e, "Failed to list the scripts of skill %s, so they count as changed", loaded.skill().name());
+        }
+        return digests;
+    }
+
+    private static String digest(Path script) {
+        try {
+            return SkillDigests.of(Files.readAllBytes(script));
+        } catch (IOException e) {
+            Log.warnf(e, "Failed to read %s, so it counts as changed", script);
+            return UNREADABLE;
+        }
+    }
+
+    public synchronized void recordOrigin(String name, SkillOrigin origin) {
         if (!loadAll().containsKey(name)) {
             return;
         }
@@ -160,11 +227,12 @@ public class MarkdownSkillFiles {
         if (!Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)) {
             return Optional.empty();
         }
-        boolean installed = Files.isRegularFile(dir.resolve(SkillScripts.INSTALLED_MARKER), LinkOption.NOFOLLOW_LINKS);
+        boolean installed = Files.isRegularFile(dir.resolve(SkillScripts.INSTALLED_MARKER), LinkOption.NOFOLLOW_LINKS)
+                || readUsage().getOrDefault(name, SkillUsage.initial()).hasInstalledScripts();
         return Optional.of(new SkillScripts(dir, installed));
     }
 
-    public boolean saveScripts(String name, Map<String, byte[]> scripts, String source) {
+    public synchronized boolean saveScripts(String name, Map<String, byte[]> scripts, String source) {
         Path scriptsDir = ownedRoot().resolve(sanitize(name)).resolve(SCRIPTS_DIR);
         Map<Path, byte[]> targets = new LinkedHashMap<>();
         for (Map.Entry<String, byte[]> script : scripts.entrySet()) {
@@ -173,6 +241,7 @@ public class MarkdownSkillFiles {
         try {
             deleteTree(scriptsDir);
             if (targets.isEmpty()) {
+                recordScripts(name, Map.of());
                 return true;
             }
             Files.createDirectories(scriptsDir);
@@ -182,11 +251,24 @@ public class MarkdownSkillFiles {
                 Files.write(target.getKey(), target.getValue());
                 makeExecutable(target.getKey());
             }
+            recordScripts(name, targets);
             Log.infof("Skill scripts saved: %s (%d files)", name, targets.size());
             return true;
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to save scripts of skill " + name, e);
         }
+    }
+
+    private void recordScripts(String name, Map<Path, byte[]> targets) {
+        Path skillDir = ownedRoot().resolve(sanitize(name));
+        Map<String, SkillUsage> usage = readUsage();
+        SkillUsage current = usage.getOrDefault(name, SkillUsage.initial());
+        Map<String, String> files = new HashMap<>(current.files());
+        files.keySet().removeIf(file -> file.startsWith(SkillStore.SCRIPTS));
+        targets.forEach((target, content) -> files.put(
+                skillDir.relativize(target).toString().replace(File.separatorChar, '/'), SkillDigests.of(content)));
+        usage.put(name, current.withFiles(files));
+        writeUsage(usage);
     }
 
     private static Path scriptTarget(Path scriptsDir, String relative) {
@@ -229,7 +311,7 @@ public class MarkdownSkillFiles {
         });
     }
 
-    public boolean delete(String name) {
+    public synchronized boolean delete(String name) {
         Path dir = ownedRoot().resolve(sanitize(name));
         try {
             boolean removed = Files.deleteIfExists(dir.resolve(SKILL_FILE));
@@ -255,7 +337,7 @@ public class MarkdownSkillFiles {
         }
     }
 
-    public void recordUse(String name, int promoteAfterUses) {
+    public synchronized void recordUse(String name, int promoteAfterUses) {
         if (!loadAll().containsKey(name)) {
             return;
         }
@@ -266,7 +348,7 @@ public class MarkdownSkillFiles {
     }
 
     /** Makes a proposal an active skill. Returns {@code false} when there is no proposal with that name. */
-    public boolean accept(String name) {
+    public synchronized boolean accept(String name) {
         Map<String, SkillUsage> usage = readUsage();
         SkillUsage current = usage.get(name);
         if (current == null || current.state() != SkillState.PROPOSED || !loadAll().containsKey(name)) {
@@ -278,7 +360,7 @@ public class MarkdownSkillFiles {
     }
 
     /** Deletes the proposals nobody used, improved or pinned for {@code days}, and returns how many. */
-    public int expireProposals(int days) {
+    public synchronized int expireProposals(int days) {
         Map<String, SkillUsage> usage = readUsage();
         Instant limit = Instant.now().minus(Duration.ofDays(days));
         List<String> expired = loadAll().values().stream().filter(loaded -> {
@@ -291,7 +373,7 @@ public class MarkdownSkillFiles {
         return expired.size();
     }
 
-    public boolean setPinned(String name, boolean pinned) {
+    public synchronized boolean setPinned(String name, boolean pinned) {
         if (!loadAll().containsKey(name)) {
             return false;
         }
@@ -302,7 +384,7 @@ public class MarkdownSkillFiles {
         return true;
     }
 
-    public boolean setArchived(String name, boolean archived) {
+    public synchronized boolean setArchived(String name, boolean archived) {
         Map<String, SkillUsage> usage = readUsage();
         SkillUsage current = usage.getOrDefault(name, SkillUsage.initial());
         if (!loadAll().containsKey(name) || current.state() == SkillState.PROPOSED || archived && current.pinned()) {
@@ -313,7 +395,7 @@ public class MarkdownSkillFiles {
         return true;
     }
 
-    public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
+    public synchronized int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         Map<String, Loaded> skills = loadAll();
         Map<String, SkillUsage> usage = readUsage();
         long now = System.currentTimeMillis();

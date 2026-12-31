@@ -13,6 +13,11 @@ import java.util.Optional;
  */
 public interface SkillStore {
 
+    /** How the files of a skill are named where they are recorded: this one, or {@link #SCRIPTS} and the path of a script. */
+    String TEXT = "SKILL.md";
+
+    String SCRIPTS = "scripts/";
+
     /**
      * The skill index (name + description only) used for prompt injection. Excludes
      * {@link SkillState#ARCHIVED} and {@link SkillState#PROPOSED} skills so the prompt stays compact; both remain
@@ -115,6 +120,28 @@ public interface SkillStore {
      * written. Throws {@link IllegalArgumentException} for a path that would leave the scripts folder.
      */
     default boolean saveScripts(String name, Map<String, byte[]> files, String source) {
+        return false;
+    }
+
+    /** The recorded files of a skill that came from outside, each path with its digest, or empty when nobody recorded them. */
+    default Map<String, String> installedFiles(String name) {
+        return Map.of();
+    }
+
+    /**
+     * How the files of a skill that came from outside differ from the ones that were installed, or empty when nobody
+     * recorded them: a skill of the agent or of the owner, one from an older release, or a backend that keeps no files. An
+     * edit made through this store is not a change. Reads and hashes every file, so never ask it for each turn.
+     */
+    default Optional<SkillChanges> changesSinceInstall(String name) {
+        return Optional.empty();
+    }
+
+    /**
+     * Takes the files of a skill as they are now for the installed ones. Only the owner decides that. Returns {@code false}
+     * when there is no such skill or the backend keeps no files.
+     */
+    default boolean acceptFiles(String name) {
         return false;
     }
 

@@ -113,7 +113,7 @@
   }
 
   /* What the check found, and the way to install it anyway: the same request with the digests of what is shown here. */
-  function showFlagged(form, body, request, onInstalled) {
+  function showFlagged(form, body, request, onInstalled, label) {
     var installed = body.installed || [];
     if (installed.length > 0) {
       refreshInstalled();
@@ -124,7 +124,7 @@
     body.skills.forEach(function (skill) {
       details.append(flaggedSkill(skill));
     });
-    var anyway = element("button", "btn btn-danger btn-sm", "Install anyway");
+    var anyway = element("button", "btn btn-danger btn-sm", label || "Install anyway");
     anyway.type = "button";
     anyway.addEventListener("click", function () {
       run(form, "Installing...", request, onInstalled, body.skills.map(function (skill) {
@@ -306,6 +306,9 @@
         row.remove();
       }
     }
+    if (event.detail.successful && element && element.hasAttribute && element.hasAttribute("data-refresh-installed")) {
+      refreshInstalled();
+    }
     if (event.detail.xhr && event.detail.xhr.status === 409 && element) {
       setTimeout(showFlaggedUpdate, 0, element, event.detail.xhr.responseText);
     }
@@ -329,6 +332,6 @@
     }, function () {
       show("result-ok", button.getAttribute("data-ok"));
       refreshInstalled();
-    });
+    }, button.getAttribute("data-anyway"));
   }
 })();
