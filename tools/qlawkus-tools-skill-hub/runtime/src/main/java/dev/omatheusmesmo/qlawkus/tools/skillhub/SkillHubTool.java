@@ -24,6 +24,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillFinding;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.Toolkit;
@@ -59,6 +60,8 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
 
     private static final String NOT_APPROVED = "Nothing was written: this change needs the owner's approval, which the platform asks for. Do not "
             + "retry; tell the owner it is waiting.";
+
+    private static final int SHOWN_FINDINGS = 10;
 
     private final SkillHub skillHub;
     private final SkillStore skillStore;
@@ -173,8 +176,19 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
                 + (preview.scripts().isEmpty() ? "" : "\nScripts: " + String.join(", ", preview.scripts())));
         String said = "Nothing was installed. " + (preview.scripts().isEmpty() ? "It has no scripts."
                 : "It has " + preview.scripts().size()
-                        + " script file(s), named at the end of its steps. Read them with script.");
+                        + " script file(s), named at the end of its steps. Read them with script.")
+                + standsOut(preview.findings());
         return UntrustedFrame.render("remote-skill", source.strip(), said, text, UntrustedFrame.MAX_CHARS);
+    }
+
+    /** The places only: what is written there is in the block, where the model reads it as the words of someone else. */
+    private static String standsOut(List<SkillFinding> findings) {
+        if (findings.isEmpty()) {
+            return " The check found nothing it knows, which does not mean the skill is safe.";
+        }
+        return " Tell the owner what stands out before you suggest to install it: "
+                + findings.stream().limit(SHOWN_FINDINGS).map(SkillFinding::place).collect(Collectors.joining("; "))
+                + (findings.size() > SHOWN_FINDINGS ? "; and " + (findings.size() - SHOWN_FINDINGS) + " more" : "") + ".";
     }
 
     private static String given(String optional) {

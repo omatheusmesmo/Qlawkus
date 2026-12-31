@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Read-only skills shipped on the classpath ({@code META-INF/qlawkus-skills/<name>/SKILL.md}) by
@@ -25,6 +26,10 @@ public final class BundledSkills {
 
     public Optional<Skill> get(String name) {
         return Optional.ofNullable(byName.get(name));
+    }
+
+    public Set<String> names() {
+        return Set.copyOf(byName.keySet());
     }
 
     public boolean isEmpty() {

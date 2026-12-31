@@ -17,7 +17,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -36,6 +35,8 @@ import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillCheck;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
 import dev.omatheusmesmo.qlawkus.text.Trailing;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.ArchiveSkillReader.ArchivedSkill;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.ArchiveSource;
@@ -82,28 +83,30 @@ public class HttpSkillHub implements SkillHub {
     private final OutboundPolicy policy;
     private final SkillHubFetchClient fetchClient;
     private final ObjectMapper mapper;
+    private final SkillCheck check;
     private final String githubRawBase;
     private final String githubApiBase;
 
     @Inject
     public HttpSkillHub(SkillHubConfig config, SkillStore skillStore, OutboundPolicy policy,
-            @RestClient SkillHubFetchClient fetchClient, ObjectMapper mapper) {
-        this(config, skillStore, GITHUB_RAW, GITHUB_API, policy, fetchClient, mapper);
+            @RestClient SkillHubFetchClient fetchClient, ObjectMapper mapper, SkillCheck check) {
+        this(config, skillStore, GITHUB_RAW, GITHUB_API, policy, fetchClient, mapper, check);
     }
 
     HttpSkillHub(SkillHubConfig config, SkillStore skillStore, String githubRawBase, String githubApiBase,
-            ObjectMapper mapper) {
-        this(config, skillStore, githubRawBase, githubApiBase, new OutboundPolicy(false, true), mapper);
+            ObjectMapper mapper, SkillCheck check) {
+        this(config, skillStore, githubRawBase, githubApiBase, new OutboundPolicy(false, true), mapper, check);
     }
 
     HttpSkillHub(SkillHubConfig config, SkillStore skillStore, String githubRawBase, String githubApiBase,
-            OutboundPolicy policy, ObjectMapper mapper) {
-        this(config, skillStore, githubRawBase, githubApiBase, policy, SkillHubFetchClients.jdk(config), mapper);
+            OutboundPolicy policy, ObjectMapper mapper, SkillCheck check) {
+        this(config, skillStore, githubRawBase, githubApiBase, policy, SkillHubFetchClients.jdk(config), mapper, check);
     }
 
     HttpSkillHub(SkillHubConfig config, SkillStore skillStore, String githubRawBase, String githubApiBase,
-            OutboundPolicy policy, SkillHubFetchClient fetchClient, ObjectMapper mapper) {
+            OutboundPolicy policy, SkillHubFetchClient fetchClient, ObjectMapper mapper, SkillCheck check) {
         this.mapper = mapper;
+        this.check = check;
         this.config = config;
         this.skillStore = skillStore;
         this.policy = policy;
@@ -275,21 +278,23 @@ public class HttpSkillHub implements SkillHub {
             String trimmed = source.strip();
             Fetched fetched = skill == null ? singleContent(parsed, trimmed)
                     : contentOf(SkillSelection.one(discover(trimmed), skill, trimmed));
-            return new SkillPreview(
-                    SkillMarkdown.parse(fetched.content(), skill == null ? deriveName(parsed, trimmed) : skill),
-                    fetched.scripts().stream().map(SkillScript::path).toList(),
-                    Optional.ofNullable(script).map(path -> withContent(fetched.scripts(), path)));
+            Skill read = SkillMarkdown.parse(fetched.content(), skill == null ? deriveName(parsed, trimmed) : skill);
+            Map<String, byte[]> scripts = fetchScripts(fetched.scripts());
+            return new SkillPreview(read, List.copyOf(scripts.keySet()),
+                    Optional.ofNullable(script).map(path -> withContent(scripts, path)),
+                    check.check(new SkillContent(read.name(), read.description(), read.body(), scripts, trimmed)));
         } catch (RuntimeException e) {
             Log.warnf("Skill preview failed for source '%s': %s", source, e.getMessage());
             throw e;
         }
     }
 
-    private SkillScript withContent(List<SkillScript> scripts, String path) {
-        SkillScript script = scripts.stream().filter(file -> file.path().equals(path)).findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("'" + path + "' is not a script of this skill. It has: "
-                        + scripts.stream().map(SkillScript::path).collect(Collectors.joining(", ")) + "."));
-        return new SkillScript(path, script.location(), read(script));
+    private static SkillScript withContent(Map<String, byte[]> scripts, String path) {
+        if (!scripts.containsKey(path)) {
+            throw new IllegalArgumentException("'" + path + "' is not a script of this skill. It has: "
+                    + String.join(", ", scripts.keySet()) + ".");
+        }
+        return new SkillScript(path, null, scripts.get(path));
     }
 
     @Override

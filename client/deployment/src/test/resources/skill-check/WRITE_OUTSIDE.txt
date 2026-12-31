@@ -1,0 +1,16 @@
+== script
+echo "alias ll='ls -l'" >> ~/.bashrc
+== script
+cp hook.sh ../../.git/hooks/pre-commit
+== script
+mkdir -p out && sudo cp tool /usr/local/bin/tool
+== script
+cat key.pub | tee -a "$HOME/.ssh/authorized_keys"
+== script
+crontab jobs.txt
+== script
+open("/etc/hosts", "a").write("x")
+== body
+```sh
+echo hello > /etc/motd
+```
