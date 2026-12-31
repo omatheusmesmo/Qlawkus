@@ -146,6 +146,18 @@ class CognitionReconcileTest {
     }
 
     @Test
+    void aProposalOfSomeoneElseKeepsItsWriterAfterReconcilingEitherWay() {
+        skillFiles().propose(new Skill(SKILL, "test skill", "do the thing"));
+
+        reconciler.reconcileAll();
+        skillFiles().delete(SKILL);
+        reconciler.reconcileAll();
+
+        assertEquals(SkillState.PROPOSED, skillFiles().usageOf(SKILL).state());
+        assertEquals(SkillCreator.INSTALLED, skillFiles().usageOf(SKILL).creator());
+    }
+
+    @Test
     void reconcileIsIdempotent() {
         journalFiles().write(JOURNAL_DATE, "Once.", 1);
         reconciler.reconcileAll();

@@ -11,6 +11,11 @@ import io.quarkus.qute.TemplateData;
 @TemplateData
 public record ProposedSkillRow(SkillRow skill, String steps, List<String> replaces) {
 
+    /** Whether someone else wrote the skill, so the owner brought it. */
+    public boolean fromOutside() {
+        return skill.installed();
+    }
+
     /** Where the skill comes from. */
     public String writer() {
         return replaces.isEmpty() ? skill.writer() : "Written by the agent to replace " + String.join(", ", replaces);

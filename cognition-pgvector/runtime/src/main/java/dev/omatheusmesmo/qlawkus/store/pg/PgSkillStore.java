@@ -83,6 +83,16 @@ public class PgSkillStore implements SkillStore {
 
     @Override
     @Transactional
+    public Skill propose(Skill skill) {
+        if (SkillEntity.findById(skill.name()) != null) {
+            throw new IllegalStateException("There is a skill named " + skill.name());
+        }
+        SkillEntity.write(skill, SkillCreator.INSTALLED, SkillState.PROPOSED);
+        return skill;
+    }
+
+    @Override
+    @Transactional
     public boolean accept(String name) {
         return SkillEntity.accept(name);
     }

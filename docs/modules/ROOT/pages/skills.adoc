@@ -122,6 +122,8 @@ A skill the agent distilled by itself starts as a proposal. It is in no prompt, 
 
 The console says how many proposals wait on the Overview and on the Skills page. The agent does not write to you about them. If you delete a proposal, the same kind of work can bring it back. A skill you ask for, which the agent saves with its tool, is active at once.
 
+A skill you bring xref:storage.adoc#_bring_the_memory_of_another_agent[from another agent] is a proposal too, and the console shows it apart. Someone else wrote its steps, so using it does not make it active, however often that happens: only you do, by accepting it.
+
 === What a skill may not hold
 
 A skill has to work the next time too, so the agent cannot save one, through its tool or by distillation, with text that only works once or only for you:
@@ -150,7 +152,8 @@ Looking at a skill, or at one of its scripts, is not a use. A skill the agent fo
 stateDiagram-v2
     [*] --> PROPOSED: distilled
     [*] --> ACTIVE: created / installed
-    PROPOSED --> ACTIVE: accepted, or used twice
+    [*] --> PROPOSED: brought from another agent
+    PROPOSED --> ACTIVE: accepted, or used twice when the agent wrote it
     PROPOSED --> [*]: not taken up for 14 days
     ACTIVE --> STALE: unused 30 days
     STALE --> ARCHIVED: unused 90 days

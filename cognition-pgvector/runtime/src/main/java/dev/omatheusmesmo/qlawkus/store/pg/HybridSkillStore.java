@@ -99,6 +99,12 @@ public class HybridSkillStore implements SkillStoreOnFiles {
         return mirrored(files.learn(skill));
     }
 
+    @Override
+    @Transactional
+    public Skill propose(Skill skill) {
+        return mirrored(files.propose(skill));
+    }
+
     private Skill mirrored(Skill saved) {
         SkillUsage usage = files.usageOf(saved.name());
         SkillEntity.write(saved, usage.creator(), usage.state());

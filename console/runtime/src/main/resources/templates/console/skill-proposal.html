@@ -1,0 +1,16 @@
+<li class="skill-card" data-skill="{p.skill.name}" data-state="proposed">
+    <div class="skill-top">
+        <strong class="mono skill-name">{p.skill.name}</strong>
+        <span class="pill pill-warn">Proposed</span>
+    </div>
+    <p class="skill-desc">{p.skill.description}</p>
+    <details class="skill-steps">
+        <summary>Read the steps</summary>
+        <pre>{p.steps}</pre>
+    </details>
+    <p class="skill-source muted">{p.writer}{#if p.skill.created} {#include console/time t=p.skill.created /}{/if}</p>
+    <div class="row-actions">
+        <button class="btn btn-primary btn-sm" hx-post="/api/admin/skills/{p.skill.name}/accept" hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Accept</button>
+        <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{p.skill.name}" data-confirm-action="Delete proposal" data-confirm-target="{p.skill.name}" data-confirm="{#if p.fromOutside}The proposal is removed. You can bring it again from the same archive.{#else}The proposal is removed. The agent can propose it again when the same kind of work comes back.{/if}" hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Delete</button>
+    </div>
+</li>

@@ -64,6 +64,11 @@ class RecordingSkillStore implements SkillStore {
     }
 
     @Override
+    public Skill propose(Skill skill) {
+        return save(skill, SkillCreator.INSTALLED);
+    }
+
+    @Override
     public boolean accept(String name) {
         return false;
     }

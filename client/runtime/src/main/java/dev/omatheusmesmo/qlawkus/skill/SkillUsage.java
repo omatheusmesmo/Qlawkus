@@ -27,10 +27,10 @@ public record SkillUsage(long lastUsedEpochMs, long useCount, SkillState state, 
         return new SkillUsage(0L, 0L, state, false, null, creator, epochMs, Map.of());
     }
 
-    /** One more use, which revives the skill. A proposal needs {@code promoteAfterUses} of them. */
+    /** One more use, which revives the skill. A proposal stays one unless {@link SkillCreator#promotes} says otherwise. */
     public SkillUsage usedAt(long epochMs, int promoteAfterUses) {
         long uses = useCount + 1;
-        SkillState next = state == SkillState.PROPOSED && uses < promoteAfterUses ? state : SkillState.ACTIVE;
+        SkillState next = state == SkillState.PROPOSED && !creator.promotes(uses, promoteAfterUses) ? state : SkillState.ACTIVE;
         return new SkillUsage(epochMs, uses, next, pinned, origin, creator, createdEpochMs, files);
     }
 

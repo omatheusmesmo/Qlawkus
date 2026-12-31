@@ -16,9 +16,6 @@ import java.util.Optional;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
-import dev.langchain4j.skills.FileSystemSkill;
-import dev.langchain4j.skills.FileSystemSkillLoader;
-import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
@@ -47,17 +44,13 @@ class SkillsImport implements ImportPart {
 
     private final SkillStore skills;
     private final SkillCheck check;
-    private final Path directory;
+    private final ArchivedSkills archived;
 
     @Inject
-    SkillsImport(SkillStore skills, SkillCheck check, AgentConfig config) {
-        this(skills, check, Path.of(config.state().root(), ImportService.DIRECTORY));
-    }
-
-    SkillsImport(SkillStore skills, SkillCheck check, Path directory) {
+    SkillsImport(SkillStore skills, SkillCheck check, ArchivedSkills archived) {
         this.skills = skills;
         this.check = check;
-        this.directory = directory;
+        this.archived = archived;
     }
 
     @Override
@@ -86,7 +79,7 @@ class SkillsImport implements ImportPart {
     private ImportItem item(String name, ImportEntries entries, JsonNode known, ImportMode mode) throws IOException {
         Skill skill;
         try {
-            skill = parsed(entries.file(name + SKILL).orElseThrow());
+            skill = archived.read(entries.file(name + SKILL).orElseThrow());
         } catch (RuntimeException e) {
             return ImportItem.skip(name, "its SKILL.md cannot be read");
         }
@@ -99,7 +92,8 @@ class SkillsImport implements ImportPart {
         }
         Map<String, byte[]> scripts = scripts(name, entries);
         Optional<Skill> there = skills.get(name);
-        if (there.isPresent() && isSame(there.get(), skill) && (mode == ImportMode.ADD || hasScripts(name, scripts))) {
+        if (there.isPresent() && ArchivedSkills.isSame(there.get(), skill)
+                && (mode == ImportMode.ADD || hasScripts(name, scripts))) {
             return ImportItem.unchanged(name);
         }
         if (there.isPresent() && mode == ImportMode.ADD) {
@@ -166,32 +160,17 @@ class SkillsImport implements ImportPart {
         Skill marked = new Skill(name, skill.description(), OutsideMarks.onInstalled(skill.body()));
         boolean byTheAgent = creator.isTheAgent();
         if (SkillState.PROPOSED.name().equals(known.path("state").asString(null))) {
-            skills.learn(byTheAgent ? skill : marked);
+            if (byTheAgent) {
+                skills.learn(skill);
+            } else {
+                skills.propose(marked);
+            }
         } else {
             skills.save(byTheAgent ? skill : marked, byTheAgent ? creator : SkillCreator.INSTALLED);
         }
         origin(known.path("origin")).ifPresent(origin -> skills.recordOrigin(name, origin));
         if (known.path("pinned").asBoolean(false)) {
             skills.setPinned(name, true);
-        }
-    }
-
-    private static boolean isSame(Skill there, Skill archived) {
-        return there.description().equals(archived.description()) && (there.body().strip().equals(archived.body().strip())
-                || there.body().strip().equals(OutsideMarks.onInstalled(archived.body()).strip()));
-    }
-
-    /** Reads it as the store does, from a folder of its own that is gone afterwards. */
-    private Skill parsed(byte[] content) throws IOException {
-        Path folder = Files.createTempDirectory(Files.createDirectories(directory), "skill");
-        Path file = folder.resolve("SKILL.md");
-        try {
-            Files.write(file, content);
-            FileSystemSkill parsed = FileSystemSkillLoader.loadSkill(folder);
-            return new Skill(parsed.name(), parsed.description() == null ? "" : parsed.description(), parsed.content());
-        } finally {
-            Files.deleteIfExists(file);
-            Files.deleteIfExists(folder);
         }
     }
 

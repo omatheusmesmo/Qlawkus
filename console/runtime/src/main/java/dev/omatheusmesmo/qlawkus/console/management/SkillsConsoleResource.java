@@ -62,6 +62,8 @@ public class SkillsConsoleResource {
                 .data("active", "skills")
                 .data("skills", rows)
                 .data("proposals", proposals)
+                .data("learned", proposals.stream().filter(proposal -> !proposal.fromOutside()).toList())
+                .data("brought", proposals.stream().filter(ProposedSkillRow::fromOutside).toList())
                 .data("proposalDays", config.proposals().expireAfterDays())
                 .data("limitReached", limit.isReached())
                 .data("maxTotal", config.maxTotal())

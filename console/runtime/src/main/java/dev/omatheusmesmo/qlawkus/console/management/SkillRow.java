@@ -35,6 +35,10 @@ public record SkillRow(SkillInfo info, String source, TimeLabel created, String 
         return info.creator() == SkillCreator.BUNDLED;
     }
 
+    public boolean installed() {
+        return info.creator() == SkillCreator.INSTALLED;
+    }
+
     public boolean archived() {
         return info.state() == SkillState.ARCHIVED;
     }

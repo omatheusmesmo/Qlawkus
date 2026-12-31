@@ -164,7 +164,8 @@ class ImportPartsTest {
     }
 
     private SkillsImport skillsImport(SkillStore skills) {
-        return new SkillsImport(skills, new SkillCheck(List.of(), "/srv/agent/keys.p12"), root.resolve("imports"));
+        return new SkillsImport(skills, new SkillCheck(List.of(), "/srv/agent/keys.p12"),
+                new ArchivedSkills(root.resolve("imports")));
     }
 
     @Test
@@ -176,9 +177,11 @@ class ImportPartsTest {
                 "skills/proposed/SKILL.md", skill("proposed"), "skills/by-hand/SKILL.md", skill("by-hand"),
                 "skills/unlisted/SKILL.md", skill("unlisted"), "skills/installed/SKILL.md", skill("installed"),
                 "skills/here/SKILL.md", skill("here"), "skills/bundled/SKILL.md", skill("bundled"),
-                "skills/renamed/SKILL.md", skill("another"), "skills/skills.json", """
+                "skills/renamed/SKILL.md", skill("another"), "skills/brought/SKILL.md", skill("brought"),
+                "skills/skills.json", """
                         {"by-agent":{"creator":"AGENT","state":"STALE","pinned":true},
                         "proposed":{"creator":"LEARNED","state":"PROPOSED"},
+                        "brought":{"creator":"INSTALLED","state":"PROPOSED"},
                         "by-hand":{"creator":"UNKNOWN","state":"ACTIVE"},
                         "installed":{"creator":"INSTALLED","state":"ACTIVE","origin":{"source":"example/skills",
                         "candidate":"installed","installedAt":"2001-02-03T04:05:06Z"}},
@@ -186,15 +189,17 @@ class ImportPartsTest {
 
         assertEquals(Map.of("by-agent", "saved", "proposed", "saved", "by-hand", "saved", "unlisted", "saved", "installed",
                 "saved", "here", "there is another skill with this name", "bundled", "it comes with an extension", "renamed",
-                "its SKILL.md has another name"), done);
+                "its SKILL.md has another name", "brought", "saved"), done);
         Map<String, SkillInfo> now = skills.inventory().stream().collect(Collectors.toMap(SkillInfo::name, info -> info));
         assertEquals(SkillCreator.AGENT, now.get("by-agent").creator());
         assertEquals(0, root.resolve("imports").toFile().list().length, "nothing stays on disk");
         assertTrue(now.get("by-agent").pinned());
         assertEquals(SkillState.PROPOSED, now.get("proposed").state());
+        assertEquals(SkillCreator.LEARNED, now.get("proposed").creator());
+        assertEquals(SkillState.PROPOSED, now.get("brought").state());
         assertEquals("example/skills", skills.originOf("installed").orElseThrow().source());
         assertEquals("1. Mine", skills.get("here").orElseThrow().body());
-        for (String outside : List.of("by-hand", "unlisted", "installed")) {
+        for (String outside : List.of("by-hand", "unlisted", "installed", "brought")) {
             assertEquals(SkillCreator.INSTALLED, now.get(outside).creator(), outside);
             assertTrue(OutsideMarks.isIn(skills.get(outside).orElseThrow().body()), outside);
         }
