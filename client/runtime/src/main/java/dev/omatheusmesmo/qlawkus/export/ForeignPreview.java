@@ -1,0 +1,44 @@
+package dev.omatheusmesmo.qlawkus.export;
+
+import java.util.List;
+
+import dev.omatheusmesmo.qlawkus.export.ImportReport.Note;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
+
+/**
+ * What an archive of another agent holds, for the owner to pick from.
+ *
+ * @param digest names the archive, so that what is picked can only come from the one that was shown
+ * @param refused the statements that cannot be imported, by their place and never by what they say
+ * @param leftOut the files that are not read
+ */
+public record ForeignPreview(String digest, List<Item> items, List<Note> refused, List<Note> leftOut) {
+
+    /**
+     * @param id names the statement in this archive
+     * @param known whether the agent remembers it already
+     */
+    public record Item(String id, String path, int line, String text, boolean known) {
+
+        String place() {
+            return ForeignPreview.place(path, line);
+        }
+    }
+
+    static String place(String path, int line) {
+        return path + " line " + line;
+    }
+
+    /** Written through the tree model, so that a native image needs no registration. */
+    public ObjectNode document() {
+        ObjectNode document = JsonMapper.shared().createObjectNode().put("digest", digest);
+        ArrayNode all = document.putArray("items");
+        items.forEach(item -> all.addObject().put("id", item.id()).put("path", item.path()).put("line", item.line())
+                .put("text", item.text()).put("known", item.known()));
+        ImportReport.notes(document, "refused", refused);
+        ImportReport.notes(document, "leftOut", leftOut);
+        return document;
+    }
+}

@@ -1,12 +1,9 @@
 package dev.omatheusmesmo.qlawkus.export;
 
 import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -46,6 +43,11 @@ public class ImportService {
         Path write() throws IOException;
     }
 
+    /** What runs while no other import does. */
+    interface Work<T> {
+        T run() throws IOException;
+    }
+
     private final List<ImportPart> parts;
     private final SecretRedactor redactor;
     private final ConversationTurnGate turns;
@@ -77,9 +79,22 @@ public class ImportService {
      * @throws ImportBusyException while another import runs, or a turn that a replacement would get in the way of
      */
     public ImportReport run(Path archive, ImportRequest request) throws IOException {
+        return alone(() -> importFrom(archive, request));
+    }
+
+    /** One import at a time, wherever what it brings comes from. */
+    <T> T alone(Work<T> work) throws IOException {
         if (!running.compareAndSet(false, true)) {
             throw new ImportBusyException("Another import is running.");
         }
+        try {
+            return work.run();
+        } finally {
+            running.set(false);
+        }
+    }
+
+    private ImportReport importFrom(Path archive, ImportRequest request) throws IOException {
         try (ImportSource source = ImportSource.open(archive, limits)) {
             String token = request.replace() ? token(archive, request.included()) : null;
             checkConfirmed(request, token);
@@ -95,8 +110,6 @@ public class ImportService {
                     done.stream().mapToInt(part -> part.removed().size()).sum(),
                     done.stream().mapToInt(part -> part.failed().size()).sum());
             return report;
-        } finally {
-            running.set(false);
         }
     }
 
@@ -115,18 +128,7 @@ public class ImportService {
 
     /** Bound to the archive and to the parts, so that it confirms only what the trial showed. */
     private static String token(Path archive, Set<String> included) throws IOException {
-        MessageDigest digest;
-        try {
-            digest = MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
-        byte[] buffer = new byte[8192];
-        try (InputStream in = Files.newInputStream(archive)) {
-            for (int read = in.read(buffer); read >= 0; read = in.read(buffer)) {
-                digest.update(buffer, 0, read);
-            }
-        }
+        MessageDigest digest = SafeArchive.digest(archive);
         digest.update(String.join(",", new TreeSet<>(included)).getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest.digest()).substring(0, TOKEN_LENGTH);
     }
@@ -182,7 +184,7 @@ public class ImportService {
         return new ImportReport.Part(part.name(), imported, unchanged, removed, skipped, failed, notes);
     }
 
-    private String reason(RuntimeException failure) {
+    String reason(RuntimeException failure) {
         FailureSummary summary = FailureSummary.of(failure, redactor::redact);
         return summary.error() + ": " + summary.cause();
     }
