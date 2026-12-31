@@ -4,8 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
 import java.time.Instant;
@@ -26,11 +29,17 @@ import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
 import dev.langchain4j.model.output.Response;
+import dev.omatheusmesmo.qlawkus.cognition.review.ContradictionJudge;
+import dev.omatheusmesmo.qlawkus.cognition.review.ContradictionJudges;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudge;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudges;
+import dev.omatheusmesmo.qlawkus.cognition.review.FactContradictions;
+import dev.omatheusmesmo.qlawkus.cognition.review.NoContradictionJudge;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.MemoryReviewConfig;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
@@ -58,8 +67,17 @@ class MemoryReviewJobTest {
     }
 
     private MemoryReviewJob jobOver(FactStore store, DuplicateJudge judge, AgentMeters meters) {
-        return new MemoryReviewJob(meters, store, new DuplicateJudges(judge, AgentMeters.disabled()),
-                configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "1")
+        return jobOver(store, judge, new NoContradictionJudge(), meters);
+    }
+
+    private MemoryReviewJob jobOver(FactStore store, DuplicateJudge judge, ContradictionJudge contradiction,
+            AgentMeters meters) {
+        AgentConfig agent = mock(RETURNS_DEEP_STUBS);
+        when(agent.state().root()).thenReturn(tempDir.resolve("state").toString());
+        FactContradictions found = new FactContradictions(agent);
+        ContradictionJudges contradictions = new ContradictionJudges(contradiction, found, store, AgentMeters.disabled());
+        return new MemoryReviewJob(meters, store, new DuplicateJudges(judge, contradictions, AgentMeters.disabled()),
+                found, configBuilder().withDefaultValue("qlawkus.memory-review.max-judge-calls", "1")
                         .build().getConfigMapping(MemoryReviewConfig.class),
                 null);
     }
@@ -204,6 +222,22 @@ class MemoryReviewJobTest {
 
         assertEquals(0, removed);
         assertEquals(2, store.listFactTexts(10).size());
+    }
+
+    @Test
+    void aContradictionKeepsBothFactsAndIsReportedWhileBothAreStored() {
+        MarkdownFactStore store = storeWithPair();
+        MemoryReviewJob job = jobOver(store, (kept, candidate) -> false, (fact, other) -> true, AgentMeters.disabled());
+        try (var logs = new CapturedLogs()) {
+            assertEquals(0, job.reviewNow());
+            assertEquals(2, store.listFactTexts(10).size());
+            store.delete(FactChunker.factId(PREFERENCE));
+            job.reviewNow();
+
+            assertEquals(List.of("contradictions=1", "contradictions=0"), logs.info().stream()
+                    .map(record -> record.getMessage()).filter(message -> message.startsWith("Job memory-review finished"))
+                    .map(message -> message.replaceAll(".*(contradictions=\\d+).*", "$1")).toList());
+        }
     }
 
     @Test

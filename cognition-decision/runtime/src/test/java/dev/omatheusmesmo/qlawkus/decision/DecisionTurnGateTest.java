@@ -156,5 +156,10 @@ class DecisionTurnGateTest {
         public double duplicateThreshold() {
             return 0.9;
         }
+
+        @Override
+        public double contradictionThreshold() {
+            return 0.9;
+        }
     }
 }

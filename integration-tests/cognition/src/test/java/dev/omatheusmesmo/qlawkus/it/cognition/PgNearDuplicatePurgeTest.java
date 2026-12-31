@@ -19,6 +19,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.cognition.review.ContradictionJudges;
+import dev.omatheusmesmo.qlawkus.cognition.review.FactContradictions;
+import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.DuplicateReview;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -60,6 +63,9 @@ class PgNearDuplicatePurgeTest {
 
     @Inject
     FactStore factStore;
+
+    @Inject
+    FactContradictions contradictions;
 
     @Inject
     EntityManager entityManager;
@@ -193,6 +199,35 @@ class PgNearDuplicatePurgeTest {
         });
 
         assertEquals(List.of(Status.STATUS_NO_TRANSACTION), statuses);
+    }
+
+    @Test
+    void aContradictionIsRememberedByTheFactsAndForgottenWithOneOfThem() {
+        insertClosePair();
+        List<Integer> statuses = new ArrayList<>();
+        ContradictionJudges judges = new ContradictionJudges((fact, other) -> {
+            try {
+                return statuses.add(transactionManager.getStatus());
+            } catch (SystemException e) {
+                throw new IllegalStateException(e);
+            }
+        }, contradictions, factStore, AgentMeters.disabled());
+
+        DuplicateReview review = new DuplicateReview(5, DuplicateReview.Position.START, (kept, candidate) -> {
+            judges.look(kept, candidate);
+            return false;
+        });
+        assertEquals(0, factStore.reviewDuplicates(MAX_DISTANCE, review));
+
+        assertEquals(List.of(Status.STATUS_NO_TRANSACTION), statuses);
+        assertEquals(1, review.judged());
+        assertEquals(DuplicateReview.Position.START, review.next());
+        FactContradictions.Pair pair = contradictions.pairs().getFirst();
+        assertEquals(Set.of(PREFERENCE, CORRECTION), Set.of(factStore.get(pair.one()).orElseThrow().text(),
+                factStore.get(pair.other()).orElseThrow().text()));
+        assertEquals(1, contradictions.prune(factStore));
+        assertTrue(factStore.delete(pair.one()));
+        assertEquals(0, contradictions.prune(factStore));
     }
 
     @Test

@@ -26,4 +26,9 @@ record OllamaSettings(boolean enabled, double durableFactThreshold, double dupli
     public double achievementThreshold() {
         return 0.5;
     }
+
+    @Override
+    public double contradictionThreshold() {
+        return 0.8;
+    }
 }

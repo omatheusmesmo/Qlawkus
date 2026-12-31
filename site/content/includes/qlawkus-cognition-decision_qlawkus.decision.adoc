@@ -154,6 +154,27 @@ endif::add-copy-button-to-env-var[]
 |double
 |`+++0.9+++`
 
+a| [[qlawkus-cognition-decision_qlawkus-decision-nvidia-contradiction-threshold]] [.property-path]##link:#qlawkus-cognition-decision_qlawkus-decision-nvidia-contradiction-threshold[`+++qlawkus.decision.nvidia.contradiction-threshold+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.decision.nvidia.contradiction-threshold+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Minimum normalized yes score for the memory review to report that two facts contradict each other. Nothing is deleted, but each report asks for a decision of the owner.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_DECISION_NVIDIA_CONTRADICTION_THRESHOLD+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_DECISION_NVIDIA_CONTRADICTION_THRESHOLD+++`
+endif::add-copy-button-to-env-var[]
+--
+|double
+|`+++0.9+++`
+
 a| [[qlawkus-cognition-decision_qlawkus-decision-ollama-durable-fact-threshold]] [.property-path]##link:#qlawkus-cognition-decision_qlawkus-decision-ollama-durable-fact-threshold[`+++qlawkus.decision.ollama.durable-fact-threshold+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.decision.ollama.durable-fact-threshold+++[]
@@ -279,6 +300,27 @@ endif::add-copy-button-to-env-var[]
 --
 |double
 |`+++0.75+++`
+
+a| [[qlawkus-cognition-decision_qlawkus-decision-ollama-contradiction-threshold]] [.property-path]##link:#qlawkus-cognition-decision_qlawkus-decision-ollama-contradiction-threshold[`+++qlawkus.decision.ollama.contradiction-threshold+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.decision.ollama.contradiction-threshold+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Minimum yes score for the memory review to report that two facts contradict each other. Nothing is deleted, but each report asks for a decision of the owner.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_DECISION_OLLAMA_CONTRADICTION_THRESHOLD+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_DECISION_OLLAMA_CONTRADICTION_THRESHOLD+++`
+endif::add-copy-button-to-env-var[]
+--
+|double
+|`+++0.8+++`
 
 |===
 

@@ -73,7 +73,7 @@ class DecisionDuplicateJudgeTest {
         var judge = judge(true, failing);
 
         assertThrows(IllegalStateException.class, () -> judge.sameFact("a", "b"));
-        assertFalse(new DuplicateJudges(judge, new AgentMeters(registry)).sameFact("a", "b"));
+        assertFalse(new DuplicateJudges(judge, null, new AgentMeters(registry)).sameFact("a", "b"));
         assertEquals(1, registry.get(AgentMeters.TURN_GATE)
                 .tags("question", "duplicate-fact", "outcome", "error").counter().count());
     }
@@ -94,7 +94,7 @@ class DecisionDuplicateJudgeTest {
 
         var failing = judge(true, unrelated);
 
-        assertFalse(new DuplicateJudges(failing, new AgentMeters(registry)).sameFact("Example fact A", "Example fact B"));
+        assertFalse(new DuplicateJudges(failing, null, new AgentMeters(registry)).sameFact("Example fact A", "Example fact B"));
         assertEquals(1, registry.get(AgentMeters.TURN_GATE)
                 .tags("question", "duplicate-fact", "outcome", "error").counter().count());
     }
@@ -134,6 +134,11 @@ class DecisionDuplicateJudgeTest {
 
         @Override
         public double duplicateThreshold() {
+            return 0.9;
+        }
+
+        @Override
+        public double contradictionThreshold() {
             return 0.9;
         }
     }

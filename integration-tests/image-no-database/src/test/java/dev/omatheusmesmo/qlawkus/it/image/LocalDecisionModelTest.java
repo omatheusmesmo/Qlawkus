@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.it.image;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -22,6 +23,7 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnGate;
 import dev.omatheusmesmo.qlawkus.cognition.gate.TurnQuestion;
+import dev.omatheusmesmo.qlawkus.cognition.review.ContradictionJudge;
 import dev.omatheusmesmo.qlawkus.cognition.review.DuplicateJudge;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -50,6 +52,9 @@ class LocalDecisionModelTest {
     @Inject
     DuplicateJudge judge;
 
+    @Inject
+    ContradictionJudge contradictions;
+
     @Test
     void theModelNamedAtRuntimeDecidesWhetherATurnIsWorthAGeneration() {
         answer("durable-fact", 0.2);
@@ -68,6 +73,16 @@ class LocalDecisionModelTest {
         answer("duplicate-fact", 0.7);
 
         assertFalse(judge.sameFact("Example fact", "Example fact, corrected"));
+    }
+
+    @Test
+    void theSameModelIsToldWhatCountsAsAContradiction() {
+        answer("contradicting-fact", 0.85);
+
+        assertTrue(contradictions.contradicts("Example fact", "Example fact, corrected"));
+
+        wiremock.verifyThat(1, postRequestedFor(urlEqualTo(DECISIONS)).withRequestBody(
+                matchingJsonPath("$.questions.contradicting-fact.criteria.true", containing("both cannot be true today"))));
     }
 
     private void answer(String question, double yes) {
