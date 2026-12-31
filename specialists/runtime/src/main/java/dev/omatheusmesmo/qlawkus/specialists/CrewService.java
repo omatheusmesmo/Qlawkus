@@ -55,7 +55,6 @@ import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
@@ -1878,7 +1877,6 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     /** The same for a note written after reading content from outside or not, which the worker is told. */
     String addNote(String crewId, String workerName, String note, String actor, boolean readOutside) {
         String clean = noted(validateNoteText(note), readOutside);
-        String who = CrewNoteDelivery.Note.normalizeActor(actor);
         synchronized (this) {
             Crew crew = crewId == null ? null : running.getOrDefault(crewId, waiting.get(crewId));
             if (crew == null) {
@@ -1908,7 +1906,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             var now = clock.instant();
             Crew updated = crew;
             for (CrewWorker target : targets) {
-                CrewNote created = new CrewNote(newId(), clean, NoteStatus.QUEUED, now, null, who);
+                CrewNote created = new CrewNote(newId(), clean, NoteStatus.QUEUED, now, null, actor);
                 updated = updated.update(target.name(), w -> w.withNote(created));
             }
             if (running.containsKey(crewId)) {
@@ -1963,7 +1961,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     }
 
     /** Atomically drains queued notes for a running worker at its next tool boundary. */
-    public List<CrewNoteDelivery.Note> drainPendingNotes(String conversationId) {
+    public List<CrewNote> drainPendingNotes(String conversationId) {
         if (!ConversationId.isCrew(conversationId)) {
             return List.of();
         }
@@ -1982,10 +1980,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             if (worker == null) {
                 return List.of();
             }
-            List<CrewNoteDelivery.Note> pending = worker.notes().stream()
+            List<CrewNote> pending = worker.notes().stream()
                     .filter(note -> note.status() == NoteStatus.QUEUED)
-                    .map(note -> new CrewNoteDelivery.Note(note.text(),
-                            CrewNoteDelivery.Note.normalizeActor(note.actor())))
                     .toList();
             if (pending.isEmpty()) {
                 return List.of();

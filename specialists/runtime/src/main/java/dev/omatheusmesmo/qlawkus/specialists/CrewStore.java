@@ -16,7 +16,6 @@ import java.util.stream.Stream;
 
 import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.cognition.MemorySlice;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -282,7 +281,7 @@ class CrewStore {
             NoteStatus status = statusText == null ? NoteStatus.UNDELIVERED : NoteStatus.valueOf(statusText);
             notes.add(new CrewNote(text(item, "id"), text(item, "text"), status,
                     instant(item, "createdAt"), instant(item, "deliveredAt"),
-                    CrewNoteDelivery.Note.normalizeActor(text(item, "actor"))));
+                    text(item, "actor")));
         }
         return notes;
     }

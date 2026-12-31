@@ -13,7 +13,6 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalPolicy;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalToolExecutor;
 import dev.omatheusmesmo.qlawkus.approval.CallHolds;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.guard.canary.CanaryToolExecutor;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -29,7 +28,7 @@ import io.opentelemetry.api.trace.Tracer;
 
 /**
  * Puts the rules every tool call goes through around the executor of a tool:
- * {@code Traced(Metered(ContextBridging(Veto(Canary(ApprovalGate(Quarantine(Default)))))))}.
+ * {@code Traced(Metered(ContextBridging(Veto(Canary(BoundaryNotes(ApprovalGate(Quarantine(Default))))))))}.
  *
  * <p>
  * The veto refuses every call of a conversation whose work is over (a cancelled crew worker), before the gate can queue
@@ -59,7 +58,7 @@ public class GuardedToolExecutors {
     private final CallHolds holds;
     private final AgentDeliveryContext delivery;
     private final Instance<ToolCallVeto> vetoes;
-    private final Instance<CrewNoteDelivery> noteDelivery;
+    private final Instance<BoundaryNotes> notes;
     private final Instance<Tracer> tracer;
     private final CanaryAlarm canary;
     private final ToolSuccesses successes;
@@ -68,7 +67,7 @@ public class GuardedToolExecutors {
     public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
             ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
             CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
-            Instance<CrewNoteDelivery> noteDelivery, Instance<Tracer> tracer,
+            Instance<BoundaryNotes> notes, Instance<Tracer> tracer,
             CanaryAlarm canary, ToolSuccesses successes) {
         this.successes = successes;
         this.meters = meters;
@@ -81,7 +80,7 @@ public class GuardedToolExecutors {
         this.holds = holds;
         this.delivery = delivery;
         this.vetoes = vetoes;
-        this.noteDelivery = noteDelivery;
+        this.notes = notes;
         this.tracer = tracer;
         this.canary = canary;
     }
@@ -116,10 +115,7 @@ public class GuardedToolExecutors {
     }
 
     private ToolExecutor wrapNotes(ToolExecutor executor) {
-        if (noteDelivery == null || noteDelivery.isUnsatisfied()) {
-            return executor;
-        }
-        return new CrewNoteToolExecutor(executor, delivery, noteDelivery.get());
+        return notes == null || notes.isUnsatisfied() ? executor : new BoundaryNoteToolExecutor(executor, notes);
     }
 
     /**

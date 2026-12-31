@@ -32,10 +32,10 @@ import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionPromptEvent;
 import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
+import dev.omatheusmesmo.qlawkus.tool.BoundaryNotes;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.smallrye.config.WithDefault;
 
@@ -465,10 +465,18 @@ class CrewTalkTest {
     }
 
     @Test
+    void aConversationThatIsNotOfACrewHasNoNotesOfOne() {
+        CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
+                (conversation, prompt, origin) -> "done");
+
+        assertEquals(List.of(), new CrewBoundaryNotes(service).drain("qlawkus-shared"));
+    }
+
+    @Test
     void noteToRunningWorkerDrainedAtNextToolBoundaryBecomesDelivered() {
         CountDownLatch running = new CountDownLatch(1);
         CountDownLatch noteSent = new CountDownLatch(1);
-        AtomicReference<List<CrewNoteDelivery.Note>> drained = new AtomicReference<>();
+        AtomicReference<List<BoundaryNotes.Note>> drained = new AtomicReference<>();
         AtomicReference<CrewService> serviceRef = new AtomicReference<>();
         CrewService service = newService(settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4),
                 (conversation, prompt, origin) -> {
@@ -477,7 +485,7 @@ class CrewTalkTest {
                         noteSent.await(5, TimeUnit.SECONDS);
                     } catch (InterruptedException ignored) {
                     }
-                    drained.set(serviceRef.get().drainPendingNotes(conversation));
+                    drained.set(new CrewBoundaryNotes(serviceRef.get()).drain(conversation));
                     return "done after tool";
                 });
         serviceRef.set(service);
@@ -490,8 +498,7 @@ class CrewTalkTest {
         noteSent.countDown();
         await(() -> service.status(id).settled());
 
-        assertEquals(List.of(new CrewNoteDelivery.Note("Focus on pricing.", Principals.AGENT)), drained.get());
-        assertFalse(drained.get().getFirst().isOwner());
+        assertEquals(List.of(new BoundaryNotes.Note(BoundaryNotes.Author.AGENT, "Focus on pricing.")), drained.get());
         assertEquals(NoteStatus.DELIVERED, service.status(id).workers().getFirst().notes().getFirst().status());
     }
 
@@ -500,7 +507,7 @@ class CrewTalkTest {
         CountDownLatch runningA = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         CountDownLatch runningNoteSent = new CountDownLatch(1);
-        AtomicReference<List<CrewNoteDelivery.Note>> drained = new AtomicReference<>();
+        AtomicReference<List<BoundaryNotes.Note>> drained = new AtomicReference<>();
         AtomicReference<String> secondPrompt = new AtomicReference<>();
         AtomicReference<CrewService> serviceRef = new AtomicReference<>();
         SpecialistsConfig.CrewSettings settings = CrewFixtures.settings(true, 4, 1, Duration.ofSeconds(10),
@@ -513,7 +520,7 @@ class CrewTalkTest {
                             runningNoteSent.await(5, TimeUnit.SECONDS);
                         } catch (InterruptedException ignored) {
                         }
-                        drained.set(new SpecialistsCrewNoteDelivery(serviceRef.get()).drainPendingNotes(conversation));
+                        drained.set(new CrewBoundaryNotes(serviceRef.get()).drain(conversation));
                         try {
                             releaseA.await(5, TimeUnit.SECONDS);
                         } catch (InterruptedException ignored) {
@@ -546,8 +553,7 @@ class CrewTalkTest {
         releaseA.countDown();
         await(() -> service.status(id).settled());
 
-        assertEquals(List.of(new CrewNoteDelivery.Note("Focus on pricing.", Principals.OWNER)), drained.get());
-        assertTrue(drained.get().getFirst().isOwner());
+        assertEquals(List.of(new BoundaryNotes.Note(BoundaryNotes.Author.OWNER, "Focus on pricing.")), drained.get());
         assertTrue(secondPrompt.get().contains("<owner-note>"), secondPrompt.get());
         assertFalse(secondPrompt.get().contains("<agent-note>"), secondPrompt.get());
         assertTrue(secondPrompt.get().contains("Skip archived repos."), secondPrompt.get());
