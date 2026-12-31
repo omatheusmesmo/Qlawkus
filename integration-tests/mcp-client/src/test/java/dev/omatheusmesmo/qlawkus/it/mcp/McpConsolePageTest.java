@@ -23,6 +23,21 @@ class McpConsolePageTest {
                 .then().statusCode(200).body(containsString("href=\"/console/mcp\""));
     }
 
+    @Test
+    void catalogIsOwnerOnlyAndDescribesConnectionsWithoutSecretValues() {
+        String path = "/api/admin/mcp/connections/catalog";
+        given().redirects().follow(false).get(path).then().statusCode(anyOf(is(302), is(401)));
+        consoleSession().get(path).then().statusCode(200)
+                .body("id", hasItems("ms-learn", "cloudflare-docs", "context7", "github", "playwright", "fixture"))
+                .body("find { it.id == 'github' }.credentials[0].name", equalTo("Authorization"))
+                .body("find { it.id == 'github' }.credentials[0].value", nullValue());
+        consoleSession().get("/console/mcp").then().body(containsString("mcp-catalog"));
+        consoleSession().contentType("application/json").body("""
+                {"id":"playwright","transport":"STDIO","enabled":true,"command":["changed"]}
+                """).post(path).then().statusCode(400).body("error", containsString("catalog"));
+
+    }
+
     private static RequestSpecification consoleSession() {
         String cookie = given().redirects().follow(false)
                 .contentType("application/x-www-form-urlencoded")

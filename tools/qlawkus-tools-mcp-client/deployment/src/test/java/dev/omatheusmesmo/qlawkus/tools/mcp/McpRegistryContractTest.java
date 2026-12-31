@@ -2,9 +2,13 @@ package dev.omatheusmesmo.qlawkus.tools.mcp;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -18,6 +22,11 @@ import dev.langchain4j.agent.tool.ToolExecutionRequest;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderResult;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.PermissionMatrix;
+import dev.omatheusmesmo.qlawkus.permission.PermissionState;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import io.quarkus.test.junit.QuarkusTest;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -357,6 +366,56 @@ public class McpRegistryContractTest {
             fixture.registry.put(http("second", second));
             assertEquals(5, fixture.tools().tools().size());
             assertEquals(2, fixture.registry.list().size(), "a catalog limit does not erase configured connections");
+        }
+    }
+
+    @Test
+    void catalogTemplateUsesOnlyVaultReferencesAndDiscoversBeforeSaving() throws Exception {
+        var command = new ArrayList<>(javaCommand());
+        command.add("catalog");
+        var entry = new McpServerCatalog.Entry("local", "Fixture", "Test child process", McpTransport.STDIO,
+                null, command, List.of(new McpServerCatalog.Credential("MCP_FIXTURE_KEY", true, "Fixture key")),
+                List.of(), "https://example.org/fixture", LocalDate.of(2026, 12, 1));
+        Path resource = root.resolve(McpServerCatalog.EXTRA);
+        Files.createDirectories(resource.getParent());
+        Files.writeString(resource, new JsonMapper().writeValueAsString(List.of(entry)));
+        var original = Thread.currentThread().getContextClassLoader();
+        try (var loader = new URLClassLoader(new URL[] { root.toUri().toURL() }, original)) {
+            Thread.currentThread().setContextClassLoader(loader);
+            try (var fixture = fixture()) {
+                var definition = entry.connection();
+                Path snapshot = root.resolve("state/mcp-connections.json");
+                assertThrows(McpRegistryException.class, () -> fixture.registry.addCatalog(definition));
+                assertFalse(Files.exists(snapshot));
+                String alias = "qlawkus.mcp.servers.local.environment.MCP_FIXTURE_KEY";
+                fixture.secrets.setSecret(alias, "fixture-process-key");
+                fixture.registry.addCatalog(definition);
+                assertTrue(body(invoke(fixture.tools(), "mcp_local_environment", "").resultText()).endsWith("explicit=true"));
+                var read = fixture.registry.toolAccess("mcp_local_echo").orElseThrow();
+                assertEquals(AccessClass.READ, read.accessClass());
+                assertNull(read.suggestedLevel());
+                var unknown = fixture.registry.toolAccess("mcp_local_environment").orElseThrow();
+                assertEquals(AccessClass.EXECUTE, unknown.accessClass());
+                assertEquals(PermissionLevel.ASK, unknown.suggestedLevel());
+                var destructive = fixture.registry.toolAccess("mcp_local_drop").orElseThrow();
+                assertEquals(AccessClass.DELETE, destructive.accessClass());
+                assertEquals(PermissionLevel.ASK, destructive.suggestedLevel());
+                var empty = PermissionState.empty();
+                var registry = new ToolAccessRegistry(List.of());
+                var matrix = new PermissionMatrix(empty, empty, List.of(), registry, List.of(fixture.registry::toolAccess));
+                assertEquals(PermissionLevel.ALLOW, matrix.resolve("mcp_local_echo").level());
+                assertEquals(PermissionLevel.ASK, matrix.resolve("mcp_local_environment").level());
+                assertEquals(PermissionLevel.ASK, matrix.resolve("mcp_local_drop").level());
+                var restricted = empty.withCell("external", AccessClass.READ, PermissionLevel.DENY);
+                matrix = new PermissionMatrix(restricted, empty, List.of(), registry, List.of(fixture.registry::toolAccess));
+                assertEquals(PermissionLevel.DENY, matrix.resolve("mcp_local_echo").level());
+                assertEquals(PermissionLevel.ASK, matrix.resolve("mcp_local_environment").level());
+                assertTrue(Files.readString(snapshot).contains(alias));
+                assertFalse(Files.readString(snapshot).contains("fixture-process-key"));
+                assertThrows(McpRegistryException.class, () -> fixture.registry.addCatalog(definition));
+            }
+        } finally {
+            Thread.currentThread().setContextClassLoader(original);
         }
     }
 

@@ -169,6 +169,18 @@ class PermissionMatrixTest {
     }
 
     @Test
+    void dynamicRecommendationOnlyReplacesTheBuiltInFallback() {
+        DynamicToolAccessProvider provider = tool -> Optional.of(new DynamicToolAccess(DELETE, "catalog", ASK));
+        var empty = PermissionState.empty();
+        var matrix = new PermissionMatrix(empty, empty, List.of(), REGISTRY, List.of(provider));
+        assertEquals(ASK, matrix.resolve("mcp_docs_drop").level());
+        assertEquals(ALLOW, matrix.resolve("deleteEvent").level());
+        var readonly = empty.withPreset("readonly", PermissionPresets.find("readonly").orElseThrow());
+        assertEquals(DENY, new PermissionMatrix(readonly, empty, List.of(), REGISTRY, List.of(provider))
+                .resolve("mcp_docs_drop").level());
+    }
+
+    @Test
     void aDynamicProviderClassifiesAnUnknownToolInTheExternalGroup() {
         DynamicToolAccessProvider provider = tool -> switch (tool) {
             case "mcp_docs_search" -> Optional.of(new DynamicToolAccess(READ, "MCP hint readOnlyHint=true"));

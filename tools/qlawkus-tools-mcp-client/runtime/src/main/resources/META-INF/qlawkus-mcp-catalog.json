@@ -1,0 +1,84 @@
+[
+  {
+    "id": "ms-learn",
+    "name": "Microsoft Learn",
+    "description": "Search official Microsoft documentation and code samples.",
+    "transport": "HTTP",
+    "url": "https://learn.microsoft.com/api/mcp",
+    "credentials": [],
+    "access": [
+      "READ"
+    ],
+    "source": "https://github.com/MicrosoftDocs/mcp",
+    "checked": "2027-01-01"
+  },
+  {
+    "id": "cloudflare-docs",
+    "name": "Cloudflare Docs",
+    "description": "Search Cloudflare developer documentation.",
+    "transport": "HTTP",
+    "url": "https://docs.mcp.cloudflare.com/mcp",
+    "credentials": [],
+    "access": [
+      "READ"
+    ],
+    "source": "https://github.com/cloudflare/mcp-server-cloudflare",
+    "checked": "2027-01-01"
+  },
+  {
+    "id": "context7",
+    "name": "Context7",
+    "description": "Look up library documentation by version.",
+    "transport": "HTTP",
+    "url": "https://mcp.context7.com/mcp",
+    "credentials": [
+      {
+        "name": "Authorization",
+        "secret": true,
+        "instructions": "Create a key in the Context7 dashboard. Enter Bearer followed by a space and the key."
+      }
+    ],
+    "access": [
+      "READ"
+    ],
+    "source": "https://github.com/upstash/context7",
+    "checked": "2027-01-01"
+  },
+  {
+    "id": "github",
+    "name": "GitHub",
+    "description": "Work with repositories and issues within the token permissions.",
+    "transport": "HTTP",
+    "url": "https://api.githubcopilot.com/mcp/",
+    "credentials": [
+      {
+        "name": "Authorization",
+        "secret": true,
+        "instructions": "Create a fine-grained token in GitHub Developer settings. Start with read-only access. Enter Bearer followed by a space and the token."
+      }
+    ],
+    "access": [
+      "READ",
+      "DELETE",
+      "EXECUTE"
+    ],
+    "source": "https://github.com/github/github-mcp-server",
+    "checked": "2027-01-01"
+  },
+  {
+    "id": "playwright",
+    "name": "Playwright",
+    "description": "Control a local browser. Install @playwright/mcp first.",
+    "transport": "STDIO",
+    "command": [
+      "playwright-mcp"
+    ],
+    "credentials": [],
+    "access": [
+      "READ",
+      "EXECUTE"
+    ],
+    "source": "https://github.com/microsoft/playwright-mcp",
+    "checked": "2027-01-01"
+  }
+]

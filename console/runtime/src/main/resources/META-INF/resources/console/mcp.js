@@ -6,6 +6,10 @@
   const form = byId("mcp-form");
   if (!form) return;
   let busy = false;
+  const picker = byId("mcp-catalog");
+  const credentials = byId("mcp-catalog-credentials");
+  const details = byId("mcp-catalog-details");
+  const catalog = new Map();
 
   function feedback(text, error) {
     const node = byId("mcp-feedback");
@@ -28,13 +32,13 @@
   async function action(work) {
     if (busy) return;
     busy = true;
-    document.querySelectorAll(".mcp-actions button, #mcp-form button, #mcp-secret-form button, #mcp-refresh")
+    document.querySelectorAll(".mcp-actions button, #mcp-form button, #mcp-secret-form button, #mcp-refresh, #mcp-catalog")
       .forEach((button) => { button.disabled = true; });
     try { await work(); }
     catch (error) { feedback(error.name === "TimeoutError" ? "The operation timed out. Refresh to check its status." : error.message, true); }
     finally {
       busy = false;
-      document.querySelectorAll(".mcp-actions button, #mcp-form button, #mcp-secret-form button, #mcp-refresh")
+      document.querySelectorAll(".mcp-actions button, #mcp-form button, #mcp-secret-form button, #mcp-refresh, #mcp-catalog")
         .forEach((button) => { button.disabled = false; });
     }
   }
@@ -87,7 +91,85 @@
     };
   }
 
+  function clearCatalog() {
+    picker.value = "";
+    details.textContent = "";
+    credentials.replaceChildren();
+    credentials.hidden = true;
+    byId("mcp-transport").disabled = false;
+    byId("mcp-enabled").disabled = false;
+    byId("mcp-command").readOnly = false;
+    byId("mcp-url").readOnly = false;
+    form.querySelector("details").hidden = false;
+    byId("mcp-secret-value").value = "";
+  }
+
+  async function loadCatalog() {
+    for (const entry of await request(endpoint + "/catalog")) {
+      catalog.set(entry.id, entry);
+      picker.add(new Option(entry.name + " · " + entry.id, entry.id));
+    }
+  }
+
+  function choose(entry) {
+    const http = entry.transport === "HTTP";
+    const refs = Object.create(null);
+    const prefix = "qlawkus.mcp.servers." + entry.id + (http ? ".headers." : ".environment.");
+    for (const field of entry.credentials) {
+      refs[field.name] = prefix + (http ? field.name.toLowerCase() : field.name);
+    }
+    edit({...entry, enabled: true, headerSecretRefs: http ? refs : {}, environmentSecretRefs: http ? {} : refs});
+    picker.value = entry.id;
+    byId("mcp-editor-title").textContent = "Add " + entry.name;
+    byId("mcp-transport").disabled = true;
+    byId("mcp-enabled").disabled = true;
+    byId("mcp-command").readOnly = true;
+    byId("mcp-url").readOnly = true;
+    form.querySelector("details").hidden = true;
+    details.textContent = entry.description + " Source: " + entry.source + " (checked " + entry.checked +
+      "). Expected access: " + (entry.access.join(", ") || "unknown") +
+      ". Non-read tools ask for approval unless your permission matrix specifies otherwise. Read-only tools follow the matrix.";
+    for (const field of entry.credentials) {
+      const label = document.createElement("label");
+      label.className = "field";
+      label.textContent = field.name + " · " + field.instructions;
+      const input = document.createElement("input");
+      input.className = "input";
+      input.type = "password";
+      input.required = true;
+      input.autocomplete = "new-password";
+      input.dataset.alias = refs[field.name];
+      label.append(input);
+      credentials.append(label);
+    }
+    credentials.hidden = !entry.credentials.length;
+    picker.focus();
+  }
+
+  async function addFromCatalog(connection) {
+    const target = connection.url || JSON.stringify(connection.command);
+    const inputs = Array.from(credentials.querySelectorAll("input"));
+    if ((await request(endpoint)).some((item) => item.id === connection.id)) {
+      throw new Error("This connection already exists. Edit it from the connection list.");
+    }
+    const aliases = inputs.length ? (await request("/api/admin/secrets")).aliases : [];
+    const replaces = inputs.some((input) => aliases.includes(input.dataset.alias));
+    const warning = replaces ? "Existing vault values will be replaced. " : "";
+    const note = inputs.length ? "Credentials stay in the vault even if discovery fails. " : "";
+    if (!await window.qlawkusConfirm({action: connection.url ? "Connect and save" : "Run and save", target,
+      message: warning + note + "Only proceed if you trust this exact destination. Discovery runs before saving."})) return;
+    try {
+      for (const input of inputs) {
+        await request("/api/admin/secrets", "PUT", {alias: input.dataset.alias, value: input.value});
+      }
+      return await request(endpoint + "/catalog", "POST", connection);
+    } finally {
+      for (const input of inputs) input.value = "";
+    }
+  }
+
   function edit(connection) {
+    clearCatalog();
     byId("mcp-id").value = connection.id;
     byId("mcp-id").readOnly = true;
     byId("mcp-editor-title").textContent = "Edit connection · " + connection.id;
@@ -221,7 +303,11 @@
     event.preventDefault();
     action(async () => {
       const connection = definition();
-      const result = await request(endpoint + "/" + encodeURIComponent(connection.id), "PUT", connection);
+      const fromCatalog = picker.value !== "";
+      const result = fromCatalog ? await addFromCatalog(connection)
+        : await request(endpoint + "/" + encodeURIComponent(connection.id), "PUT", connection);
+      if (!result) return;
+      if (fromCatalog) resetEditor();
       await load(); feedback(connection.id + " saved · " + result.state, false);
     });
   });
@@ -246,9 +332,17 @@
       feedback("Credential stored as " + alias + ". Save the connection to apply it.", false);
     });
   });
-  byId("mcp-new").addEventListener("click", () => {
+  function resetEditor() {
+    clearCatalog();
+    byId("mcp-secret-id").value = "";
     form.reset(); byId("mcp-id").readOnly = false; byId("mcp-editor-title").textContent = "Add a connection";
     transportFields(); byId("mcp-id").focus();
+  }
+  byId("mcp-new").addEventListener("click", resetEditor);
+  picker.addEventListener("change", () => {
+    const entry = catalog.get(picker.value);
+    if (entry) choose(entry);
+    else resetEditor();
   });
   byId("mcp-refresh").addEventListener("click", () => action(load));
   byId("mcp-transport").addEventListener("change", transportFields);
@@ -258,5 +352,5 @@
     byId("mcp-secret-name").readOnly = oauth;
     if (oauth) byId("mcp-secret-name").value = "client-secret";
   });
-  transportFields(); action(load);
+  transportFields(); action(async () => { await load(); await loadCatalog(); });
 })();
