@@ -57,7 +57,7 @@ Give each account the least it needs: a fine-grained GitHub token for the reposi
 * Do not start the container with `--privileged`, capabilities other than the one below, the Docker socket or mounts from the host you would not hand to the model.
 * Add `--cap-add NET_ADMIN`, so that commands reach xref:secrets.adoc#network-of-commands[a list of hosts] and nothing else. Without it they can connect to every network the container can reach. (xref:operations.adoc#security-commands-reach-every-host[check])
 * Put the container on a network of its own. The agent itself still reaches every address, so block what it has no business with in the firewall of the host.
-* A kernel escape is not contained. When that matters, run the container inside a virtual machine. gVisor with its default settings refuses every command (xref:workspace-image.adoc#command-isolation[the options compared]).
+* A kernel escape is not contained. When that matters, run the container inside a virtual machine, or with Kata Containers as its runtime. gVisor with its default settings refuses every command (xref:workspace-image.adoc#command-isolation[the options compared]).
 
 == Secrets and data
 

@@ -6,12 +6,18 @@ set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 
 # A network interface with a device behind it belongs to the host. The container shares the network of the host
-# then, and the rule would cut off whoever has the same user id there.
-for device in /sys/class/net/*/device; do
-  if [ -e "${device}" ]; then
-    echo "The container shares the network of the host, so the rule is not loaded" >&2
-    exit 65
-  fi
-done
+# then, and the rule would cut off whoever has the same user id there. Under Kata the interface is a device too, but
+# of a virtual machine that belongs to this container alone, and the kernel of that machine was started for it.
+case " $(cat /proc/cmdline) " in
+  *" systemd.unit=kata-containers.target "*) ;;
+  *)
+    for device in /sys/class/net/*/device; do
+      if [ -e "${device}" ]; then
+        echo "The container shares the network of the host, so the rule is not loaded" >&2
+        exit 65
+      fi
+    done
+    ;;
+esac
 
 exec nft -f /etc/qlawkus/egress.nft

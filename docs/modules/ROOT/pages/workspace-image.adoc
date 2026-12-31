@@ -128,12 +128,12 @@ How it compares with a sandbox made for agents, https://docs.docker.com/ai/sandb
 |The kernel that commands share is then the one of the virtual machine, and everything on this page works as it is, `NET_ADMIN` included. What a command can reach is the virtual machine and what you put in it, so keep other services out. There is nothing for Qlawkus to maintain
 
 |https://katacontainers.io/[Kata Containers] as the runtime
-|Not tested by the project
-|Each container gets its own kernel. It needs virtualization and an install on the host. Whether its kernel has the `nftables` support that the list of hosts needs is not verified
+|Works
+|Each container gets a small virtual machine with its own kernel, so everything on this page holds and a kernel escape ends in that machine. It needs virtualization and an install on the host, and `--runtime kata` when you start the container. The list of hosts works from release 0.13.0 on: an earlier image takes the network of the virtual machine for the one of the host and leaves commands unlimited
 
 |https://gvisor.dev/[gVisor] (`runsc`) as the runtime
-|Does not work with its default settings
-|`sudo` cannot change user unless the runtime is registered with `--allow-suid`, so commands are refused. The rule in the kernel that holds commands to a list of hosts is not available either: you gain a stronger kernel boundary and lose the one on the network. Not tested by the project
+|Works only with `--allow-suid`, and without the list of hosts
+|With its default settings `sudo` cannot change user, so every command is refused. Register the runtime with `--allow-suid` and commands run as `agentdev`. The rule in the kernel that holds commands to a list of hosts cannot be loaded, also with `NET_ADMIN`, and the log says `Commands reach every host`: you gain a stronger kernel boundary and lose the one on the network
 
 |A sandbox on another machine
 |Planned
@@ -159,7 +159,42 @@ On an ARM64 board (RK3588, Docker 29.10), with the native image of 0.11.3 and 20
 
 The boundary costs about 25 ms for each command, which is little next to the seconds a model takes to ask for one. With `--security-opt no-new-privileges`, `sudo` refuses to run and the command does not start, as it should.
 
-No stronger runtime was run. The hosts of the project have either no virtualization or no place to install a second runtime, and the comparison with a remote sandbox needs the replaceable backend. So the statements about Kata and gVisor come from their documentation and source, not from a test.
+The stronger runtimes ran on a GitHub runner (x86-64, Kata 4.5.0, gVisor `release-20261231.0`) with the JVM image of 0.12.1. "Isolated" means that `scripts/check-image-isolation.sh` passed: through a command, a terminal, a skill script, an MCP server, the file tools and a symlink, nothing read the files or the environment of the agent.
+
+[cols="2,2,2,1,1,1",options="header"]
+|===
+|Runtime |Commands |List of hosts, with `NET_ADMIN` |Start |Memory |A command through `sudo`
+
+|`runc`, the default of Docker
+|Isolated
+|Holds
+|1.2 s
+|223 MB
+|5 ms
+
+|Kata
+|Isolated
+|Holds, also after a restart
+|3.1 s
+|407 MB
+|43 ms
+
+|gVisor with `--allow-suid`
+|Isolated
+|Not available
+|1.7 s
+|263 MB
+|25 ms
+
+|gVisor as it comes
+|Refused
+|Not available
+|
+|
+|
+|===
+
+Kata ran with the script of 0.13.0 that loads the rule. To check another runtime yourself, run `ISOLATION_RUNTIME=<name> scripts/check-image-isolation.sh <image>` from a clone. The comparison with a remote sandbox needs the replaceable backend.
 
 == Installing tools at runtime (persistent)
 
