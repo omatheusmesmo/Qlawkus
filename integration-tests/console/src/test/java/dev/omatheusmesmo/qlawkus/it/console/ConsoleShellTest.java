@@ -27,6 +27,7 @@ class ConsoleShellTest {
         assertInside(page, "href=\"/console/chat\"", agent, knowledge);
         assertInside(page, "href=\"/console/activity\"", agent, knowledge);
         assertInside(page, "href=\"/console/memory\"", knowledge, system);
+        assertInside(page, "href=\"/console/conversations\"", knowledge, system);
         assertInside(page, "href=\"/console/skills\"", knowledge, system);
         assertInside(page, "href=\"/console/cognition\"", knowledge, system);
         assertInside(page, "href=\"/console/config\"", system, page.indexOf("</nav>"));

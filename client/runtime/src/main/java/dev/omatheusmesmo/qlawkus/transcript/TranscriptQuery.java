@@ -26,7 +26,7 @@ public record TranscriptQuery(String text, LocalDate from, LocalDate to, ZoneId 
         session = given(session);
         role = given(role);
         if (text != null && text.length() > MAX_TEXT) {
-            throw new IllegalArgumentException("q must have at most " + MAX_TEXT + " characters");
+            throw new IllegalArgumentException("The search text has at most " + MAX_TEXT + " characters");
         }
         if (role != null && !ROLES.contains(role)) {
             throw new IllegalArgumentException("role must be " + USER + " or " + ASSISTANT);

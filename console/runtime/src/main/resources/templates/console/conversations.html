@@ -1,0 +1,43 @@
+{#include console/base}
+{#title}Qlawkus Console - Conversations{/title}
+<header class="content-head">
+    <h1>Conversations</h1>
+    <p class="lede">Find what you or the agent said in the past, and keep a copy of it.</p>
+</header>
+
+<section class="panel" aria-labelledby="conv-heading" hx-history="false">
+    <h2 id="conv-heading" class="panel-title">Messages</h2>
+    <form class="mem-filters" method="get" action="/console/conversations" role="search"
+          hx-get="/console/conversations" hx-target="#conv-results" hx-swap="innerHTML" hx-push-url="true"
+          hx-sync="this:replace" hx-trigger="submit, change from:#conv-from, change from:#conv-to, change from:#conv-role, input changed delay:300ms from:#conv-text">
+        <label class="field mem-filter-text">
+            <span class="field-label">Search messages</span>
+            <input class="input" type="search" id="conv-text" name="q" value="{search.text}" maxlength="{maxText}" placeholder='Whole words, or "an exact phrase"' autocomplete="off" aria-controls="conv-results">
+        </label>
+        <label class="field">
+            <span class="field-label">From</span>
+            <input class="input" type="date" id="conv-from" name="from" value="{search.from}" aria-controls="conv-results">
+        </label>
+        <label class="field">
+            <span class="field-label">To</span>
+            <input class="input" type="date" id="conv-to" name="to" value="{search.to}" aria-controls="conv-results">
+        </label>
+        <label class="field">
+            <span class="field-label">Said by</span>
+            <select class="select" id="conv-role" name="role" aria-controls="conv-results">
+                <option value="">Anyone</option>
+                <option value="user"{#if search.role == 'user'} selected{/if}>You</option>
+                <option value="assistant"{#if search.role == 'assistant'} selected{/if}>The agent</option>
+            </select>
+        </label>
+        {#if search.session}<input type="hidden" name="session" value="{search.session}">{/if}
+        <div class="actions">
+            <button type="submit" class="btn btn-secondary">Search</button>
+            <a class="btn btn-secondary" href="/console/conversations">Reset</a>
+        </div>
+    </form>
+    <div id="conv-results">
+        {#include console/conversations-messages /}
+    </div>
+</section>
+{/include}

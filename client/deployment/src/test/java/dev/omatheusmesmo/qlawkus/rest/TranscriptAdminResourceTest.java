@@ -181,7 +181,7 @@ class TranscriptAdminResourceTest {
 
     @ParameterizedTest(name = "{0}={1}")
     @CsvSource(quoteCharacter = '\'', value = {
-            "q, !!, q must have a letter or a digit",
+            "q, !!, The search text needs a letter or a digit",
             "from, yesterday, from must be a day such as 2026-12-31",
             "to, 2026-02-30, to must be a day such as 2026-12-31",
             "zone, Nowhere, zone must be a time zone such as America/Sao_Paulo",

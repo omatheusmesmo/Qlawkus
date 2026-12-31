@@ -39,7 +39,7 @@ final class TranscriptMatcher {
                 .map(term -> words(term.group(1) == null ? term.group(2) : term.group(1)))
                 .filter(phrase -> !phrase.isBlank()).forEach(phrases::add);
         if (phrases.isEmpty()) {
-            throw new IllegalArgumentException("q must have a letter or a digit");
+            throw new IllegalArgumentException("The search text needs a letter or a digit");
         }
         return new TranscriptMatcher(List.copyOf(phrases));
     }

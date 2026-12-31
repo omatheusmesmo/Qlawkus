@@ -1,0 +1,44 @@
+{#if problem}
+<p class="result-msg result-err" role="alert">{problem}</p>
+{#else}
+<div class="conv-head">
+    <p class="muted" role="status">{#if rows.isEmpty}No message found.{#else}{rows.size} {#if rows.size == 1}message{#else}messages{/if}, newest first{#if older}, and there are older ones{/if}.{/if}</p>
+    {#if search.export}
+    <a class="btn btn-secondary btn-sm" href="{search.export}" download>Export these days</a>
+    {#else}
+    <p class="muted conv-hint">Choose both days to export the conversations.</p>
+    {/if}
+</div>
+{#if only}<p class="mem-only">Only in <strong>{only}</strong>. <a href="{search.everywhere}">Search every conversation</a></p>{/if}
+{#if rows.isEmpty}
+<div class="empty-state">
+    {#if search.narrowed}
+    <p>Every word has to be in the message, and as a whole word.</p>
+    <p class="muted">Try fewer words, or other days.</p>
+    {#else}
+    <p>Nothing was said yet.</p>
+    <p class="muted">What you and the agent say appears here after each turn.</p>
+    {/if}
+</div>
+{#else}
+<ol class="conv-list">
+    {#for row in rows}
+    <li class="conv-message" data-speaker="{#if row.owner}owner{#else}agent{/if}">
+        <div class="conv-meta">
+            <strong>{row.speaker}</strong>
+            <span class="muted">{#if row.said}{#include console/time t=row.said /}{#else}Unknown date{/if}</span>
+            <a href="{row.link}">{row.conversation}</a>
+            {#if row.external}<span class="chip">from outside content</span>{/if}
+        </div>
+        <p class="conv-text">{row.text}</p>
+    </li>
+    {/for}
+</ol>
+{/if}
+{#if older || later}
+<nav class="mem-pager" aria-label="Pages of messages">
+    {#if later}<a class="btn btn-secondary btn-sm" rel="first" href="{search.firstPage}" hx-get="{search.firstPage}" hx-target="#conv-results" hx-swap="innerHTML show:#conv-heading:top" hx-push-url="true">Newest</a>{/if}
+    {#if older}<a class="btn btn-secondary btn-sm" rel="next" href="{older}" hx-get="{older}" hx-target="#conv-results" hx-swap="innerHTML show:#conv-heading:top" hx-push-url="true">Older</a>{/if}
+</nav>
+{/if}
+{/if}

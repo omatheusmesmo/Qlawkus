@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.console.management.ArtifactsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ChatConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.CognitionConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ConfigConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.management.ConversationsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.DiagnosticsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.FirstTasks;
 import dev.omatheusmesmo.qlawkus.console.management.FirstTasksConsoleResource;
@@ -91,7 +92,8 @@ class ConsoleProcessor {
         return AdditionalBeanBuildItem.builder()
                 .addBeanClasses(ConsoleResource.class, ConsoleStatus.class, SetupState.class,
                         FirstRunRedirect.class, FirstRunResource.class,
-                        OnboardingResource.class, MemoryConsoleResource.class, SkillsConsoleResource.class,
+                        OnboardingResource.class, MemoryConsoleResource.class, ConversationsConsoleResource.class,
+                        SkillsConsoleResource.class,
                         ActivityConsoleResource.class, ApprovalsConsoleResource.class,
                         CognitionConsoleResource.class, ConfigConsoleResource.class, DiagnosticsConsoleResource.class,
                         ScheduleConsoleResource.class,

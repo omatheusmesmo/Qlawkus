@@ -55,6 +55,7 @@ const PAGES = [
     ["specialists", "/console/specialists"],
     ["artifacts", "/console/artifacts"],
     ["memory", "/console/memory"],
+    ["conversations", "/console/conversations"],
     ["skills", "/console/skills"],
     ["cognition", "/console/cognition"],
     ["config", "/console/config"],

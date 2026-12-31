@@ -857,6 +857,18 @@ p.ov-label { margin: 0 0 8px; }
 .mem-edit .form { margin-top: 10px; }
 .mem-edit .textarea { font-size: 14px; }
 .mem-pager { display: flex; gap: 8px; margin-top: 16px; }
+/* The browser draws the button of a day field, so it has to know the theme to stay visible. */
+.input[type="date"] { color-scheme: light dark; }
+:root[data-theme="light"] .input[type="date"] { color-scheme: light; }
+:root[data-theme="dark"] .input[type="date"] { color-scheme: dark; }
+.conv-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 12px; }
+.conv-head p { margin: 0; font-size: 14px; }
+.conv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.conv-message { min-width: 0; padding: 12px 16px; border: 1px solid var(--border); border-left: 3px solid var(--border-strong); border-radius: var(--radius); background: var(--bg); }
+.conv-message[data-speaker="owner"] { border-left-color: var(--accent); }
+.conv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; }
+.conv-meta a { overflow-wrap: anywhere; }
+.conv-text { margin: 6px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mem-chips { list-style: none; margin: auto 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .chip-origin { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
 .chip-origin[data-origin="owner"] { background: var(--up-soft); border-color: var(--up); color: var(--text); }
