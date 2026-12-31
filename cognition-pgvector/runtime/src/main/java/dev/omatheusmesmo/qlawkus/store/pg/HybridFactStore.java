@@ -35,7 +35,6 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.FactUpdate;
 import dev.omatheusmesmo.qlawkus.store.TranscriptScan;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
-import io.quarkus.logging.Log;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -89,12 +88,16 @@ public class HybridFactStore implements FactStore {
     @Override
     public void store(String text, Map<String, Object> metadata) {
         String content = text.strip();
-        if (embeddingRepository.existsByContent(content)) {
-            Log.debugf("Fact already exists, skipping: %s", FactChunker.factHash(content));
-            return;
-        }
         Map<String, String> base = stringify(metadata);
         writer.write(content, chunker.chunk(content, base),
+                () -> files.write(FactChunker.factHash(content), content, base));
+    }
+
+    @Override
+    public void keep(String text, Map<String, Object> metadata) {
+        String content = text.strip();
+        Map<String, String> base = stringify(metadata);
+        writer.keep(content, chunker.chunk(content, base),
                 () -> files.write(FactChunker.factHash(content), content, base));
     }
 

@@ -19,6 +19,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
+import dev.omatheusmesmo.qlawkus.cognition.FactIndexJob;
 import dev.omatheusmesmo.qlawkus.export.ImportReport.Note;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
@@ -53,20 +54,23 @@ public class ImportService {
     private final ConversationTurnGate turns;
     private final Backup backup;
     private final ImportSource.Limits limits;
+    private final Runnable index;
     private final AtomicBoolean running = new AtomicBoolean();
 
     @Inject
-    ImportService(@All List<ImportPart> parts, SecretRedactor redactor, ConversationTurnGate turns, ImportBackup backup) {
-        this(parts, redactor, turns, backup::write, ImportSource.Limits.DEFAULT);
+    ImportService(@All List<ImportPart> parts, SecretRedactor redactor, ConversationTurnGate turns, ImportBackup backup,
+            FactIndexJob index) {
+        this(parts, redactor, turns, backup::write, ImportSource.Limits.DEFAULT, index::runSoon);
     }
 
     ImportService(List<ImportPart> parts, SecretRedactor redactor, ConversationTurnGate turns, Backup backup,
-            ImportSource.Limits limits) {
+            ImportSource.Limits limits, Runnable index) {
         this.parts = parts.stream().sorted(Comparator.comparing(ImportPart::name)).toList();
         this.redactor = redactor;
         this.turns = turns;
         this.backup = backup;
         this.limits = limits;
+        this.index = index;
     }
 
     /** The parts that are left alone unless they are named. */
@@ -82,7 +86,10 @@ public class ImportService {
         return alone(() -> importFrom(archive, request));
     }
 
-    /** One import at a time, wherever what it brings comes from. */
+    /**
+     * One import at a time, wherever what it brings comes from. The facts it kept get their embeddings after it, in the
+     * background, also when it stopped halfway.
+     */
     <T> T alone(Work<T> work) throws IOException {
         if (!running.compareAndSet(false, true)) {
             throw new ImportBusyException("Another import is running.");
@@ -91,6 +98,7 @@ public class ImportService {
             return work.run();
         } finally {
             running.set(false);
+            index.run();
         }
     }
 

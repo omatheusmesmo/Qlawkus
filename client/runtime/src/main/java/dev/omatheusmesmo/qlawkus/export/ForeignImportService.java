@@ -170,7 +170,7 @@ public class ForeignImportService {
         List<Item> missing = picked.stream().filter(item -> !item.known()).toList();
         for (Item item : missing) {
             try {
-                facts.store(item.text(), Map.of("source", SOURCE, FactOrigin.KEY, FactOrigin.EXTERNAL.value()));
+                facts.keep(item.text(), Map.of("source", SOURCE, FactOrigin.KEY, FactOrigin.EXTERNAL.value()));
                 imported++;
             } catch (RuntimeException e) {
                 failed.add(new Note(item.place(), imports.reason(e)));

@@ -53,8 +53,8 @@ final class FactWriter {
     }
 
     /**
-     * Keeps a fact, without its vectors when the model does not answer. The model is asked with no lock held, so the
-     * fact can be deleted meanwhile, and then none of it is written.
+     * Keeps a fact that is not stored yet, without its vectors when the model does not answer. The model is asked with
+     * no lock held, so the fact can be deleted meanwhile, and then none of it is written.
      *
      * @param saveFirst what has to be on disk before the model is asked
      */
@@ -62,6 +62,10 @@ final class FactWriter {
         String id = FactChunker.factId(content);
         Object write = new Object();
         synchronized (this) {
+            if (rows.existsByContent(content)) {
+                Log.debugf("Fact already exists, skipping: %s", id);
+                return;
+            }
             saveFirst.run();
             pending.put(id, write);
         }
@@ -82,6 +86,24 @@ final class FactWriter {
         }
         Log.warnf("A fact is kept without its embedding (%s), which is tried again every few minutes",
                 Problems.describe(failure));
+    }
+
+    /**
+     * Keeps a fact without asking the model, unless it is stored or {@link #write} is working on it.
+     *
+     * @param saveFirst what has to be on disk before the rows
+     */
+    void keep(String content, List<FactChunker.Chunk> chunks, Runnable saveFirst) {
+        synchronized (this) {
+            if (pending.containsKey(FactChunker.factId(content)) || rows.existsByContent(content)) {
+                return;
+            }
+            saveFirst.run();
+            rows.insertWithoutVectors(chunks);
+        }
+        if (backfill != null) {
+            backfill.somethingIsMissing();
+        }
     }
 
     /** Deletes a fact, also one that {@link #write} is still working on. */

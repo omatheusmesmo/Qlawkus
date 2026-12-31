@@ -125,10 +125,10 @@ class ImportPartsTest {
                         "journals/notes.md", "Example"));
 
         InOrder order = inOrder(facts, journals);
-        order.verify(facts).store("Example day",
+        order.verify(facts).keep("Example day",
                 Map.of("source", "episodic-consolidator", "date", "2001-02-05", "origin", "external"));
         order.verify(journals).storeEpisode(day.plusDays(2), "Example day", 3);
-        verify(facts, times(1)).store(anyString(), any());
+        verify(facts, times(1)).keep(anyString(), any());
     }
 
     private static String journal(LocalDate day, String text) {
@@ -140,7 +140,7 @@ class ImportPartsTest {
         Map<String, Map<String, Object>> saved = new LinkedHashMap<>();
         FactStore facts = mock(FactStore.class);
         when(facts.listAll()).thenReturn(List.of(new FactView(FactChunker.factId("Known"), "Known", null, null, null, null)));
-        doAnswer(call -> saved.put(call.getArgument(0), call.getArgument(1))).when(facts).store(anyString(), any());
+        doAnswer(call -> saved.put(call.getArgument(0), call.getArgument(1))).when(facts).keep(anyString(), any());
 
         Map<String, String> done = load(new FactsImport(facts), "facts/facts.jsonl", """
                 {"text":"Mine","source":"remember-tool","origin":"owner","savedAt":"2001-02-03T04:05:06Z",\
@@ -370,7 +370,7 @@ class ImportPartsTest {
         InOrder order = inOrder(facts, journals);
         order.verify(facts).delete(FactChunker.factId("Mine"));
         order.verify(journals).deleteForDate(day);
-        order.verify(facts).store(eq("Theirs"), any());
+        order.verify(facts).keep(eq("Theirs"), any());
         order.verify(journals).storeEpisode(day, "Theirs", 3);
         order.verify(facts).delete(FactChunker.factId("Only here"));
         order.verify(journals).deleteForDate(day.plusDays(2));

@@ -101,7 +101,7 @@ class FactsImport implements ImportPart {
         instant(document.path("savedAt")).filter(at -> !at.isAfter(now))
                 .ifPresent(at -> metadata.put(FactStore.STORED_AT, at.toString()));
         validUntil.ifPresent(at -> metadata.put(FactExpiry.KEY, FactExpiry.stamp(at)));
-        return ImportItem.add(line, () -> facts.store(text, metadata));
+        return ImportItem.add(line, () -> facts.keep(text, metadata));
     }
 
     @Override
@@ -109,11 +109,10 @@ class FactsImport implements ImportPart {
         return waiting(facts);
     }
 
-    /** Says that facts were saved and cannot be found by a search yet. */
+    /** Says when facts were saved and a search does not find them yet. */
     static List<String> waiting(FactStore facts) {
-        long waiting = facts.indexStatus().unindexed();
-        return waiting == 0 ? List.of()
-                : List.of(waiting + " facts are saved and wait for the embedding model, so a search does not find them yet");
+        return facts.indexStatus().unindexed() == 0 ? List.of()
+                : List.of("What was saved is read by the embedding model in the background, and a search finds it after that");
     }
 
     private static Optional<Instant> instant(JsonNode node) {

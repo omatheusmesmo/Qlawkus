@@ -29,6 +29,7 @@ public class StartupWork {
 
     /** Runs {@code work} in the background; a failure is logged and never stops the application. */
     public synchronized void start(String name, Runnable work) {
+        threads.removeIf(thread -> !thread.isAlive());
         Thread thread = Thread.ofVirtual().name(name).unstarted(() -> run(name, work));
         threads.add(thread);
         thread.start();

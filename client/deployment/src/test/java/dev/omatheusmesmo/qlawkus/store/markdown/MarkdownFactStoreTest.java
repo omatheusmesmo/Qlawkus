@@ -709,6 +709,27 @@ class MarkdownFactStoreTest {
     }
 
     @Test
+    void aKeptFactWaitsForTheIndexAndTheModelIsNotAsked() throws IOException {
+        var model = new FakeEmbeddingModel();
+        var store = freshStore(model);
+        store.store("User likes tea", source(MemorySource.REMEMBER_TOOL));
+        model.embedCalls = 0;
+
+        store.keep(" User has a cat\n", source(MemorySource.REMEMBER_TOOL));
+        store.keep("User has a cat", source(MemorySource.TRANSCRIPT));
+        store.keep("User likes tea", source(MemorySource.REMEMBER_TOOL));
+
+        assertEquals(0, model.embedCalls);
+        assertEquals(2, markdownFileCount());
+        assertEquals(new FactStore.IndexStatus(2, 1, 1, false, 0, null), store.indexStatus());
+        assertEquals(List.of("User has a cat"), store.waitingFacts(5).stream().map(TextSegment::text).toList());
+
+        assertEquals(1, store.indexMissing());
+        assertEquals(List.of("User has a cat"), store.search("User has a cat", 1, 0.99));
+        assertEquals(List.of(), store.listFactTexts(5).stream().filter(text -> text.startsWith(" ")).toList());
+    }
+
+    @Test
     void onlyFactsWithoutTheirVectorAreWaiting() {
         var model = new OutageModel();
         var store = freshStore(model);

@@ -232,7 +232,7 @@ curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @qlaw
 
 |`persona` |Only while the agent still has the persona it was installed with.
 |`owner` |Your name and your profile, each one only while it is empty.
-|`facts` |Every fact whose text is not there yet, with its source, origin, date and expiry. An expired one is left out. The embeddings are computed again with the model of this agent; if the model does not answer, the facts are saved and indexed later.
+|`facts` |Every fact whose text is not there yet, with its source, origin, date and expiry. An expired one is left out. The facts are saved without waiting for the embedding model, which reads them in the background after the import. A search finds each one from then on.
 |`journals` |Every day that has no journal yet.
 |`skills` |Every skill whose name is not taken, with who wrote it, its pin and the source it was installed from. A proposal stays a proposal, and an archived skill comes back active. How often each one was used starts at zero. Scripts need the `markdown` or `hybrid` backend. A skill from outside that the check of the Skill Hub finds something in is left out, with the reason in the report. One whose files had been changed after its install comes back as it was, and the report names those files.
 |`tasks` |Every task that is not there yet, scheduled at once. *Stop the agent the archive comes from*, or both run the same tasks. A one-time task whose time has passed is listed as missed and does not run.
