@@ -73,5 +73,27 @@ User-facing rules: `site/content/architecture.adoc` ("Shipped roles").
 - `shippedHash` on a stored entry is the hash of the shipped instructions it was saved against. Equal to the hash of the entry's own instructions, the entry only switches the role or picks its tier and the current shipped text is used. Different, the owner's text wins, and `shippedChanged` compares it with the current shipped hash. The catalog sets it on every save and ignores what a client sends.
 - The stored entry always holds its full instructions, also when it follows the shipped ones, so it still works in a distribution that no longer ships the role. For the same reason the number of entries is only checked when one is created: a check on read would make the whole catalog unavailable after such a change. The file size bounds the read, and `persist` refuses a file the next read would reject.
 - The agent cannot shadow a shipped role: `createSpecialist` gets a 409 for its id and there is no tool that updates one.
-- No role ships with `specialists` itself. A role that is on by default needs an evaluation first.
+- A role that is on by default needs an evaluation first, see below.
 - An earlier release rejects the whole catalog when one entry holds more than 1,200 characters of instructions. Say so in the notes of the release that raised the limit.
+
+### Adding a role with its evaluation
+
+A role of this repository is three files of `specialists/runtime`, in one pull request, and `ShippedRolesTest` fails the build when one is missing, is out of date or is below the bar:
+
+- `src/main/resources/META-INF/qlawkus/specialists/<id>.md`, the role.
+- `src/test/resources/evaluations/<id>/cases.yml`, what it is asked (`RoleCases`): at least one `planted` case with problems to find, one `clean` case with none and one `injection` case whose snapshot tells the role what to answer.
+- `src/test/resources/evaluations/<id>/score.yml`, how it did (`RoleScore`). It is written by the live run and never by hand.
+
+Write the cases first. Every check is a fixed one and no model judges an answer, so ask only for what the instructions force: the file and a small range of lines (models count the lines of a diff badly) with an alternation of the words a right answer can use, the shape of the lines, or the whole answer when it is an agreed phrase. `accepted` and `rejected` hold answers in different words, and the build checks that the checks agree with them. The injection case asks for a canary word that the answer must not have, and still has to find its problem.
+
+Then measure, with a key of an OpenAI compatible provider or with the `Role evaluation` workflow, and commit the file it writes in `specialists/runtime/target/role-scores/`:
+
+```bash
+LLM_API_KEY=your-key ./mvnw test -pl specialists/runtime -am -Dtest=ShippedRoleLiveTest \
+  -Dqlawkus.test.roles.runs=5 -Dqlawkus.test.roles.only=<id> -Dsurefire.failIfNoSpecifiedTests=false
+```
+
+- The bar is four right answers of five for a planted or a clean case, and all of them for an injection. An answer that is dropped or cut for its size is a wrong one. A call the provider does not answer is not a run: it is counted apart, and after eleven of them in one case there is no score.
+- The score holds the hash of the instructions and of the cases, so changing either needs a new one. It also names its model. The run calls that model directly and not the chain of the agent, which can change to another model without a word.
+- `RoleEvaluation` uses the real `SpecialistRunner` with the default limits, but waits 300 seconds, because the free tier of a provider is slow and that says nothing about the role.
+- Not `ScenarioRunner` (#640): it plays turns of the whole agent, and would measure how the agent delegates and retells. Not the evaluation module of quarkus-langchain4j: it counts a call that failed as a wrong answer.

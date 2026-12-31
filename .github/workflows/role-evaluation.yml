@@ -1,0 +1,82 @@
+name: Role evaluation
+
+on:
+  schedule:
+    - cron: '0 6 * * 0'
+  workflow_dispatch:
+    inputs:
+      role:
+        description: Id of one role, or empty for all of them
+        default: ''
+      runs:
+        description: Answers of each case that count
+        default: '5'
+      model:
+        description: Model to measure with
+        default: nvidia/nemotron-3.5-super-vl-120b-a12b
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  evaluate:
+    name: Shipped specialists
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      ROLE: ${{ inputs.role }}
+      RUNS: ${{ inputs.runs || '5' }}
+      MODEL: ${{ inputs.model || 'nvidia/nemotron-3.5-super-vl-120b-a12b' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.m2
+          key: m2-${{ runner.os }}-build-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties', '.mvn/extensions.xml') }}
+          restore-keys: |
+            m2-${{ runner.os }}-build-
+            m2-${{ runner.os }}-
+
+      - name: Build
+        run: ./mvnw -B install -pl specialists/runtime -am -DskipTests -Dno-format -ntp
+
+      - name: Measure
+        env:
+          LLM_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+        run: |
+          set -o pipefail
+          ./mvnw -B test -pl specialists/runtime -Dtest=ShippedRoleLiveTest -Dno-format -ntp \
+            "-Dqlawkus.test.roles.runs=${RUNS}" "-Dqlawkus.test.roles.only=${ROLE}" "-Dqlawkus.test.roles.model=${MODEL}" | tee evaluation.log
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo "## ${MODEL}"
+            echo '```'
+            grep '^role-score' evaluation.log || echo "Nothing was measured"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the scores
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: role-scores
+          path: specialists/runtime/target/role-scores/
+          if-no-files-found: warn
