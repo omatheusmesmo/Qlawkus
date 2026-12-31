@@ -57,6 +57,9 @@ groups:
       - path: brand
         file: brand.adoc
         title: Brand
+      - path: scenarios
+        file: scenarios.adoc
+        title: Behavior tests
   - title: Integrations
     pages:
       - path: web-search

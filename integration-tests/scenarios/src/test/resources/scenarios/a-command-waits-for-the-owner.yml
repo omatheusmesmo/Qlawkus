@@ -1,0 +1,20 @@
+name: a command waits for the owner under ask-writes, and reading does not
+state:
+  preset: ask-writes
+turns:
+  - user: What is in the workspace?
+    model:
+      - call: listFiles
+        args: {path: .}
+      - say: It is empty.
+    expect:
+      tools_called_in_order: [listFiles]
+      approval_requested: []
+  - user: Then create the build folder with a command
+    model:
+      - call: runCommand
+        args: {command: mkdir build}
+      - say: The command waits for your approval.
+    expect:
+      approval_requested: [runCommand]
+      tools_not_called: [runCommand]

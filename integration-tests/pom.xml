@@ -25,6 +25,7 @@
     <module>google</module>
     <module>guard</module>
     <module>langfuse</module>
+    <module>scenarios</module>
     <module>terminal</module>
     <module>smoke</module>
     <module>brag</module>

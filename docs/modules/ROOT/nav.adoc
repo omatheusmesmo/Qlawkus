@@ -28,6 +28,7 @@
 * xref:workspace-image.adoc[Workspace Image]
 * xref:operations.adoc[Operations]
 * xref:brand.adoc[Brand]
+* xref:scenarios.adoc[Behavior tests]
 
 [.list-top-item]
 .Integrations

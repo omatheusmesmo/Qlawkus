@@ -45,6 +45,7 @@ import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService.TaskInput;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService.TemplateInput;
+import dev.omatheusmesmo.qlawkus.testing.scenario.ScriptedModel;
 import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;

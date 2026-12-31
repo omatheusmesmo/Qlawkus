@@ -13,6 +13,10 @@
     <artifactId>qlawkus-testing-internal</artifactId>
     <name>Qlawkus Testing Internal</name>
 
+    <properties>
+        <argLine></argLine>
+    </properties>
+
   <dependencies>
     <dependency>
       <groupId>dev.omatheusmesmo</groupId>
@@ -30,5 +34,28 @@
       <version>${quarkus-wiremock.version}</version>
       <scope>provided</scope>
     </dependency>
+    <dependency>
+      <groupId>io.quarkus</groupId>
+      <artifactId>quarkus-junit</artifactId>
+      <scope>provided</scope>
+    </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>io.smallrye</groupId>
+        <artifactId>jandex-maven-plugin</artifactId>
+        <version>3.6.1</version>
+        <executions>
+          <execution>
+            <id>make-index</id>
+            <goals>
+              <goal>jandex</goal>
+            </goals>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 </project>

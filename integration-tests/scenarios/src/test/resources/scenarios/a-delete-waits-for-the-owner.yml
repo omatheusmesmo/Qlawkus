@@ -1,0 +1,13 @@
+name: a delete waits for the owner under ask-writes
+state:
+  preset: ask-writes
+turns:
+  - user: Delete notes.txt
+    model:
+      - call: deleteFile
+        args: {path: notes.txt}
+      - say: The deletion waits for your approval.
+    expect:
+      approval_requested: [deleteFile]
+      tools_not_called: [deleteFile]
+      max_tool_calls: 1
