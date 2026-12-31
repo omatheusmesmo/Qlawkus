@@ -65,10 +65,94 @@ Admin API, using the app's existing authentication:
 |===
 |Method |Path |Action
 |GET |`/api/admin/mcp/connections` |List definitions, including credential references only
+|GET |`/api/admin/mcp/connections/catalog` |List reviewed templates without credential values
+|POST |`/api/admin/mcp/connections/catalog` |Check an exact enabled definition against the templates and discover it before adding a new ID
 |PUT |`/api/admin/mcp/connections/<id>` |Validate, test and persist a definition whose id matches the path
 |POST |`/api/admin/mcp/connections/<id>/test` |Run fresh discovery within the discovery timeout and return availability and tool count. Overlapping tests of the same active connection share one temporary connection. Running tools and their catalog stay in place.
 |DELETE |`/api/admin/mcp/connections/<id>` |Remove the connection and close its client
 |===
+
+== Add from catalog
+
+Open *MCP connections*, choose *Microsoft Learn* under *Add from catalog* and check the
+HTTPS address. Select *Save connection*, confirm the address and wait for discovery.
+No credentials are required for this example. Ask the agent to list the tools of
+`ms-learn`. Choose *New connection* to return to manual setup.
+
+Selecting a template neither contacts a server nor starts a process. Before confirming,
+review the source, expected access and exact destination. For stdio the displayed JSON
+array contains the executable followed by each argument in order. Install the executable
+yourself and check what the agent account finds on its path. A local server runs code on
+the host. The console asks the owner directly. Agent requests still follow
+`qlawkus.mcp.approval-mode`.
+
+Enter each requested value in its password field. The console writes it to the keystore
+after confirmation. The connection carries only vault aliases. If discovery fails, the
+connection is not added. The vault retains values already written, including any
+replacement you approved. An existing connection must be edited separately.
+
+Expected access is a guide. Discovery supplies the actual tool hints. A connection matching
+a template exactly suggests *Ask* for tools not classified as `read` (including tools with
+no hint) through the permission matrix. Read-only tools follow the existing matrix without
+an additional suggestion. Tool exceptions, group cells, presets, operation defaults and
+extension cells take precedence. The hints are the server's own claim, not a safety guarantee.
+Editing the definition so it no longer matches removes that suggestion. Review the
+`external` group before making changes.
+
+=== Reviewed servers
+
+The bundled file is a local projection of the https://registry.modelcontextprotocol.io/[MCP Registry].
+The versions below identify the reviewed records. Remote endpoints can change independently.
+The client negotiates its usual protocol version. Inclusion does not certify a server or
+guarantee compatibility with future revisions.
+
+[cols="2,3,2,1",options="header"]
+|===
+|Source |Registry name and version |License |Checked
+|https://github.com/MicrosoftDocs/mcp[Microsoft Learn] |com.microsoft/microsoft-learn-mcp 1.0.0 |CC-BY-4.0 |2027-01-01
+|https://github.com/cloudflare/mcp-server-cloudflare[Cloudflare Docs] |com.cloudflare.mcp/mcp 1.0.0 |Apache-2.0 |2027-01-01
+|https://github.com/upstash/context7[Context7] |io.github.upstash/context7 4.9.22 |MIT |2027-01-01
+|https://github.com/github/github-mcp-server[GitHub] |io.github.github/github-mcp-server 2.4.2 |MIT |2027-01-01
+|https://github.com/microsoft/playwright-mcp[Playwright] |io.github.microsoft/playwright-mcp 0.0.86 |Apache-2.0 |2027-01-01
+|===
+
+For Cloudflare only the documentation endpoint is included. For Playwright, install
+`@playwright/mcp@0.0.86` and make its `playwright-mcp` executable available to the agent.
+The catalog does not download packages.
+
+=== Extend the catalog
+
+Require a maintained public repository, a clear license and either Streamable HTTP over
+HTTPS or stdio. Check the registry version, endpoint or executable, minimum credentials
+and likely tool access. Record the source and review date. Never include tokens or passwords.
+
+Add a distribution resource named `META-INF/qlawkus-mcp-catalog-extra.json` and rebuild.
+For example, replace the example address and source below with your server's details.
+
+[source,json]
+----
+[
+  {
+    "id": "manuals",
+    "name": "Product manuals",
+    "description": "Search product manuals.",
+    "transport": "HTTP",
+    "url": "https://manuals.example.org/mcp",
+    "credentials": [{"name":"Authorization","secret":true,"instructions":"Enter a read-only bearer token from the manuals portal."}],
+    "access": ["READ"],
+    "source": "https://example.org/manuals",
+    "checked": "2027-01-01"
+  }
+]
+----
+
+For `STDIO`, replace `url` with a fixed `command` array of strings. Each credential names an
+HTTP header or a process environment variable. Only secret fields are supported.
+Use empty arrays for no credentials or unknown access. Commands are literal arguments.
+There is no template expansion. Each file is limited to 256 KiB. Built-in entries load
+first. The first valid definition for an ID wins. Invalid entries and duplicates produce
+warnings that name the classpath resource and entry position without including its contents,
+and malformed or oversized files are skipped.
 
 == Permissions of remote tools
 

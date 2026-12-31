@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /** A genuine child process fixture: newline-delimited MCP JSON-RPC over stdin/stdout. */
 public final class FakeMcpStdioServer {
@@ -12,6 +13,12 @@ public final class FakeMcpStdioServer {
 
     public static void main(String[] args) throws Exception {
         FakeMcpProtocol protocol = new FakeMcpProtocol();
+        if (List.of(args).contains("catalog")) {
+            protocol.customTools = List.of(
+                    new FakeMcpProtocol.ToolSpec("echo", "Read fixture", true, false),
+                    new FakeMcpProtocol.ToolSpec("environment", "Unclassified fixture", null, null),
+                    new FakeMcpProtocol.ToolSpec("drop", "Destructive fixture", true, true));
+        }
         System.err.println(FakeMcpProtocol.STDERR_SENTINEL);
         try (BufferedReader input = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
                 PrintWriter output = new PrintWriter(System.out, true, StandardCharsets.UTF_8)) {

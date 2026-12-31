@@ -12,7 +12,13 @@
 </section>
 <section class="panel">
     <h2 class="panel-title" id="mcp-editor-title">Add a connection</h2>
-    <form id="mcp-form" class="form">
+    <div class="field">
+        <label class="field-label" for="mcp-catalog">Add from catalog</label>
+        <select class="select" id="mcp-catalog"><option value="">Manual connection</option></select>
+        <p class="field-hint" id="mcp-catalog-details" aria-live="polite"></p>
+    </div>
+    <form id="mcp-form" class="form" autocomplete="off">
+        <div class="field-group" id="mcp-catalog-credentials" hidden></div>
         <div class="mcp-pair">
             <div class="field"><label class="field-label" for="mcp-id">Connection ID</label><input class="input" id="mcp-id" required pattern="[a-z][a-z0-9-]&#123;0,19&#125;" maxlength="20" placeholder="local-docs" autocomplete="off"><p class="field-hint">Lowercase letters, digits and dashes.</p></div>
             <div class="field"><label class="field-label" for="mcp-transport">Transport</label><select class="select" id="mcp-transport"><option value="HTTP">Remote HTTP</option><option value="STDIO">Local process (stdio)</option></select></div>

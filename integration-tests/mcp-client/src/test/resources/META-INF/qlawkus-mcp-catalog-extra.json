@@ -1,0 +1,6 @@
+[
+  {"id":"malformed"},
+  {"id":"fixture","name":"Example","description":"Custom entry","transport":"HTTP",
+   "url":"https://example.org/mcp","credentials":[],"access":["READ"],
+   "source":"https://example.org/source","checked":"2026-12-01"}
+]

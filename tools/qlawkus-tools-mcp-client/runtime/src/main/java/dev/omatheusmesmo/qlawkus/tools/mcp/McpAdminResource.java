@@ -38,6 +38,19 @@ public class McpAdminResource {
         return registry.list();
     }
 
+    @GET
+    @Path("/catalog")
+    public List<McpServerCatalog.Entry> catalog() {
+        return registry.catalog();
+    }
+
+    @POST
+    @Path("/catalog")
+    @Consumes(MediaType.APPLICATION_JSON)
+    public Response addCatalog(McpConnection reviewed) {
+        return Response.ok(registry.addCatalog(reviewed)).build();
+    }
+
     @PUT
     @Path("/{id}")
     @Consumes(MediaType.APPLICATION_JSON)

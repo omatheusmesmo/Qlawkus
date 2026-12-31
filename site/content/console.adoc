@@ -415,6 +415,8 @@ The *Backend* panel below reconciles and migrates between the markdown and pgvec
 </picture>
 ++++
 
+Choose *Add from catalog* to prefill a connection. Review its expected access and source, enter any credentials, then confirm the exact URL or local command. Discovery must succeed before the connection is saved. See xref:mcp.adoc#_add_from_catalog[Add from catalog] for the reviewed servers and vault behavior.
+
 `/console/mcp` adds, edits, tests, disables and removes the connections that give the agent new tools. Connection changes take effect without restarting, and saving an enabled connection tests it first, so a failed update keeps the working one. Each connection is a card showing its transport, its state, its endpoint (or executable, never its arguments) and the result of its last test. Credentials are references to the vault, never values on the page. It needs the optional `mcp-client` capability. See xref:mcp.adoc[MCP] for transports, OAuth and the endpoint policy.
 
 === Schedule

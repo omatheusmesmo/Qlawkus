@@ -90,6 +90,7 @@ public final class PermissionMatrix {
         Optional<AccessClass> buildTime = registry.find(tool);
         AccessClass accessClass;
         String dynamicSource = null;
+        PermissionLevel suggestion = null;
         if (buildTime.isPresent()) {
             accessClass = buildTime.get();
         } else {
@@ -97,12 +98,16 @@ public final class PermissionMatrix {
             if (dynamic.isPresent()) {
                 accessClass = dynamic.get().accessClass();
                 dynamicSource = dynamic.get().source();
+                suggestion = dynamic.get().suggestedLevel();
             } else {
                 accessClass = AccessClass.EXECUTE;
             }
         }
         Decision decision = toolException(tool).or(() -> followedException(tool))
                 .orElseGet(() -> cell(group, accessClass));
+        if (suggestion != null && decision.layer() == Layer.BUILT_IN) {
+            decision = new Decision(suggestion, Layer.EXTENSION, "the dynamic tool provider suggests " + suggestion.label());
+        }
         return new ToolResolution(tool, group, accessClass, decision, Optional.ofNullable(dynamicSource));
     }
 

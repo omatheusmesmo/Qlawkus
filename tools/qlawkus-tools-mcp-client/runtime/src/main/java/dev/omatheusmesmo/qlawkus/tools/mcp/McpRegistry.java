@@ -36,6 +36,7 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import dev.langchain4j.service.tool.ToolProviderResult;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.egress.EgressGate;
+import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.DynamicToolAccess;
@@ -58,6 +59,7 @@ import tools.jackson.databind.ObjectMapper;
 public class McpRegistry implements AutoCloseable {
     private final McpConfig config;
     private final ObjectMapper mapper;
+    private final List<McpServerCatalog.Entry> catalog;
     private final Path snapshot;
     private final ExecutorService operations;
     private final McpClientFactory factory;
@@ -79,6 +81,7 @@ public class McpRegistry implements AutoCloseable {
             McpEndpointPolicy endpoints, RunAsLauncher runAs, EgressGate egress) {
         this.config = config;
         this.mapper = mapper;
+        this.catalog = McpServerCatalog.load(mapper);
         String root = agentConfig.state().root();
         if (root.equals("~") || root.startsWith("~/"))
             root = System.getProperty("user.home") + root.substring(1);
@@ -158,6 +161,17 @@ public class McpRegistry implements AutoCloseable {
             return new McpConnectionHealth(id, McpConnectionHealth.Condition.CONNECTED);
         return new McpConnectionHealth(id, entry.retryAfter != 0 ? McpConnectionHealth.Condition.UNREACHABLE
                 : McpConnectionHealth.Condition.NOT_CONTACTED_YET);
+    }
+
+    List<McpServerCatalog.Entry> catalog() {
+        return catalog;
+    }
+
+    public synchronized McpConnectionStatus addCatalog(McpConnection connection) {
+        McpConnectionValidator.require(connection != null && catalog.stream()
+                .anyMatch(entry -> entry.connection().equals(connection)), "Review the current catalog entry before saving");
+        McpConnectionValidator.require(!entries.containsKey(connection.id()), "Connection already exists");
+        return put(connection);
     }
 
     public synchronized McpConnectionStatus put(McpConnection connection) {
@@ -264,10 +278,16 @@ public class McpRegistry implements AutoCloseable {
         return Optional.empty();
     }
 
-    private static Map<String, DynamicToolAccess> classifyTools(String connectionId, List<ToolSpecification> tools) {
+    private Map<String, DynamicToolAccess> classifyTools(McpConnection connection, List<ToolSpecification> tools) {
         Map<String, DynamicToolAccess> hints = new HashMap<>();
+        boolean fromCatalog = catalog.stream().anyMatch(entry -> entry.connection().equals(connection));
         for (ToolSpecification spec : tools) {
-            hints.put(McpClientFactory.namespace(connectionId, spec.name()), classifyTool(spec));
+            var classification = classifyTool(spec);
+            if (fromCatalog && classification.accessClass() != AccessClass.READ) {
+                classification = new DynamicToolAccess(classification.accessClass(), classification.source(),
+                        PermissionLevel.ASK);
+            }
+            hints.put(McpClientFactory.namespace(connection.id(), spec.name()), classification);
         }
         return Map.copyOf(hints);
     }
@@ -519,7 +539,7 @@ public class McpRegistry implements AutoCloseable {
             pending = CompletableFuture.supplyAsync(() -> {
                 try {
                     McpClientFactory.Handle handle = factory.connect(connection);
-                    Map<String, DynamicToolAccess> discovered = classifyTools(connection.id(), handle.tools());
+                    Map<String, DynamicToolAccess> discovered = classifyTools(connection, handle.tools());
                     synchronized (this) {
                         if (!active.get()) {
                             handle.close();
