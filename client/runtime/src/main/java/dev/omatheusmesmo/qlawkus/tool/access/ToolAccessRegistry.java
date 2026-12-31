@@ -38,4 +38,9 @@ public final class ToolAccessRegistry {
         return byTool.values().stream().filter(ToolAccessEntry::gated)
                 .sorted(Comparator.comparing(ToolAccessEntry::tool)).toList();
     }
+
+    /** The tools an AI service declares itself, which are there on every turn and outside the matrix, sorted by name. */
+    public List<String> declaredByServices() {
+        return byTool.values().stream().filter(entry -> !entry.gated()).map(ToolAccessEntry::tool).sorted().toList();
+    }
 }

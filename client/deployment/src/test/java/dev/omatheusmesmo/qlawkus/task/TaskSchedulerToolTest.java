@@ -39,6 +39,8 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
@@ -409,7 +411,10 @@ class TaskSchedulerToolTest {
     void exactlyOneOfCronOrInMinutesIsAccepted() {
         delivery.set("telegram:42", "telegram", "42");
 
-        assertTrue(tool.scheduleTask("ping", RECURRING, "30", null).startsWith("Error:"));
+        try (ToolCallOutcome call = ToolCallOutcome.open()) {
+            assertTrue(tool.scheduleTask("ping", RECURRING, "30", null).startsWith("Error:"));
+            assertEquals(Optional.of(ToolOutcome.ERROR), call.reported());
+        }
         assertTrue(tool.scheduleTask("ping", null, null, null).startsWith("Error:"));
         assertTrue(tool.scheduleTask("ping", "", "", null).startsWith("Error:"));
         assertEquals(0, tasks.list().size());

@@ -181,7 +181,7 @@ class QlawToolContributionTest {
     private GuardedToolExecutors executors(Instance<Tracer> tracer) {
         when(streamedTools.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
         return new GuardedToolExecutors(meters, streamedTools, null, null, null, approvals, approvalPolicy, null, delivery,
-                null, null, tracer, CanaryAlarm.off());
+                null, null, tracer, CanaryAlarm.off(), mock(ToolSuccesses.class));
     }
 
     @SafeVarargs

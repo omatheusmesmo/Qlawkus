@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
 import java.time.Duration;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
@@ -46,9 +47,18 @@ public class MeteredToolExecutor implements ToolExecutor {
     private final ToolExecutor delegate;
     private final AgentMeters meters;
     private final SecretRedactor redactor;
+    private final Consumer<String> onSuccess;
 
     public MeteredToolExecutor(String toolName, ToolExecutor delegate, AgentMeters meters,
             SecretRedactor redactor) {
+        this(toolName, delegate, meters, redactor, tool -> {
+        });
+    }
+
+    /** @param onSuccess given the name of the tool after each call whose outcome is {@link ToolOutcome#OK} */
+    public MeteredToolExecutor(String toolName, ToolExecutor delegate, AgentMeters meters,
+            SecretRedactor redactor, Consumer<String> onSuccess) {
+        this.onSuccess = onSuccess;
         this.toolName = toolName;
         this.delegate = delegate;
         this.meters = meters;
@@ -89,6 +99,9 @@ public class MeteredToolExecutor implements ToolExecutor {
                 logFailure(failure, elapsed);
             }
             MDC.remove(TOOL_KEY);
+            if (outcome == ToolOutcome.OK) {
+                onSuccess.accept(toolName);
+            }
         }
     }
 

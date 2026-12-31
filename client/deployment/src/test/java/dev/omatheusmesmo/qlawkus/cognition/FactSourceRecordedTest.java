@@ -4,8 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -14,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,8 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -55,6 +60,23 @@ class FactSourceRecordedTest {
         assertEquals(MemorySource.REMEMBER_TOOL.value(), metadata.get("source"));
         assertEquals(FactOrigin.OWNER.value(), metadata.get(FactOrigin.KEY));
         assertFalse(metadata.containsKey(FactExpiry.KEY));
+    }
+
+    /** The answer is a text either way, so a call that stored nothing has to say so. */
+    @Test
+    void aCallThatStoresNothingIsReported() {
+        assertEquals(Optional.empty(), outcomeOf(FACT));
+        assertEquals(Optional.of(ToolOutcome.REFUSED), outcomeOf(" "));
+        assertEquals(Optional.of(ToolOutcome.REFUSED), outcomeOf("The API token has expired"));
+        doThrow(new IllegalStateException("disk full")).when(factStore).store(anyString(), any());
+        assertEquals(Optional.of(ToolOutcome.ERROR), outcomeOf(FACT));
+    }
+
+    private Optional<ToolOutcome> outcomeOf(String fact) {
+        try (ToolCallOutcome call = ToolCallOutcome.open()) {
+            rememberTool().rememberFact(fact, null, CHAT);
+            return call.reported();
+        }
     }
 
     @Test

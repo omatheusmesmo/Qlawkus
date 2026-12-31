@@ -1,0 +1,60 @@
+[
+  {
+    "id": "remember",
+    "title": "Teach it a preference",
+    "prompt": "Remember that I like short answers with the conclusion first.",
+    "tools": [
+      "rememberFact",
+      "updateUserProfile"
+    ]
+  },
+  {
+    "id": "recall",
+    "title": "See what it knows about you",
+    "prompt": "Search your memory and tell me what you know about me.",
+    "tools": [
+      "searchMemories"
+    ]
+  },
+  {
+    "id": "reminder",
+    "title": "Set a reminder",
+    "prompt": "Remind me in ten minutes to stretch.",
+    "tools": [
+      "scheduleTask"
+    ]
+  },
+  {
+    "id": "web",
+    "title": "Search the web",
+    "prompt": "Search the web for the latest Quarkus release and give me the link.",
+    "tools": [
+      "searchWeb"
+    ]
+  },
+  {
+    "id": "calendar",
+    "title": "Check your calendar",
+    "prompt": "What is on my calendar tomorrow?",
+    "tools": [
+      "listEvents"
+    ]
+  },
+  {
+    "id": "mail",
+    "title": "Catch up on mail",
+    "prompt": "Summarize my unread mail from today, without marking anything as read.",
+    "tools": [
+      "listEmails",
+      "searchEmails"
+    ]
+  },
+  {
+    "id": "files",
+    "title": "Look at its files",
+    "prompt": "List the files in your workspace.",
+    "tools": [
+      "listFiles"
+    ]
+  }
+]

@@ -1,0 +1,19 @@
+<div class="first-tasks" id="first-tasks">
+    <ul class="first-tasks-list" aria-label="First tasks to try">
+        {#for task in tasks}
+        <li class="first-task{#if task.done} is-done{/if}" data-first-task="{task.id}">
+            {#if fills}
+            <button type="button" class="first-task-go" data-prompt="{task.prompt}" title="{task.prompt}">
+                <span class="first-task-title">{task.title}{#if task.done} <span class="sr-only">(done)</span>{/if}</span>
+            </button>
+            {#else}
+            <a class="first-task-go" href="/console/chat?firstTask={task.id}">
+                <span class="first-task-title">{task.title}{#if task.done} <span class="sr-only">(done)</span>{/if}</span>
+                <span class="first-task-prompt">{task.prompt}</span>
+            </a>
+            {/if}
+        </li>
+        {/for}
+    </ul>
+    <button type="button" class="btn btn-secondary btn-sm" hx-post="/console/first-tasks/dismiss" hx-target="{target}" hx-swap="delete">Hide these</button>
+</div>

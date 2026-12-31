@@ -5,6 +5,8 @@ import java.util.List;
 import jakarta.ws.rs.WebApplicationException;
 
 import dev.omatheusmesmo.qlawkus.logging.Problems;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 
 /**
  * Translates HTTP exceptions from Google API REST clients into actionable messages for the agent.
@@ -17,6 +19,7 @@ public final class GoogleApiDiagnostics {
     }
 
     public static String diagnose(String operation, Exception e) {
+        ToolCallOutcome.report(ToolOutcome.ERROR);
         if (e instanceof GoogleNotConnectedException notConnected) {
             return notConnected.getOwnerMessage();
         }

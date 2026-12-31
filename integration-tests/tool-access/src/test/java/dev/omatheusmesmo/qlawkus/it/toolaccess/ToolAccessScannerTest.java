@@ -312,6 +312,7 @@ class ToolAccessScannerTest {
         assertTrue(registry.entry("listThings").orElseThrow().gated(), "a tool bean stays one when a service names it too");
         assertEquals(List.of("deleteThing", "listThings", "sendThing"),
                 registry.entries().stream().map(ToolAccessEntry::tool).toList());
+        assertEquals(List.of("searchOwn", "viewOwn"), registry.declaredByServices());
     }
 
     @Test

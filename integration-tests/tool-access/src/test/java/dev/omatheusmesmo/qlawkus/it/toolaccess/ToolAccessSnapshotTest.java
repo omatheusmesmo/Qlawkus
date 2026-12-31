@@ -47,6 +47,7 @@ import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.Egress;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Pins, for every tool of every Qlawkus extension, the access class, its source, whether what it returns was written by
@@ -166,6 +167,20 @@ class ToolAccessSnapshotTest {
                 Stream.of(Set.of(UnseenAddressGuard.FETCH), UnseenAddressGuard.HANDOVERS, OutsideContent.OWN_WORDS)
                         .flatMap(Set::stream)
                         .filter(tool -> access.entry(tool).isEmpty()).toList());
+    }
+
+    /** A name nobody has would leave the task out of the console without a word. */
+    @Test
+    void theToolsTheFirstTasksNameExist() throws IOException {
+        ToolAccessRegistry access = new ToolAccessRegistry(ToolAccessScanner.scan(indexOfQlawkusExtensions()));
+        List<String> named = new ArrayList<>();
+        try (InputStream tasks = getClass().getResourceAsStream("/META-INF/qlawkus/first-tasks.json")) {
+            JsonMapper.shared().readTree(tasks)
+                    .forEach(task -> task.path("tools").forEach(tool -> named.add(tool.stringValue())));
+        }
+
+        assertFalse(named.isEmpty());
+        assertEquals(List.of(), named.stream().filter(tool -> access.entry(tool).isEmpty()).toList());
     }
 
     private static boolean holdsAfter(String tool, ToolAccessRegistry access) {

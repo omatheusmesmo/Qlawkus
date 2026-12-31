@@ -13,6 +13,15 @@
     <strong>{#if degradedCount == 1}1 subsystem needs attention.{#else}{degradedCount} subsystems need attention.{/if}</strong> Open Diagnostics to see what failed and what to do.
 </a>
 {/if}
+{#if firstTasks}
+<section class="panel" id="first-tasks-panel" aria-labelledby="first-tasks-title">
+    <h2 class="panel-title" id="first-tasks-title">First tasks</h2>
+    <div class="panel-body">
+        <p class="muted">Pick one to open the chat with the message written. Nothing is sent until you send it.</p>
+        {#include console/first-tasks tasks=firstTasks fills=false target="#first-tasks-panel" /}
+    </div>
+</section>
+{/if}
 <section class="panel ov-status" aria-labelledby="ov-status-title">
     <h2 class="panel-title" id="ov-status-title">Status</h2>
     <div class="panel-body" hx-get="/console/status" hx-trigger="load, every 5s [document.visibilityState=='visible']" hx-swap="innerHTML">
