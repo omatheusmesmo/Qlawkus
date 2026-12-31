@@ -1,5 +1,7 @@
 package dev.omatheusmesmo.qlawkus.cognition;
 
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -28,6 +30,9 @@ import io.quarkus.scheduler.Scheduled.ConcurrentExecution;
  */
 @ApplicationScoped
 public class MemoryCurationJob {
+
+    private static final DateTimeFormatter SAVED = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneOffset.UTC);
+
     private final AgentMeters meters;
     private final ChatModel chatModel;
     private final FactStore factStore;
@@ -75,7 +80,7 @@ public class MemoryCurationJob {
     private boolean refreshProfile(JobLog.Run run) {
         List<String> facts = factStore.listFacts(config.maxFacts()).stream()
                 .filter(fact -> !FactOrigin.EXTERNAL.value().equals(fact.origin()))
-                .map(FactView::text).toList();
+                .map(MemoryCurationJob::dated).toList();
         run.count("facts", facts.size());
         if (facts.isEmpty()) {
             return false;
@@ -99,10 +104,10 @@ public class MemoryCurationJob {
                 Current profile:
                 %s
 
-                Remembered facts:
+                Remembered facts, each with the time it was saved (leave those times out of the profile):
                 %s""".formatted(
                 profile.profile == null ? "(empty)" : profile.profile,
-                String.join("\n", facts.stream().map(f -> "- " + f).toList()));
+                String.join("\n", facts));
 
         try {
             String updated = chatModel.chat(prompt);
@@ -116,5 +121,9 @@ public class MemoryCurationJob {
             run.fail(e);
             return false;
         }
+    }
+
+    private static String dated(FactView fact) {
+        return "- [" + (fact.savedAt() == null ? "no date" : SAVED.format(fact.savedAt())) + "] " + fact.text();
     }
 }
