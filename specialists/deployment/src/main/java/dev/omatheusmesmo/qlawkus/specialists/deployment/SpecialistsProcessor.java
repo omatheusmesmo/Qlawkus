@@ -4,6 +4,7 @@ import jakarta.inject.Singleton;
 
 import dev.omatheusmesmo.qlawkus.specialists.CrewAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.CrewApprovalRequirement;
+import dev.omatheusmesmo.qlawkus.specialists.CrewBoundaryNotes;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateAction;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService;
@@ -15,7 +16,6 @@ import dev.omatheusmesmo.qlawkus.specialists.ShippedSpecialists;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistTools;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsCrewInteraction;
-import dev.omatheusmesmo.qlawkus.specialists.SpecialistsCrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsRecorder;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistsScheduledCrewStarter;
 import io.quarkus.arc.deployment.AdditionalBeanBuildItem;
@@ -41,7 +41,7 @@ class SpecialistsProcessor {
                         CrewTemplateStore.class, CrewTemplateService.class, CrewTemplateAction.class,
                         CrewTemplateTools.class, CrewTemplateAdminResource.class,
                         SpecialistsScheduledCrewStarter.class, SpecialistsCrewInteraction.class,
-                        SpecialistsCrewNoteDelivery.class)
+                        CrewBoundaryNotes.class)
                 .build();
     }
 

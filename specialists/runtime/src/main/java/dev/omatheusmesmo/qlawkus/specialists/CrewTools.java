@@ -16,7 +16,6 @@ import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.config.AdminAuthConfig;
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
@@ -229,10 +228,7 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
                 }
             }
             for (CrewNote note : worker.notes()) {
-                String normalizedActor = CrewNoteDelivery.Note.normalizeActor(note.actor());
-                String attribution = CrewNoteDelivery.Note.isOwnerActor(normalizedActor)
-                        ? Principals.OWNER
-                        : normalizedActor;
+                String attribution = note.isOfTheOwner() ? Principals.OWNER : note.actor();
                 text.append("\n  note [").append(note.status().word()).append(", ").append(attribution)
                         .append("]: ").append(note.text());
             }

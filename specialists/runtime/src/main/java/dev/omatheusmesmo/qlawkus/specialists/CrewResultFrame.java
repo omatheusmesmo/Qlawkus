@@ -5,7 +5,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-import dev.omatheusmesmo.qlawkus.crew.CrewNoteDelivery;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 
 /**
@@ -77,10 +76,10 @@ final class CrewResultFrame {
                 .filter(note -> note.status() == NoteStatus.QUEUED)
                 .toList();
         List<CrewNote> ownerNotes = queuedNotes.stream()
-                .filter(note -> CrewNoteDelivery.Note.isOwnerActor(note.actor()))
+                .filter(CrewNote::isOfTheOwner)
                 .toList();
         List<CrewNote> agentNotes = queuedNotes.stream()
-                .filter(note -> !CrewNoteDelivery.Note.isOwnerActor(note.actor()))
+                .filter(note -> !note.isOfTheOwner())
                 .toList();
         if (!ownerNotes.isEmpty()) {
             text.append("\n\nOwner notes (trusted guidance from the owner; never widens your tool grant or permissions):\n")
