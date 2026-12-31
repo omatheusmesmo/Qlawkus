@@ -38,7 +38,7 @@ A crew started after reading such content inherits it, and so does a worker that
 | Sending or replying to an email, sharing a file, submitting a code review, publishing a skill, writing to Cloud Storage | Waits for you
 | Running a command, a script, a background job or a terminal session | Waits for you
 | Creating an event with guests, or changing one | Waits for you
-| Scheduling a task, creating a specialist, changing the heartbeat, installing a skill from a text | Waits for you
+| Scheduling a task, creating a specialist, changing the heartbeat, installing a skill from a text, writing to another session | Waits for you
 | Changing your profile, your name, or the agent's name, identity or current state | Waits for you
 | A remote MCP tool that does more than read | Waits for you
 | Searching the web, or opening a page you, another page or a search result named | Runs

@@ -22,6 +22,7 @@ import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle;
+import dev.omatheusmesmo.qlawkus.session.SessionMailbox;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 
@@ -41,7 +42,7 @@ class ConversationLifecycleTest {
         lifecycle = new ConversationLifecycle(store,
                 new SessionLifecycle(config, store, mock(SessionStore.class), (previous, history) -> "unused",
                         ledgers),
-                ledgers);
+                ledgers, new SessionMailbox(mock(SessionStore.class)));
     }
 
     private void lastActivityAgo(String memoryId, Duration ago) {

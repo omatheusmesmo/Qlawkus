@@ -16,6 +16,7 @@ import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 import dev.omatheusmesmo.qlawkus.agent.TurnId;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
 import dev.omatheusmesmo.qlawkus.dto.FeedbackView;
@@ -84,7 +85,7 @@ public class SessionTranscript {
                 compacted |= summarized;
                 String owner = withoutSummary(text);
                 if (!owner.isEmpty()) {
-                    visible.add(new SessionMessage("user", redactor.redact(owner)));
+                    visible.add(written(owner));
                 }
             } else if (saysSomething(message)) {
                 visible.add(new SessionMessage("assistant", redactor.redact(((AiMessage) message).text())));
@@ -100,6 +101,13 @@ public class SessionTranscript {
     /** What the owner wrote, without the summary that a compaction puts in front of it. */
     public static String withoutSummary(String text) {
         return SUMMARY.matcher(text).replaceAll("").strip();
+    }
+
+    /** What another session wrote is shown as that, and not as words of the owner. */
+    private SessionMessage written(String text) {
+        boolean ofASession = ProgramMessage.of(text).filter(ProgramMessage.SESSION_MESSAGE::equals).isPresent();
+        return new SessionMessage(ofASession ? "session" : "user",
+                redactor.redact(ofASession ? SessionMessages.shown(text) : text));
     }
 
     /** The messages of this turn, or none when the conversation does not hold a reply of it. */

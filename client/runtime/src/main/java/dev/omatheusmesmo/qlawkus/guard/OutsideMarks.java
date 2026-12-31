@@ -55,6 +55,11 @@ public final class OutsideMarks {
         return HANDED + "\n\n" + text;
     }
 
+    /** The text without the lines that say it was handed on, for a reader who is told so another way. */
+    public static String withoutHandover(String text) {
+        return text.replace(HANDED + "\n\n", "");
+    }
+
     /** The attributes of a message whose recalled memories, about to be cut, include one from outside. */
     public static Map<String, Object> onMessage(Map<String, Object> attributes) {
         Map<String, Object> marked = new HashMap<>(attributes);

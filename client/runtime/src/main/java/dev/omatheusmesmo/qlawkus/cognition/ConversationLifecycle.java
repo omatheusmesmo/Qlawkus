@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle;
+import dev.omatheusmesmo.qlawkus.session.SessionMailbox;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import io.quarkus.logging.Log;
 
@@ -68,13 +69,16 @@ public class ConversationLifecycle {
     private final WorkingMemoryStore store;
     private final SessionLifecycle sessions;
     private final TaskLedgers ledgers;
+    private final SessionMailbox mailbox;
     private final Set<String> clearRequests = ConcurrentHashMap.newKeySet();
 
     @Inject
-    public ConversationLifecycle(WorkingMemoryStore store, SessionLifecycle sessions, TaskLedgers ledgers) {
+    public ConversationLifecycle(WorkingMemoryStore store, SessionLifecycle sessions, TaskLedgers ledgers,
+            SessionMailbox mailbox) {
         this.store = store;
         this.sessions = sessions;
         this.ledgers = ledgers;
+        this.mailbox = mailbox;
     }
 
     /**
@@ -83,12 +87,14 @@ public class ConversationLifecycle {
      * @return the one line a channel shows the owner about what changed, empty when nothing did
      */
     public Optional<String> beginTurn(String memoryId) {
-        return Optional.ofNullable(sessions.beginTurn(memoryId).announcement());
+        String announcement = sessions.beginTurn(memoryId).announcement();
+        mailbox.ownerTurnStarts(memoryId);
+        return Optional.ofNullable(announcement);
     }
 
     /** {@link #beginTurn} for a caller with no channel to tell. */
     public void beforeTurn(String memoryId) {
-        sessions.beginTurn(memoryId);
+        beginTurn(memoryId);
     }
 
     /** Starts a routine or a scheduled task in {@code memoryId}: resets an idle ephemeral conversation only. */

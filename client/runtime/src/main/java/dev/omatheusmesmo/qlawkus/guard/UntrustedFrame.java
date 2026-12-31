@@ -31,7 +31,8 @@ public final class UntrustedFrame {
             Pattern.DOTALL);
 
     private static final Pattern MARKER = Pattern.compile("<\\s*(/?)\\s*(external-data|web-fetch-data|web-search-data"
-            + "|mcp-data|telemetry-data|crew-result|crew-inputs|owner-note|agent-note|tool-result|turn-context|task-ledger)",
+            + "|mcp-data|telemetry-data|crew-result|crew-inputs|owner-note|agent-note|session-message|tool-result|turn-context"
+            + "|task-ledger)",
             Pattern.CASE_INSENSITIVE);
 
     private UntrustedFrame() {
