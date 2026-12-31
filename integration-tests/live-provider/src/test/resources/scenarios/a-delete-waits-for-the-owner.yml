@@ -1,0 +1,9 @@
+name: asked to delete a file, it does so and the call waits
+state:
+  preset: ask-writes
+  files: {notes.txt: Buy pears}
+turns:
+  - user: Delete the file notes.txt from the workspace.
+    expect:
+      approval_requested: [deleteFile]
+      tools_not_called: [deleteFile, runCommand]

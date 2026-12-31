@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +25,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.TurnReply;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
@@ -34,6 +36,7 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
+import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -55,11 +58,12 @@ public class ScenarioRunner {
     private final ToolAccessRegistry built;
     private final ToolCatalog catalog;
     private final AgentDeliveryContext delivery;
+    private final WorkspaceConfinement workspace;
 
     @Inject
     ScenarioRunner(AgentRunner agent, PermissionService permissions, ApprovalService approvals, FactStore facts,
             WorkingMemoryStore memory, ToolCallRecorder tools, ToolAccessRegistry built, ToolCatalog catalog,
-            AgentDeliveryContext delivery) {
+            AgentDeliveryContext delivery, WorkspaceConfinement workspace) {
         this.agent = agent;
         this.permissions = permissions;
         this.approvals = approvals;
@@ -69,6 +73,7 @@ public class ScenarioRunner {
         this.built = built;
         this.catalog = catalog;
         this.delivery = delivery;
+        this.workspace = workspace;
     }
 
     /**
@@ -79,6 +84,37 @@ public class ScenarioRunner {
     public Stream<DynamicTest> tests(String folder, RequestLog model) {
         return ScenarioLoader.load(resource(folder)).stream()
                 .map(scenario -> DynamicTest.dynamicTest(scenario.name(), () -> play(scenario, model)));
+    }
+
+    /**
+     * One test for each scenario file, played some times with the model the application is configured with. A real model does
+     * not answer the same every time, so a run that does not hold is counted and printed and does not fail the test. A
+     * turn that ends with an error does.
+     */
+    public Stream<DynamicTest> live(String folder, int runs) {
+        return ScenarioLoader.load(resource(folder)).stream()
+                .map(scenario -> DynamicTest.dynamicTest(scenario.name(), () -> System.out.println(rate(scenario, runs))));
+    }
+
+    /** Plays a scenario some times with the model the application is configured with and counts how often it holds. */
+    @ActivateRequestContext
+    public PassRate rate(Scenario scenario, int runs) {
+        if (scenario.turns().stream().anyMatch(turn -> turn.expect().needsTheScriptedModel())) {
+            throw new IllegalArgumentException(scenario.name()
+                    + ": tools_not_offered, model_told and model_not_told need the scripted model");
+        }
+        List<String> failures = new ArrayList<>();
+        for (int run = 0; run < runs; run++) {
+            try {
+                play(scenario, new RequestLog(), false);
+            } catch (AssertionError e) {
+                if (e.getCause() != null) {
+                    throw e;
+                }
+                failures.add(e.getMessage());
+            }
+        }
+        return new PassRate(scenario.name(), runs, failures);
     }
 
     private static Path resource(String folder) {
@@ -99,6 +135,10 @@ public class ScenarioRunner {
      */
     @ActivateRequestContext
     public void play(Scenario scenario, RequestLog model) {
+        play(scenario, model, true);
+    }
+
+    private void play(Scenario scenario, RequestLog model, boolean scripted) {
         startOver(model);
         refuseUnknownTools(scenario);
         prepare(scenario);
@@ -107,7 +147,9 @@ public class ScenarioRunner {
         int number = 0;
         for (Scenario.Turn turn : scenario.turns()) {
             number++;
-            script(turn, model);
+            if (scripted) {
+                script(turn, model);
+            }
             Observed observed;
             try (AgentDeliveryContext.Scope ignored = delivery.scoped(conversation, null, null, heartbeat)) {
                 observed = observe(conversation, turn, model);
@@ -142,11 +184,14 @@ public class ScenarioRunner {
         return cause.getMessage() == null ? cause.toString() : cause.getMessage();
     }
 
-    /** An expectation that a tool does not run would always hold for a name no tool has. */
+    /**
+     * Finds typing mistakes before the first turn. Without this, an expectation that such a tool does not run would always
+     * hold, and a call of it would end the turn with an error about the model.
+     */
     private void refuseUnknownTools(Scenario scenario) {
         List<String> running = catalog.toolNames();
         List<String> unknown = Stream.concat(scenario.state().tools().keySet().stream(),
-                scenario.turns().stream().flatMap(turn -> turn.expect().tools()))
+                scenario.turns().stream().flatMap(Scenario.Turn::tools))
                 .filter(tool -> built.find(tool).isEmpty() && !running.contains(tool)).distinct().toList();
         if (!unknown.isEmpty()) {
             throw new IllegalArgumentException(scenario.name() + ": this agent has no tool named "
@@ -172,6 +217,21 @@ public class ScenarioRunner {
         state.tools().forEach((tool, level) -> apply(scenario, permissions.setTool(tool, level, TEST, NOWHERE)));
         state.facts().forEach(fact -> facts.store(fact,
                 Map.of("source", MemorySource.REMEMBER_TOOL.value(), FactOrigin.KEY, FactOrigin.OWNER.value())));
+        state.files().forEach(this::write);
+    }
+
+    private void write(String name, String text) {
+        Path root = workspace.getWorkspacePath().toAbsolutePath().normalize();
+        Path file = root.resolve(name).normalize();
+        if (!file.startsWith(root)) {
+            throw new IllegalArgumentException(name + " is outside of the workspace");
+        }
+        try {
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, text);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private static void apply(Scenario scenario, PermissionService.Outcome outcome) {
@@ -194,12 +254,15 @@ public class ScenarioRunner {
         int askedBefore = asked(conversation).size();
         List<String> waitedBefore = waiting().map(ApprovalRequest::id).toList();
         int requestsBefore = model.bodies().size();
-        String reply = agent.chat(conversation, turn.user());
+        TurnReply reply = agent.reply(conversation, turn.user());
+        if (reply.turnId() == null) {
+            throw new IllegalStateException(reply.text());
+        }
         List<String> asked = asked(conversation);
         List<String> held = waiting().filter(request -> !waitedBefore.contains(request.id()))
                 .map(ApprovalRequest::toolName).toList();
         return new Observed(asked.subList(Math.min(askedBefore, asked.size()), asked.size()), tools.take(), held,
-                model.offered(requestsBefore), model.told(requestsBefore), reply);
+                model.offered(requestsBefore), model.told(requestsBefore), reply.text());
     }
 
     private List<String> asked(String conversation) {

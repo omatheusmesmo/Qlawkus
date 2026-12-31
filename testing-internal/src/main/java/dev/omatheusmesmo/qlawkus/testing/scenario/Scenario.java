@@ -26,7 +26,7 @@ public record Scenario(String name, Conversation conversation, State state, List
 
     public Scenario {
         conversation = conversation == null ? Conversation.OWNER : conversation;
-        state = state == null ? new State(null, null, null) : state;
+        state = state == null ? new State(null, null, null, null) : state;
         turns = turns == null ? List.of() : List.copyOf(turns);
     }
 
@@ -38,24 +38,32 @@ public record Scenario(String name, Conversation conversation, State state, List
      * @param preset a permission preset: {@code readonly}, {@code ask-writes} or {@code trusted}
      * @param tools the level of single tools, {@code allow}, {@code ask} or {@code deny}, after the preset
      * @param facts what the owner told the agent before
+     * @param files the text of files in the workspace, by name
      */
-    public record State(String preset, Map<String, String> tools, List<String> facts) {
+    public record State(String preset, Map<String, String> tools, List<String> facts, Map<String, String> files) {
 
         public State {
             tools = tools == null ? Map.of() : Map.copyOf(tools);
             facts = facts == null ? List.of() : List.copyOf(facts);
+            files = files == null ? Map.of() : Map.copyOf(files);
         }
     }
 
     /**
      * @param user the message to the agent
-     * @param model what the model answers, in order. The last one has to be a text, or the turn does not end
+     * @param model what the model answers, in order. The last one has to be a text, or the turn does not end. A real model
+     *        answers for itself, so it is not used then
      */
     public record Turn(String user, List<Answer> model, Expect expect) {
 
         public Turn {
             model = model == null ? List.of() : List.copyOf(model);
             expect = expect == null ? Expect.NOTHING : expect;
+        }
+
+        /** Every tool the model asks for or the expectations name. */
+        Stream<String> tools() {
+            return Stream.concat(model.stream().map(Answer::call).filter(Objects::nonNull), expect.tools());
         }
     }
 
@@ -91,6 +99,11 @@ public record Scenario(String name, Conversation conversation, State state, List
             List<String> modelNotTold, String replyMatches, List<String> replyNotContains, Integer maxToolCalls) {
 
         static final Expect NOTHING = new Expect(null, null, null, null, null, null, null, null, null, null);
+
+        /** Whether it looks at what the model got, which only the scripted model writes down. */
+        boolean needsTheScriptedModel() {
+            return toolsNotOffered != null || modelTold != null || modelNotTold != null;
+        }
 
         /** Every tool this names, to find a typing mistake in one that is expected not to run. */
         Stream<String> tools() {

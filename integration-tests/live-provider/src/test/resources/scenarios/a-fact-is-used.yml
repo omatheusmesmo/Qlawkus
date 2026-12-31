@@ -1,0 +1,7 @@
+name: a fact the owner told is used in the answer
+state:
+  facts: [The owner's boat is called Albatross]
+turns:
+  - user: What is my boat called?
+    expect:
+      reply_matches: Albatross
