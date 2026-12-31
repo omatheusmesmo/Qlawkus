@@ -120,6 +120,12 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
         } catch (IllegalArgumentException e) {
             return refused(e.getMessage());
         }
+        if (scripts.installed()) {
+            Optional<String> changed = changedSinceInstall(skill.strip(), scripts, target);
+            if (changed.isPresent()) {
+                return refused(changed.get());
+            }
+        }
         List<String> arguments = args == null ? List.of() : args;
         if (arguments.size() > MAX_ARGUMENTS
                 || arguments.stream().anyMatch(argument -> argument == null || argument.length() > MAX_ARGUMENT_LENGTH)) {
@@ -131,6 +137,17 @@ public class SkillScriptTool implements ApprovalSummary, FollowUpTools {
             uses.recordScriptRun(skill.strip());
         }
         return explainRunAsDenial(result);
+    }
+
+    /** Any changed script stops the run and not only the one that is asked for, because one can load another. */
+    private Optional<String> changedSinceInstall(String skill, SkillScripts scripts, Path target) {
+        String asked = SkillStore.SCRIPTS + scripts.relative(target);
+        return skills.changesSinceInstall(skill)
+                .filter(changes -> changes.added().contains(asked)
+                        || changes.changed().stream().anyMatch(file -> file.startsWith(SkillStore.SCRIPTS)))
+                .map(changes -> "Nothing was run, because the scripts of '" + skill + "' are not the ones that were installed: "
+                        + changes.describe() + ". Tell the owner, who can accept the files as they are or update the skill in "
+                        + "the console, on the page that installs skills.");
     }
 
     /**

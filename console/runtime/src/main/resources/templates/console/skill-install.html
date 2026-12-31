@@ -72,15 +72,17 @@
             <li class="inst-card">
                 <div class="inst-top">
                     <strong class="mono inst-name">{s.name}</strong>
-                    {#if s.updatable}<span class="pill pill-ok">Updatable</span>{/if}
+                    {#if s.changed}<span class="pill pill-err">Files changed</span>{#else if s.updatable}<span class="pill pill-ok">Updatable</span>{/if}
                 </div>
                 <p class="inst-desc">{s.description}</p>
                 <dl class="inst-meta">
                     <div><dt>Source</dt><dd>{#if s.source}<span class="mono">{s.source}</span>{#else}<span class="muted">pasted or written by the agent</span>{/if}</dd></div>
                     <div><dt>Installed</dt><dd>{#if s.installedAt}{s.installedAt}{#else}<span class="muted">-</span>{/if}</dd></div>
+                    <div><dt>Files</dt><dd>{#if s.files}{s.files}{#else}<span class="muted">not recorded</span>{/if}</dd></div>
                 </dl>
                 <div class="row-actions">
-                    {#if s.updatable}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/update/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-ok="Updated {s.name}.">Update</button>{/if}
+                    {#if s.updatable}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/update/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-ok="Updated {s.name}." data-refresh-installed>Update</button>{/if}
+                    {#if s.changed}<button class="btn btn-secondary btn-sm" hx-post="/api/admin/skills/install/accept/{s.name}" hx-target="#install-result" hx-swap="innerHTML" data-confirm-action="Accept current files" data-confirm-target="{s.name}" data-confirm="The files as they are now count as the installed ones, and its scripts can run again. Look at them first." data-anyway="Accept anyway" data-ok="Accepted the files of {s.name}." data-refresh-installed>Accept current files</button>{/if}
                     <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{s.name}" data-confirm-action="Uninstall skill" data-confirm-target="{s.name}" data-confirm="The skill is removed from the owned skills and leaves the injected index from the next turn." hx-target="#install-result" hx-swap="innerHTML" data-ok="Uninstalled {s.name}." data-remove-row>Uninstall</button>
                 </div>
             </li>

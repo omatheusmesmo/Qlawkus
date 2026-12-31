@@ -19,9 +19,8 @@ import dev.omatheusmesmo.qlawkus.skill.MarkdownSkillFiles;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
-import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
-import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.SkillStoreOnFiles;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
 import dev.omatheusmesmo.qlawkus.skill.SkillUsage;
 
@@ -33,7 +32,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillUsage;
  */
 @ApplicationScoped
 @Typed(HybridSkillStore.class)
-public class HybridSkillStore implements SkillStore {
+public class HybridSkillStore implements SkillStoreOnFiles {
 
     private final MarkdownSkillFiles files;
     private final BundledSkills bundled;
@@ -46,6 +45,11 @@ public class HybridSkillStore implements SkillStore {
         this.bundled = bundled;
         this.writeProbe = writeProbe;
         this.proposals = config.proposals();
+    }
+
+    @Override
+    public MarkdownSkillFiles files() {
+        return files;
     }
 
     @Override
@@ -153,26 +157,6 @@ public class HybridSkillStore implements SkillStore {
     @Transactional
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         return SkillEntity.sweep(staleAfterDays, archiveAfterDays);
-    }
-
-    @Override
-    public void recordOrigin(String name, SkillOrigin origin) {
-        files.recordOrigin(name, origin);
-    }
-
-    @Override
-    public Optional<SkillOrigin> originOf(String name) {
-        return files.originOf(name);
-    }
-
-    @Override
-    public Optional<SkillScripts> scriptsOf(String name) {
-        return files.scriptsOf(name);
-    }
-
-    @Override
-    public boolean saveScripts(String name, Map<String, byte[]> scripts, String source) {
-        return files.saveScripts(name, scripts, source);
     }
 
     @Override

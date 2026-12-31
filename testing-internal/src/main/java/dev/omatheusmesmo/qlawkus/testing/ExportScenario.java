@@ -31,6 +31,7 @@ import dev.omatheusmesmo.qlawkus.cognition.UserProfile;
 import dev.omatheusmesmo.qlawkus.feedback.Rating;
 import dev.omatheusmesmo.qlawkus.feedback.ReplyFeedback;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
@@ -65,7 +66,7 @@ public final class ExportScenario {
     private static final String OWNER = "Example Owner";
     private static final String TURN = "00000000-0000-4000-8000-0000000e0001";
     private static final Pattern SET_BY_THE_STORE = Pattern
-            .compile("(?m)^createdAt: .*$|\"(createdAt|lastActiveAt|uses)\" : [^,\\n]*,?");
+            .compile("(?m)^createdAt: .*$|\"(createdAt|lastActiveAt|uses)\" : [^,\\n]*,?|\"installedFiles\" : \\{[^}]*},?");
     private static final Pattern VECTOR = Pattern.compile("(-?\\d+(\\.\\d+)?([eE]-?\\d+)?\\s*,\\s*){32}");
 
     private String ownerBefore;
@@ -172,7 +173,10 @@ public final class ExportScenario {
         });
     }
 
-    /** An import gives back what was exported, but for the times a store sets itself and what only the first agent counted. */
+    /**
+     * An import gives back what was exported, but for the times a store sets itself, what only the first agent counted and
+     * the digests of the installed files, which are those of the files as they were restored.
+     */
     public static void assertSameState(Map<String, String> exported, Map<String, String> again) {
         assertThat(again.keySet(), is(exported.keySet()));
         exported.forEach((name, content) -> {
@@ -181,6 +185,8 @@ public final class ExportScenario {
                         is(SET_BY_THE_STORE.matcher(content).replaceAll("")));
             }
         });
+        assertThat("no restored file counts as changed", store(SkillStore.class).changesSinceInstall(SKILL)
+                .map(SkillChanges::describe).orElse(""), is(""));
         assertThat("a search finds the imported day", store(FactStore.class).listAll().stream()
                 .anyMatch(fact -> JOURNAL.equals(fact.text()) && FactOrigin.EXTERNAL.value().equals(fact.origin())), is(true));
         assertThat("the scheduler runs the imported task", store(DynamicTaskScheduler.class).list().stream()

@@ -1,10 +1,14 @@
 package dev.omatheusmesmo.qlawkus.skill;
 
+import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -19,6 +23,7 @@ public record SkillScripts(Path dir, boolean installed) {
     /** File the Skill Hub writes inside {@code scripts/}; it names the source the scripts were fetched from. */
     public static final String INSTALLED_MARKER = ".qlawkus-installed";
 
+    private static final String PYTHON_CACHE = "__pycache__/";
     private static final int MAX_DEPTH = 3;
     private static final int MAX_LISTED = 20;
 
@@ -33,11 +38,23 @@ public record SkillScripts(Path dir, boolean installed) {
     }
 
     /** Every file of the folder, the marker of an install too, relative to it. A symbolic link is not one. */
-    public List<Path> files() throws IOException {
+    private List<Path> files() throws IOException {
         try (Stream<Path> files = Files.walk(dir)) {
             return files.filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)).map(dir::relativize).sorted()
                     .toList();
         }
+    }
+
+    /** The scripts themselves, by their path as it is recorded: no marker, and nothing Python keeps beside what it ran. */
+    public Map<String, Path> byPath() throws IOException {
+        Map<String, Path> scripts = new TreeMap<>();
+        for (Path file : files()) {
+            String path = file.toString().replace(File.separatorChar, '/');
+            if (!path.equals(INSTALLED_MARKER) && !path.contains(PYTHON_CACHE)) {
+                scripts.put(path, dir.resolve(file));
+            }
+        }
+        return scripts;
     }
 
     /**
@@ -69,6 +86,15 @@ public record SkillScripts(Path dir, boolean installed) {
             return real;
         } catch (IOException e) {
             throw new IllegalArgumentException("No script '" + script + "' in the skill's scripts folder" + listing());
+        }
+    }
+
+    /** The path of a script that {@link #resolve(String)} gave, as it is recorded. */
+    public String relative(Path resolved) {
+        try {
+            return dir.toRealPath().relativize(resolved).toString().replace(File.separatorChar, '/');
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read the scripts folder " + dir, e);
         }
     }
 

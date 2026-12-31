@@ -170,10 +170,11 @@ public class ImportService {
                 failed.add(new Note(item.name(), reason(e)));
             }
         }
-        List<String> notes = List.of();
+        List<String> notes = new ArrayList<>();
+        items.stream().filter(item -> item.note() != null).forEach(item -> notes.add(item.name() + ": " + item.note()));
         if (!dryRun && imported > 0) {
             try {
-                notes = part.finish();
+                notes.addAll(part.finish());
             } catch (RuntimeException e) {
                 failed.add(new Note(part.name(), reason(e)));
             }

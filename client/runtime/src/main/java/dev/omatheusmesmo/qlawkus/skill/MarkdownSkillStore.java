@@ -2,7 +2,6 @@ package dev.omatheusmesmo.qlawkus.skill;
 
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -19,7 +18,7 @@ import io.quarkus.arc.DefaultBean;
  */
 @ApplicationScoped
 @DefaultBean
-public class MarkdownSkillStore implements SkillStore {
+public class MarkdownSkillStore implements SkillStoreOnFiles {
 
     private final MarkdownSkillFiles files;
     private final BundledSkills bundled;
@@ -30,6 +29,11 @@ public class MarkdownSkillStore implements SkillStore {
         this.files = new MarkdownSkillFiles(config.roots().stream().map(Path::of).toList());
         this.bundled = bundled;
         this.proposals = config.proposals();
+    }
+
+    @Override
+    public MarkdownSkillFiles files() {
+        return files;
     }
 
     @Override
@@ -95,26 +99,6 @@ public class MarkdownSkillStore implements SkillStore {
     @Override
     public int sweepLifecycle(int staleAfterDays, int archiveAfterDays) {
         return files.sweepLifecycle(staleAfterDays, archiveAfterDays);
-    }
-
-    @Override
-    public void recordOrigin(String name, SkillOrigin origin) {
-        files.recordOrigin(name, origin);
-    }
-
-    @Override
-    public Optional<SkillOrigin> originOf(String name) {
-        return files.originOf(name);
-    }
-
-    @Override
-    public Optional<SkillScripts> scriptsOf(String name) {
-        return files.scriptsOf(name);
-    }
-
-    @Override
-    public boolean saveScripts(String name, Map<String, byte[]> scripts, String source) {
-        return files.saveScripts(name, scripts, source);
     }
 
     @Override

@@ -1,6 +1,5 @@
 package dev.omatheusmesmo.qlawkus.export;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -8,6 +7,7 @@ import java.time.DateTimeException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,6 +21,7 @@ import dev.langchain4j.skills.FileSystemSkillLoader;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
@@ -29,6 +30,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillCheck;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillDigests;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillFinding;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -116,7 +118,26 @@ class SkillsImport implements ImportPart {
                 skills.delete(name);
             }
             save(skill, creator, known, scripts);
-        });
+        }).noting(changedSinceInstall(skill, scripts, known.path("installedFiles")));
+    }
+
+    /**
+     * Only a note, since an archive is not signed: who changes a file in it can change the digest too. The skill is the
+     * owner's as it was, and what is written now becomes the start of the next comparison.
+     */
+    private static String changedSinceInstall(Skill skill, Map<String, byte[]> scripts, JsonNode recorded) {
+        Map<String, String> installed = new HashMap<>();
+        recorded.properties().forEach(file -> installed.put(file.getKey(), file.getValue().asString("")));
+        if (installed.isEmpty()) {
+            return null;
+        }
+        Map<String, String> archived = new HashMap<>();
+        scripts.forEach((path, content) -> archived.put(SkillStore.SCRIPTS + path, SkillDigests.of(content)));
+        if (installed.containsKey(SkillStore.TEXT)) {
+            archived.put(SkillStore.TEXT, SkillDigests.ofText(skill));
+        }
+        SkillChanges changes = SkillChanges.between(installed, archived);
+        return changes.isEmpty() ? null : "changed since its install: " + changes.describe();
     }
 
     /** Whether these are the scripts the skill has, but for the mark that they were installed. */
@@ -125,14 +146,12 @@ class SkillsImport implements ImportPart {
         if (there.isEmpty()) {
             return archived.isEmpty();
         }
-        List<Path> files = there.get().files().stream()
-                .filter(file -> !file.toString().equals(SkillScripts.INSTALLED_MARKER)).toList();
-        if (files.size() != archived.size()) {
+        Map<String, Path> files = there.get().byPath();
+        if (!files.keySet().equals(archived.keySet())) {
             return false;
         }
-        for (Path file : files) {
-            byte[] content = archived.get(file.toString().replace(File.separatorChar, '/'));
-            if (!Arrays.equals(content, Files.readAllBytes(there.get().dir().resolve(file)))) {
+        for (Map.Entry<String, Path> file : files.entrySet()) {
+            if (!Arrays.equals(archived.get(file.getKey()), Files.readAllBytes(file.getValue()))) {
                 return false;
             }
         }

@@ -315,7 +315,9 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return "No skills in your procedural memory.";
         }
         return index.stream()
-                .map(summary -> "- " + summary.name() + " - " + describeOrigin(skillStore.originOf(summary.name())))
+                .map(summary -> "- " + summary.name() + " - " + describeOrigin(skillStore.originOf(summary.name()))
+                        + skillStore.changesSinceInstall(summary.name()).filter(changes -> !changes.isEmpty())
+                                .map(changes -> "; since the install: " + changes.describe()).orElse(""))
                 .collect(Collectors.joining("\n"));
     }
 

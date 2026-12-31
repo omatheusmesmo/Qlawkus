@@ -214,6 +214,7 @@ All endpoints are under `/api/admin/skills` (Basic auth, same as the rest of the
 |`POST /api/admin/skills/install/upload/list` |List the skills in an uploaded file: a SKILL.md, or a `.zip` or `.tar.gz` archive (multipart field `file`), without installing.
 |`POST /api/admin/skills/install/upload/selection` |Install a selection from an uploaded file (multipart `file` plus `skills`, `all` or comma-separated names), within the per-call cap.
 |`POST /api/admin/skills/install/update/{name}` |Re-fetch an installed skill from the source it was installed from. Returns `204`. Refuses a skill with no recorded source and one installed from an uploaded file.
+|`POST /api/admin/skills/install/accept/{name}` |Take the files of a skill as they are now for the installed ones, see <<_files_that_change_after_the_install>>. Returns `204`.
 |===
 
 The optional xref:console.adoc[Console] admin UI drives all of these from a `/console/skills` page, so accepting, pinning, restoring, deleting, curating and running the lifecycle sweep are available without hand-rolling `curl`.
@@ -327,6 +328,19 @@ Provenance is kept in the `.qlawkus-usage.json` sidecar beside the files, so it 
 
 A skill installed from an uploaded file records the source `upload:<file name>`. It has no address to fetch from, so `updateSkill` and the update endpoint refuse it with the reason.
 
+=== Files that change after the install
+
+Qlawkus records a SHA-256 digest of every file of a skill that comes from outside, the `SKILL.md` and each script, when it is installed, updated or imported. Later it can tell whether they are still the same files:
+
+* *A script that changed does not run.* `runInstalledSkillScript` refuses as long as a script of the skill differs from the installed one, or when the script it is asked for was not part of the install.
+* *You are told.* The install panel and `listSkillSources` name the files that were changed, added or removed, and xref:operations.adoc#security-skill-files-changed[a security check] reports the skill.
+
+In the install panel, *Update* brings the files of the source back, and *Accept current files* keeps yours. Accepting runs the check over them first, and asks you about what it finds.
+
+An edit the agent makes with its own tools is not a change to report, but its scripts are still compared. What Python keeps in `__pycache__` is ignored.
+
+The record says that something changed, and not who did it: an edit of yours looks like any other. It is kept beside the skills in `.qlawkus-usage.json`, so whoever can write there can change it too. A skill from an earlier release shows *not recorded* until its next update, and the `pgvector` backend records nothing.
+
 == Tools
 
 The agent drives the hub with these tools:
@@ -384,13 +398,13 @@ Two tools exist, and which one applies depends on where the scripts came from:
 |`runInstalledSkillScript` |Scripts a Skill Hub install wrote. Every call waits for your approval, in `hitl` and in `yolo` alike (see xref:approvals.adoc[Owner Approvals]), because the install approval covers writing the files, not running code somebody else wrote.
 |===
 
-Each tool refuses the other kind of skill, so the approval cannot be skipped by picking the other name. The Skill Hub marks the scripts it writes with a `.qlawkus-installed` file inside `scripts/`; the marker stays when the agent later rewrites the `SKILL.md`, so editing a skill does not turn its scripts into trusted ones.
+Each tool refuses the other kind of skill, so the approval cannot be skipped by picking the other name. The Skill Hub marks the scripts it writes with a `.qlawkus-installed` file inside `scripts/` and records their digests; both stay when the agent later rewrites the `SKILL.md`, so editing a skill does not turn its scripts into trusted ones.
 
 A script runs through the same shell the `runCommand` tool uses, so everything that governs shell commands governs it too: the command filter (deny or allow list), the workspace directory as the working directory, the child environment that withholds the agent's secrets, secret redaction of the output, the output caps and the process limit. A script has to be executable and start with a shebang line (`#!/bin/sh`); the Skill Hub marks the files it installs executable. The call names the skill, the script path inside `scripts/` and optional arguments, which are passed as separate quoted arguments, never through shell interpolation. A path that leaves `scripts/` (`..`, an absolute path, a symlink that resolves outside it) is refused before anything is shown or run. Skill scripts are not supported on Windows.
 
 If you gate `runCommand` with `qlawkus.approval.tools`, both script tools are gated as well, since they run through it.
 
-NOTE: Approving a call approves that command line, not a snapshot of the script. Read a script, or ask the agent to show it to you, before you approve its first run, and use `updateSkill` knowing that it replaces the scripts with the version at the source.
+NOTE: Approving a call approves that command line, not a snapshot of the script. An installed script that <<_files_that_change_after_the_install,changed after its install>> is refused, but one of your own runs as it is. Read a script, or ask the agent to show it to you, before you approve its first run, and use `updateSkill` knowing that it replaces the scripts with the version at the source.
 
 The settings live under `qlawkus.skill-scripts.*`: `enabled`, `timeout` (a duration such as `60s` or `2m`: the longest a script may run, 60 seconds by default, which also caps what the model asks for) and `installed-require-approval` (`true` by default). Turning the last one off lets installed scripts run without asking, which is only sensible on an instance where nothing the agent installs can be untrusted. Installing scripts is on by default (`qlawkus.skill-hub.scripts.enabled=true`) and can be turned off with `qlawkus.skill-hub.scripts.enabled=false`, which returns the hub to installing only the `SKILL.md`. The `pgvector` backend keeps no files, so an install there stores the skill text only; use `markdown` or `hybrid` for skills with scripts.
 

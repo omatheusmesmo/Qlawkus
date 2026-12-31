@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -126,6 +127,8 @@ class ExportMarkdownTest {
         assertEquals(List.of(), ExportScenario.texts(report.path("ignored")));
         assertTrue(ExportScenario.texts(report.path("masked")).contains("facts/facts.jsonl"));
         ExportScenario.assertSameState(exported, export(PATH));
+        assertEquals(Set.of("scripts/run.sh", "scripts/logo.bin"),
+                skills.installedFiles(ExportScenario.SKILL).keySet());
 
         assertEquals(0, ExportScenario.count(load(archive, "", 200), "imported"));
     }
