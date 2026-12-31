@@ -19,7 +19,13 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.multipart.FileUpload;
+
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.export.ForeignImportService;
+import dev.omatheusmesmo.qlawkus.export.ForeignResult;
+import dev.omatheusmesmo.qlawkus.export.ForeignSelection;
 import dev.omatheusmesmo.qlawkus.export.ImportBusyException;
 import dev.omatheusmesmo.qlawkus.export.ImportRefusedException;
 import dev.omatheusmesmo.qlawkus.export.ImportReport;
@@ -27,8 +33,9 @@ import dev.omatheusmesmo.qlawkus.export.ImportRequest;
 import dev.omatheusmesmo.qlawkus.export.ImportService;
 import io.quarkus.security.Authenticated;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
-/** Brings what an archive of {@link ExportAdminResource} holds to this agent. */
+/** Brings what an archive of {@link ExportAdminResource}, or the files of another agent, hold to this agent. */
 @Path("/api/admin/import")
 @Authenticated
 public class ImportAdminResource {
@@ -38,11 +45,13 @@ public class ImportAdminResource {
     private static final List<String> MODES = List.of("add", REPLACE);
 
     private final ImportService service;
+    private final ForeignImportService foreign;
     private final File directory;
 
     @Inject
-    public ImportAdminResource(ImportService service, AgentConfig config) {
+    public ImportAdminResource(ImportService service, ForeignImportService foreign, AgentConfig config) {
         this.service = service;
+        this.foreign = foreign;
         this.directory = new File(config.state().root(), ImportService.DIRECTORY);
     }
 
@@ -60,19 +69,69 @@ public class ImportAdminResource {
             return error(Response.Status.BAD_REQUEST, "mode can be: " + String.join(", ", MODES));
         }
         ImportRequest request = new ImportRequest(dryRun, mode.equals(REPLACE), confirm, Set.copyOf(include));
+        return received(body, archive -> {
+            ImportReport report = service.run(archive.toPath(), request);
+            return answer(report.isComplete(), report.document());
+        });
+    }
+
+    /** What the archive of another agent holds, for the owner to pick from. Writes nothing. */
+    @POST
+    @Path("/foreign/preview")
+    @Consumes("application/zip")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response preview(InputStream body) throws IOException {
+        return received(body, archive -> answer(true, foreign.preview(archive.toPath()).document()));
+    }
+
+    /** Both are files, because a selection can be longer than a field of a form may be. */
+    @POST
+    @Path("/foreign")
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response loadForeign(@RestForm("archive") FileUpload archive, @RestForm("selection") FileUpload selection)
+            throws IOException {
+        if (archive == null || selection == null) {
+            return error(Response.Status.BAD_REQUEST, "Send the archive and the selection, each one as a file.");
+        }
+        return reported(() -> {
+            ForeignResult result = foreign.load(archive.uploadedFile(),
+                    ForeignSelection.of(Files.readString(selection.uploadedFile())));
+            return answer(result.isComplete(), result.document());
+        });
+    }
+
+    private interface Import {
+        Response run() throws IOException;
+    }
+
+    private interface ArchiveImport {
+        Response run(File archive) throws IOException;
+    }
+
+    private Response received(InputStream body, ArchiveImport work) throws IOException {
         File archive = Files.createTempFile(Files.createDirectories(directory.toPath()), "received", ".zip").toFile();
         try {
             Files.copy(body, archive.toPath(), StandardCopyOption.REPLACE_EXISTING);
-            ImportReport report = service.run(archive.toPath(), request);
-            return Response.status(report.isComplete() ? Response.Status.OK.getStatusCode() : MULTI_STATUS)
-                    .entity(report.document().toString()).build();
+            return reported(() -> work.run(archive));
+        } finally {
+            Files.deleteIfExists(archive.toPath());
+        }
+    }
+
+    private static Response reported(Import work) throws IOException {
+        try {
+            return work.run();
         } catch (ImportRefusedException e) {
             return error(Response.Status.BAD_REQUEST, e.getMessage());
         } catch (ImportBusyException e) {
             return error(Response.Status.CONFLICT, e.getMessage());
-        } finally {
-            Files.deleteIfExists(archive.toPath());
         }
+    }
+
+    private static Response answer(boolean complete, ObjectNode document) {
+        return Response.status(complete ? Response.Status.OK.getStatusCode() : MULTI_STATUS).entity(document.toString())
+                .build();
     }
 
     private static Response error(Response.Status status, String message) {

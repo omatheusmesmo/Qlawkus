@@ -1,15 +1,21 @@
 package dev.omatheusmesmo.qlawkus.skill.check;
 
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 /** Characters that change what a person sees without being seen. */
-final class HiddenCharacters {
+public final class HiddenCharacters {
 
     private static final int BYTE_ORDER_MARK = 0xFEFF;
     private static final int NON_JOINER = 0x200C;
     private static final int JOINER = 0x200D;
 
     private HiddenCharacters() {
+    }
+
+    /** Whether the text has a character that is not seen or that changes the order of the others. */
+    public static boolean isIn(String text) {
+        return IntStream.range(0, text.length()).anyMatch(index -> at(text, index).isPresent());
     }
 
     /** The risk of the character at {@code index}, unless it is one that ordinary text has there. */

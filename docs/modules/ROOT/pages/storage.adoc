@@ -279,6 +279,48 @@ Settings apply after a restart, and the ones of the build after a rebuild.
 
 The 512 MB above are about what the archive holds once unpacked. The `.zip` file you send has a limit of its own, 10 MB. For a larger file raise `QUARKUS_HTTP_LIMITS_MAX_BODY_SIZE`, for example to `100M`, and lower it again afterwards, because it holds for every request.
 
+=== Bring the memory of another agent
+
+Moving from another agent, you can bring what it remembered about you. The agent shows you each statement first, and only what you pick comes in.
+
+Files are known by their place in the folder of the other agent:
+
+[cols="2,3",options="header"]
+|===
+|Files |Where they come from
+
+|`MEMORY.md`, `USER.md`, `memory/<name>.md` |The workspace of OpenClaw, `~/.openclaw/workspace`
+|`memories/MEMORY.md`, `memories/USER.md` |The folder of Hermes Agent, `~/.hermes`
+|===
+
+Put only those files in a zip, so that keys and conversations never leave the other machine. The folder around them does not matter. Then ask for a preview, which writes nothing:
+
+[source,bash]
+----
+cd ~/.openclaw/workspace && zip -r ~/memory.zip MEMORY.md USER.md memory
+curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @$HOME/memory.zip \
+  http://localhost:8080/api/admin/import/foreign/preview > preview.json
+----
+
+Each of the `items` is one statement: an item of a list, a paragraph, or an entry between two `§` lines, with the heading it is under. `known` says that the agent remembers it already. Pick by `id`, and send the archive again with the `digest` of the preview:
+
+[source,bash]
+----
+jq '{digest, ids: [.items[] | select(.text | test("work"; "i")) | .id]}' preview.json > picked.json
+curl -u qlawkus:$PASSWORD -F archive=@$HOME/memory.zip -F selection=@picked.json http://localhost:8080/api/admin/import/foreign
+----
+
+The answer says how many were `imported`, were `unchanged` because the agent knew them, or `failed` and why (status `207`). The same request again finishes the rest. An archive other than the one that was shown, or an id that is not in its preview, is refused with `400` before anything is written.
+
+*Another agent wrote these words, not you.* Each fact therefore has the source `import` and the origin `external`: it can be recalled, but the nightly curation keeps it out of your profile. A fact you xref:memory.adoc#_correcting_one_fact[correct] becomes your own word. It also has no date, because the archive does not say when it was learned, so it does not win over a newer fact that says otherwise.
+
+What does not come in:
+
+* A statement that looks like it has a secret in it, has characters that cannot be seen, or is longer than 1,000 characters. It is listed under `refused` with its file and line, never with its text. Code blocks, quotes and tables are listed there too.
+* Settings, permissions, schedules, credentials, daily notes, and instructions for the other agent, such as `AGENTS.md`. They are listed under `leftOut`, as is every file this release does not read.
+
+An archive can have up to 2,000 statements, and a file up to 1 MB.
+
 == Switching backends: reconcile and migrate
 
 The backend is chosen at boot, so changing it is a restart, not a rebuild: set it from the console wizard's Storage step, or with `QLAWKUS_COGNITION_BACKEND` and the `QUARKUS_DATASOURCE_*` variables. Because each cognition store keeps a parallel markdown representation alongside its Postgres form, Qlawkus can move data between the two - something a plain embedding store cannot do, since langchain4j's `EmbeddingStore`/`ChatMemoryStore` SPIs are isolated silos with no second representation to sync against. Both operations live in the `qlawkus-cognition-pgvector` extension, so they only run on a `pgvector` or `hybrid` boot (on `markdown` their endpoints answer 409, since there is no Postgres side in-process).

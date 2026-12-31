@@ -106,6 +106,11 @@ class FactsImport implements ImportPart {
 
     @Override
     public List<String> finish() {
+        return waiting(facts);
+    }
+
+    /** Says that facts were saved and cannot be found by a search yet. */
+    static List<String> waiting(FactStore facts) {
         long waiting = facts.indexStatus().unindexed();
         return waiting == 0 ? List.of()
                 : List.of(waiting + " facts are saved and wait for the embedding model, so a search does not find them yet");

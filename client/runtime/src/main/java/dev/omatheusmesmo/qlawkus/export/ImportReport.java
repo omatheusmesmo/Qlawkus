@@ -61,7 +61,7 @@ public record ImportReport(boolean dryRun, String token, String backup, List<Par
         return document;
     }
 
-    private static void notes(ObjectNode node, String name, List<Note> notes) {
+    static void notes(ObjectNode node, String name, List<Note> notes) {
         node.put(name + "Count", notes.size());
         ArrayNode listed = node.putArray(name);
         notes.stream().limit(MAX_LISTED).forEach(note -> listed.addObject().put("entry", note.entry())
