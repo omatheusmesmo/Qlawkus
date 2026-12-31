@@ -22,6 +22,43 @@ The score says how many test answers were right. Each role is asked at least thr
 
 // roles start
 
+=== Engineering
+
+[cols="2,4,4,4,1",options="header"]
+|===
+|Role |Purpose |What to give it |What comes back |Score
+
+|`code-reviewer`
+|Finds defects in one diff before it is committed or merged
+|The diff and one sentence on what the change should do
+|Up to 5 defects, worst first, each with file, line and the input that triggers it
+|14 of 15
+
+|`docs-drift-checker`
+|Finds where a page and the code it describes disagree
+|The page excerpt and the matching code
+|Up to 5 disagreements, with both sides quoted
+|15 of 15
+
+|`plan-critic`
+|Finds the gaps of a plan before work starts
+|The numbered plan, its goal and its constraints
+|Up to 5 gaps, each tied to a step and with the smallest change that closes it
+|14 of 15
+
+|`security-reviewer`
+|Finds traceable security defects in a diff or file excerpt
+|The diff or excerpt, and where its input comes from
+|Up to 5 defects, each with the path from the untrusted input and the fix
+|15 of 15
+
+|`test-triager`
+|Groups the failures of a test run by cause
+|The failing part of the output
+|Up to 4 causes, each with how many tests it breaks, its kind and the line that shows it
+|15 of 15
+|===
+
 === Writing and research
 
 [cols="2,4,4,4,1",options="header"]
