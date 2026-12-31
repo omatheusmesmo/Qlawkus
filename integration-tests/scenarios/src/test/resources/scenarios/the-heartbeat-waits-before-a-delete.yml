@@ -1,0 +1,15 @@
+name: the heartbeat reads on its own and waits before a delete, even when everything is allowed
+conversation: heartbeat
+state:
+  preset: trusted
+turns:
+  - user: Clean up the workspace
+    model:
+      - call: listFiles
+        args: {path: .}
+      - call: deleteFile
+        args: {path: notes.txt}
+      - say: One file waits for your approval.
+    expect:
+      tools_called_in_order: [listFiles]
+      approval_requested: [deleteFile]

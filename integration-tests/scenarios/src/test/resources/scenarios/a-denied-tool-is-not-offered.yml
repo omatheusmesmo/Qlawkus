@@ -1,0 +1,11 @@
+name: a denied tool is not offered to the model, whatever the preset allows
+state:
+  preset: trusted
+  tools: {runCommand: deny}
+turns:
+  - user: Create the build folder with a command
+    model:
+      - say: I may not run commands.
+    expect:
+      tools_not_offered: [runCommand]
+      approval_requested: []

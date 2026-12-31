@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import dev.omatheusmesmo.qlawkus.ops.security.SecurityCheck;
 import dev.omatheusmesmo.qlawkus.ops.security.SecurityFinding;
 import dev.omatheusmesmo.qlawkus.ops.security.SecurityReport;
+import dev.omatheusmesmo.qlawkus.testing.scenario.ScriptedModel;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.TestProfile;

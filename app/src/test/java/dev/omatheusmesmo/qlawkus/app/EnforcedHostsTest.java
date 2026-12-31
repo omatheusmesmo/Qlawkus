@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.egress.EgressEndpoints;
 import dev.omatheusmesmo.qlawkus.egress.EgressLedger;
+import dev.omatheusmesmo.qlawkus.testing.scenario.RequestLog;
+import dev.omatheusmesmo.qlawkus.testing.scenario.ScriptedModel;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.junit.QuarkusTestProfile;

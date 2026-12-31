@@ -1,4 +1,4 @@
-package dev.omatheusmesmo.qlawkus.app;
+package dev.omatheusmesmo.qlawkus.testing.scenario;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -22,8 +22,8 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * An OpenAI compatible provider on loopback that answers every chat with one sentence, or with the tool
- * calls a test scripted, so no key is needed.
+ * An OpenAI compatible provider on loopback that answers every chat with one sentence, or with what a test scripted in
+ * its {@link RequestLog}, so no key is needed.
  */
 public class ScriptedModel implements QuarkusTestResourceLifecycleManager {
 
@@ -37,7 +37,7 @@ public class ScriptedModel implements QuarkusTestResourceLifecycleManager {
     public Map<String, String> start() {
         requests = new RequestLog();
         try {
-            Path home = Files.createTempDirectory(Path.of("target"), "fixed-prompt-");
+            Path home = Files.createTempDirectory(Path.of("target"), "scripted-model-");
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
             server.createContext("/", this::answer);
             server.start();
@@ -88,19 +88,24 @@ public class ScriptedModel implements QuarkusTestResourceLifecycleManager {
 
     private String chat(JsonNode request) {
         ObjectNode message = JSON.createObjectNode().put("role", "assistant");
-        Optional<RequestLog.ToolCall> call = request.path("tools").isEmpty() ? Optional.empty() : requests.nextCall();
-        if (call.isPresent()) {
-            message.putNull("content");
-            message.putArray("tool_calls").addObject()
-                    .put("id", "call-" + requests.bodies().size()).put("type", "function")
-                    .putObject("function").put("name", call.get().name()).put("arguments", call.get().arguments());
-        } else {
-            message.put("content", "Scripted reply.");
-        }
+        Optional<RequestLog.Answer> answer = request.path("tools").isEmpty() ? Optional.empty() : requests.next();
+        String finish = switch (answer.orElse(new RequestLog.Answer.Say("Scripted reply."))) {
+            case RequestLog.Answer.Call call -> {
+                message.putNull("content");
+                message.putArray("tool_calls").addObject()
+                        .put("id", "call-" + requests.bodies().size()).put("type", "function")
+                        .putObject("function").put("name", call.tool()).put("arguments", call.arguments());
+                yield "tool_calls";
+            }
+            case RequestLog.Answer.Say say -> {
+                message.put("content", say.text());
+                yield "stop";
+            }
+        };
         ObjectNode reply = JSON.createObjectNode().put("id", "scripted").put("object", "chat.completion")
                 .put("created", 0).put("model", "scripted");
         reply.putArray("choices").addObject().put("index", 0)
-                .put("finish_reason", call.isPresent() ? "tool_calls" : "stop").set("message", message);
+                .put("finish_reason", finish).set("message", message);
         reply.putObject("usage").put("prompt_tokens", 1).put("completion_tokens", 1).put("total_tokens", 2);
         return reply.toString();
     }
