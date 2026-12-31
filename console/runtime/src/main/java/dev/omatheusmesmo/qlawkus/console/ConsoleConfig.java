@@ -45,6 +45,18 @@ public interface ConsoleConfig {
     /** Scheduled task templates in the console. */
     Schedule schedule();
 
+    /** The first tasks the console suggests to a new owner. */
+    FirstTasks firstTasks();
+
+    interface FirstTasks {
+        /**
+         * Path to a JSON file with the first tasks to suggest instead of the bundled ones. Each entry has an {@code id},
+         * a {@code title}, the {@code prompt} written in the message box and the {@code tools} that can carry it out. An
+         * empty array turns the list off.
+         */
+        Optional<String> file();
+    }
+
     interface Schedule {
         /** Path to an additional JSON template catalog. Unset loads only bundled catalogs. */
         Optional<String> templatesFile();

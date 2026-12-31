@@ -21,6 +21,8 @@ import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.tool.FollowUpTools;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
@@ -273,6 +275,7 @@ public class TaskSchedulerTool implements ApprovalSummary, FollowUpTools {
     }
 
     private static String error(String message) {
+        ToolCallOutcome.report(ToolOutcome.ERROR);
         return "Error: " + message + ".";
     }
 

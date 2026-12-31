@@ -9,6 +9,7 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 
 import dev.omatheusmesmo.qlawkus.cognition.StartupThought;
+import dev.omatheusmesmo.qlawkus.console.management.FirstTasks;
 import dev.omatheusmesmo.qlawkus.console.management.ReadinessSource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.SetupState;
 import dev.omatheusmesmo.qlawkus.ops.DiagnosticLine;
@@ -41,6 +42,7 @@ public class ConsoleResource {
     private final Instance<ReadinessSource> readiness;
     private final StartupReport startupReport;
     private final StartupThought startupThought;
+    private final FirstTasks firstTasks;
 
     public ConsoleResource(@Location("console/index.html") Template index,
             @Location("console/status.html") Template status,
@@ -49,7 +51,8 @@ public class ConsoleResource {
             ConsoleConfig config,
             Instance<ReadinessSource> readiness,
             StartupReport startupReport,
-            StartupThought startupThought) {
+            StartupThought startupThought,
+            FirstTasks firstTasks) {
         this.index = index;
         this.status = status;
         this.consoleStatus = consoleStatus;
@@ -58,15 +61,18 @@ public class ConsoleResource {
         this.readiness = readiness;
         this.startupReport = startupReport;
         this.startupThought = startupThought;
+        this.firstTasks = firstTasks;
     }
 
     @GET
     @Blocking
     @Produces(MediaType.TEXT_HTML)
     public TemplateInstance index() {
+        boolean needsSetup = setupState.needsSetup();
         return index
                 .data("active", "overview")
-                .data("needsSetup", setupState.needsSetup())
+                .data("needsSetup", needsSetup)
+                .data("firstTasks", needsSetup ? List.of() : firstTasks.open())
                 .data("degradedCount", degradedCount())
                 .data("thought", startupThought.enabled())
                 .data("health", readiness.isResolvable() && readiness.get().available())

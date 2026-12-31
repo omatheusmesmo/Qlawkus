@@ -21,6 +21,8 @@ import dev.omatheusmesmo.qlawkus.console.management.ChatConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.CognitionConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ConfigConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.DiagnosticsConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.management.FirstTasks;
+import dev.omatheusmesmo.qlawkus.console.management.FirstTasksConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.McpConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.MemoryConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.OverviewConsoleResource;
@@ -79,8 +81,9 @@ class ConsoleProcessor {
     }
 
     @BuildStep
-    NativeImageResourceBuildItem scheduleTemplates() {
-        return new NativeImageResourceBuildItem("META-INF/qlawkus/schedule-templates.json");
+    NativeImageResourceBuildItem bundledCatalogs() {
+        return new NativeImageResourceBuildItem("META-INF/qlawkus/schedule-templates.json",
+                "META-INF/qlawkus/first-tasks.json");
     }
 
     @BuildStep
@@ -95,7 +98,7 @@ class ConsoleProcessor {
                         ChatConsoleResource.class, SessionsConsoleResource.class, ConsoleNavigation.class,
                         ConsoleFeatures.class, McpConsoleResource.class,
                         ArtifactsConsoleResource.class, SpecialistsConsoleResource.class,
-                        OverviewConsoleResource.class)
+                        OverviewConsoleResource.class, FirstTasks.class, FirstTasksConsoleResource.class)
                 .setUnremovable()
                 .build();
     }

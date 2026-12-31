@@ -62,13 +62,15 @@ public class GuardedToolExecutors {
     private final Instance<CrewNoteDelivery> noteDelivery;
     private final Instance<Tracer> tracer;
     private final CanaryAlarm canary;
+    private final ToolSuccesses successes;
 
     @Inject
     public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
             ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
             CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
             Instance<CrewNoteDelivery> noteDelivery, Instance<Tracer> tracer,
-            CanaryAlarm canary) {
+            CanaryAlarm canary, ToolSuccesses successes) {
+        this.successes = successes;
         this.meters = meters;
         this.streamedTools = streamedTools;
         this.redactor = redactor;
@@ -93,7 +95,8 @@ public class GuardedToolExecutors {
         ToolExecutor bridged = new ContextBridgingToolExecutor(
                 new VetoableToolExecutor(new CanaryToolExecutor(name, noted, canary), vetoes, delivery),
                 streamedTools);
-        return traced(name, new MeteredToolExecutor(name, bridged, meters, redactor), capturePayload);
+        return traced(name, new MeteredToolExecutor(name, bridged, meters, redactor, successes::announce),
+                capturePayload);
     }
 
     /**

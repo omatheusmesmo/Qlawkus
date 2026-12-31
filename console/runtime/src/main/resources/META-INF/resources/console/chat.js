@@ -968,6 +968,20 @@
     fitInput();
     fitSend();
   });
+
+  log.addEventListener('click', function (event) {
+    var task = event.target.closest('[data-prompt]');
+    if (task) {
+      input.value = task.getAttribute('data-prompt');
+      fitInput();
+      fitSend();
+      input.focus();
+    }
+  });
+  if (input.value) {
+    fitInput();
+    input.setSelectionRange(input.value.length, input.value.length);
+  }
   fitSend();
   input.focus({ preventScroll: true });
   loadHistory();

@@ -45,6 +45,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
 import dev.omatheusmesmo.qlawkus.tool.GuardedToolExecutors;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolContributor;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
+import dev.omatheusmesmo.qlawkus.tool.ToolSuccesses;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 
 class ContributorApprovalResumeTest {
@@ -138,7 +139,7 @@ class ContributorApprovalResumeTest {
         when(gate.requestApproval(any(), any(), any(), any())).thenAnswer(call -> service.requestApproval(
                 call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3)));
         return new GuardedToolExecutors(AgentMeters.disabled(), streamed, null, null, null, gate, approvalPolicy, null,
-                delivery, null, null, emptyInstance(), CanaryAlarm.off());
+                delivery, null, null, emptyInstance(), CanaryAlarm.off(), mock(ToolSuccesses.class));
     }
 
     private ToolExecutor catalogExecutor() {

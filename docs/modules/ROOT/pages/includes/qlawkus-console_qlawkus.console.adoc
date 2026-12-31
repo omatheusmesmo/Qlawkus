@@ -112,6 +112,27 @@ endif::add-copy-button-to-env-var[]
 |string
 |
 
+a| [[qlawkus-console_qlawkus-console-first-tasks-file]] [.property-path]##link:#qlawkus-console_qlawkus-console-first-tasks-file[`+++qlawkus.console.first-tasks.file+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.console.first-tasks.file+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Path to a JSON file with the first tasks to suggest instead of the bundled ones. Each entry has an `id`, a `title`, the `prompt` written in the message box and the `tools` that can carry it out. An empty array turns the list off.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_CONSOLE_FIRST_TASKS_FILE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_CONSOLE_FIRST_TASKS_FILE+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
 |===
 
 ifndef::no-duration-note[]

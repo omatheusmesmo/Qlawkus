@@ -11,6 +11,8 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
+import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
+import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
@@ -67,13 +69,16 @@ public class RememberFactTool {
                     + "(you saw it in the environment)", required = false) String origin,
             @ToolMemoryId Object memoryId) {
         if (CrewWorkerRefusal.applies(delivery)) {
+            ToolCallOutcome.report(ToolOutcome.REFUSED);
             return CrewWorkerRefusal.MESSAGE;
         }
         if (fact == null || fact.isBlank()) {
+            ToolCallOutcome.report(ToolOutcome.REFUSED);
             return "Cannot store an empty fact.";
         }
         if (transientState.isTransient(fact)) {
             Log.info("RememberFactTool: refused a statement about transient state");
+            ToolCallOutcome.report(ToolOutcome.REFUSED);
             return REFUSED_TRANSIENT;
         }
         try {
@@ -91,6 +96,7 @@ public class RememberFactTool {
             return (kept == FactOrigin.OBSERVED ? STORED_FOR_DAYS : STORED) + fact;
         } catch (Exception e) {
             Log.errorf(e, "RememberFactTool: failed to store fact");
+            ToolCallOutcome.report(ToolOutcome.ERROR);
             return "Failed to store the fact: " + e.getMessage();
         }
     }

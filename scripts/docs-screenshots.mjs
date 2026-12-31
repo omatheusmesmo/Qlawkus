@@ -44,6 +44,7 @@ try {
 const PAGES = [
     ["overview", "/console"],
     ["setup", "/console/setup"],
+    ["first-tasks", "/console/chat"],
     ["chat", "/console/chat"],
     ["sessions", "/console/sessions"],
     ["approvals", "/console/approvals"],

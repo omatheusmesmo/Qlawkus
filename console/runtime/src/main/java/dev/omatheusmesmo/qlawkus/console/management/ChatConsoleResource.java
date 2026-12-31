@@ -47,18 +47,22 @@ public class ChatConsoleResource {
     private final Instance<AttachmentChat> attachments;
     private final OwnerSessions ownerSessions;
     private final SessionResolver sessionResolver;
+    private final FirstTasks firstTasks;
 
     public ChatConsoleResource(@Location("console/chat.html") Template chatTemplate, ConsoleConfig config,
-            Instance<AttachmentChat> attachments, OwnerSessions ownerSessions, SessionResolver sessionResolver) {
+            Instance<AttachmentChat> attachments, OwnerSessions ownerSessions, SessionResolver sessionResolver,
+            FirstTasks firstTasks) {
         this.chatTemplate = chatTemplate;
         this.config = config;
         this.attachments = attachments;
         this.ownerSessions = ownerSessions;
         this.sessionResolver = sessionResolver;
+        this.firstTasks = firstTasks;
     }
 
     @GET
-    public Response page(@QueryParam("sessionId") String sessionId, @QueryParam("unknown") String unknown) {
+    public Response page(@QueryParam("sessionId") String sessionId, @QueryParam("unknown") String unknown,
+            @QueryParam("firstTask") String firstTask) {
         List<SessionListItem> openSessions = ownerSessions.openForSelector();
         boolean requested = sessionId != null && !sessionId.isBlank();
         String selectedId = requested ? sessionId.strip() : defaultSessionId();
@@ -76,10 +80,13 @@ public class ChatConsoleResource {
                 .data("attachmentsEnabled", attachments.isResolvable())
                 .data("toolProgress", config.chat().toolProgress().wireName())
                 .data("openSessions", openSessions)
+                .data("listed", openSessions.stream().anyMatch(session -> session.id().equals(selectedId)))
                 .data("sessionId", selectedId)
                 .data("sessionTitle", context.title())
                 .data("contextPercent", context.contextPercent())
                 .data("lastCompaction", formatLastCompaction(context))
+                .data("firstTasks", firstTasks.open())
+                .data("draft", firstTasks.promptOf(firstTask).orElse(""))
                 .data("unknown", !requested && "1".equals(unknown));
         return Response.ok(page).build();
     }

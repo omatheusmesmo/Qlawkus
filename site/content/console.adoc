@@ -114,6 +114,35 @@ Every page the sidebar can show has a section here, in sidebar order, with a scr
 
 `/console` is a live status panel - app version, the baked composition posture and capability set, and a server clock that ticks on every HTMX poll to show the refresh is live - above a row of health cards (see <<_health_cards,Health cards>>). It hosts the first-run setup banner, and, once `qlawkus.console.grafana-url` is set, an Observability card (see <<_observability_links,Observability links>>).
 
+[#_first_tasks]
+A new agent also shows *First tasks*: a few things to ask, such as setting a reminder or searching the web. Picking one opens the chat with the message written, and nothing is sent until you send it. The same list is in the empty chat.
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/first-tasks-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/first-tasks-light.png" alt="The empty chat of a new agent with its first tasks as buttons" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+* Only what the agent can do right now is listed: the calendar and the mail appear once Google is connected, the web search once it is configured.
+* A task is ticked when the agent does it, in any channel. A call that failed, was refused or still waits for your approval does not tick it.
+* The list goes away for good when everything on it is done or when you press *Hide these*. An agent that was already in use when it got this version never shows it.
+
+To suggest your own tasks, point `qlawkus.console.first-tasks.file` at a JSON file. It replaces the list that ships with the console, and an empty array (`[]`) turns it off. `tools` names the tools that can do the task: one of them is enough to list it, and one successful call ticks it.
+
+[source,json]
+----
+[
+  {
+    "id": "reminder",
+    "title": "Set a reminder",
+    "prompt": "Remind me in ten minutes to stretch.",
+    "tools": ["scheduleTask"]
+  }
+]
+----
+
 === Chat
 
 [subs=attributes]

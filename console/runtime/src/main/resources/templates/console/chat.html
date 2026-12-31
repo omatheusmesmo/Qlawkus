@@ -26,6 +26,9 @@
         <label class="session-pick">
             <span class="session-label">Session</span>
             <select class="select chat-session" id="chat-session" name="sessionId" aria-describedby="chat-context-gauge">
+                {#if !listed}
+                <option value="{sessionId}" selected>{sessionTitle}</option>
+                {/if}
                 {#for option in openSessions}
                 <option value="{option.id}" {#if option.id == sessionId}selected{/if}>{option.title}</option>
                 {/for}
@@ -38,7 +41,12 @@
     </form>
 
     <div class="chat-log" id="chat-log" role="log" aria-live="polite" aria-label="Messages">
-        <p class="chat-empty" id="chat-empty">Say something to start. Enter sends, Shift+Enter adds a line, <span class="mono">/reset</span> clears the conversation.</p>
+        <div class="chat-empty" id="chat-empty">
+            <p>Say something to start. Enter sends, Shift+Enter adds a line, <span class="mono">/reset</span> clears the conversation.</p>
+            {#if firstTasks}
+            {#include console/first-tasks tasks=firstTasks fills=true target="#first-tasks" /}
+            {/if}
+        </div>
     </div>
     <div class="chat-approvals" id="chat-approvals" aria-label="Waiting for your decision" hx-get="/console/approvals/chat?sessionId={sessionId}" hx-trigger="load, every 3s [document.visibilityState=='visible'&&!document.querySelector('dialog[open]')]" hx-swap="innerHTML"></div>
     <div class="result chat-approval-result" id="chat-approval-result" aria-live="polite"></div>
@@ -49,7 +57,7 @@
         {/if}
         <div class="chat-compose">
             <label class="sr-only" for="chat-input">Message</label>
-            <textarea class="textarea chat-input" id="chat-input" name="message" rows="1" placeholder="Message the agent" autocomplete="off"></textarea>
+            <textarea class="textarea chat-input" id="chat-input" name="message" rows="1" placeholder="Message the agent" autocomplete="off">{draft}</textarea>
             <div class="chat-bar">
                 <div class="chat-tools">
                     {#if attachmentsEnabled}
