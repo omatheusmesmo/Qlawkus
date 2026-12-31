@@ -76,7 +76,7 @@ public class RequestLog {
     }
 
     /** Drops the answers nobody asked for and says how many there were. */
-    int dropScript() {
+    public int dropScript() {
         int left = 0;
         while (script.poll() != null) {
             left++;

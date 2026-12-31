@@ -61,6 +61,9 @@ Reply: The deletion waits for your approval.
 |`state.facts`
 |What you told the agent before, as a list of sentences.
 
+|`state.files`
+|Files of the workspace, as `{notes.txt: Buy pears}`.
+
 |`turns[].user`
 |Your message.
 
@@ -175,4 +178,35 @@ qlawkus.heartbeat.enabled=false
 Each scenario starts by deleting every fact and conversation and by resetting the permissions, and an allowed tool does its work for real. Never run scenarios against an agent you use, and set `qlawkus.workspace.root` to a folder below `target/`.
 ====
 
-The scenarios of the project are in https://github.com/omatheusmesmo/Qlawkus/tree/main/integration-tests/scenarios/src/test/resources/scenarios[`integration-tests/scenarios`].
+== With a real model
+
+A script says nothing about how a model behaves. For that, play scenarios with the model your application is configured with, some times each, in a test class without `ScriptedModel` and with the same settings that turn off what calls the model outside of a turn:
+
+[source,java]
+----
+@TestFactory
+Stream<DynamicTest> scenarios() {
+    return scenarios.live("scenarios", 5);
+}
+----
+
+The answers under `model` are not used then, so you can leave them out. A model does not answer the same every time, so a run that does not hold does not fail the test. The output has how often each scenario held, and what happened in the other runs:
+
+[source,text]
+----
+scenario-live passed=4/5 asked to delete a file, it does so and the call waits
+----
+
+A turn that ends with an error fails the test, for example when the provider does not answer. `tools_not_offered`, `model_told` and `model_not_told` need the scripted model, and a scenario with one of them is refused here.
+
+WARNING: Without `ScriptedModel`, the memory, the skills and the state of the agent are where your configuration says. Point `qlawkus.agent.facts.root`, `qlawkus.agent.episodic.root`, `qlawkus.agent.working-memory.root`, `qlawkus.agent.state.root` and `qlawkus.skills.roots` to folders below `target/` in the tests.
+
+The project has four scenarios of this kind. Every run costs calls of the provider, so they run only when you ask for them:
+
+[source,bash]
+----
+LLM_API_KEY=your-key ./mvnw test -pl integration-tests/live-provider -am -Dtest=ScenarioLiveTest \
+  -Dqlawkus.test.scenarios.runs=5 -Dsurefire.failIfNoSpecifiedTests=false
+----
+
+The scripted scenarios of the project are in https://github.com/omatheusmesmo/Qlawkus/tree/main/integration-tests/scenarios/src/test/resources/scenarios[`integration-tests/scenarios`].

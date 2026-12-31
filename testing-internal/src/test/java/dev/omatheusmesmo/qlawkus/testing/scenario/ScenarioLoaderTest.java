@@ -25,6 +25,7 @@ class ScenarioLoaderTest {
                   preset: ask-writes
                   tools: {runCommand: deny}
                   facts: [Likes tea]
+                  files: {notes.txt: Milk}
                 turns:
                   - user: Delete notes.txt
                     model:
@@ -38,7 +39,8 @@ class ScenarioLoaderTest {
                 """);
 
         assertEquals("a delete waits for the owner", scenario.name());
-        assertEquals(new Scenario.State("ask-writes", Map.of("runCommand", "deny"), List.of("Likes tea")), scenario.state());
+        assertEquals(new Scenario.State("ask-writes", Map.of("runCommand", "deny"), List.of("Likes tea"),
+                Map.of("notes.txt", "Milk")), scenario.state());
         assertEquals(List.of(new Scenario.Answer("deleteFile", Map.of("path", "notes.txt", "depth", 2), null),
                 new Scenario.Answer(null, null, "It waits for you.")), scenario.turns().getFirst().model());
         assertEquals(List.of("deleteFile"), scenario.turns().getFirst().expect().approvalRequested());

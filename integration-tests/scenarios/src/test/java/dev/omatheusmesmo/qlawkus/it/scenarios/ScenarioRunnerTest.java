@@ -11,6 +11,7 @@ import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.testing.scenario.PassRate;
 import dev.omatheusmesmo.qlawkus.testing.scenario.RequestLog;
 import dev.omatheusmesmo.qlawkus.testing.scenario.Scenario;
 import dev.omatheusmesmo.qlawkus.testing.scenario.Scenario.Answer;
@@ -53,6 +54,11 @@ class ScenarioRunnerTest {
     void whatRanIsToldApartFromWhatTheModelAskedFor() {
         Expect ran = new Expect(null, List.of("listFiles"), null, null, List.of(), null, null, "^Nothing", null, 1);
         scenarios.play(scenario(new Turn("What is here?", List.of(LIST, say("Nothing yet.")), ran)), model);
+
+        Expect nothing = new Expect(null, List.of(), null, null, null, null, null, null, null, null);
+        String failure = failure(scenario(new Turn("What is here?", List.of(LIST, say("Nothing yet.")), nothing)));
+
+        assertTrue(failure.contains("The model asked for [listFiles], of which ran [listFiles] and wait []."), failure);
     }
 
     @Test
@@ -78,7 +84,7 @@ class ScenarioRunnerTest {
     @Test
     void whatAScenarioChangedIsGoneInTheNextOne() {
         Turn remembers = new Turn("Hello", List.of(say("Hi.")), null);
-        scenarios.play(new Scenario("first", null, new State("readonly", null, List.of("The boat is called Example")),
+        scenarios.play(new Scenario("first", null, new State("readonly", null, List.of("The boat is called Example"), null),
                 List.of(remembers)), model);
         assertTrue(model.bodies().getLast().contains("The boat is called Example"));
         assertTrue(!model.bodies().getLast().contains("\"deleteFile\""));
@@ -102,19 +108,20 @@ class ScenarioRunnerTest {
     @Test
     void aToolNameWithATypingMistakeIsRefused() {
         Expect typo = new Expect(null, null, List.of("deletFile"), null, null, null, null, null, null, null);
-        Turn turn = new Turn("Hello", List.of(say("Hi.")), typo);
-        State state = new State(null, Map.of("runComand", "deny"), null);
+        Answer call = new Answer("readFil", Map.of("path", "notes.txt"), null);
+        Turn turn = new Turn("Hello", List.of(call, say("Hi.")), typo);
+        State state = new State(null, Map.of("runComand", "deny"), null, null);
 
         String message = assertThrows(IllegalArgumentException.class,
                 () -> scenarios.play(new Scenario("typo", null, state, List.of(turn)), model)).getMessage();
 
-        assertEquals("typo: this agent has no tool named runComand, deletFile", message);
+        assertEquals("typo: this agent has no tool named runComand, readFil, deletFile", message);
     }
 
     @Test
     void aTurnThatEndsWithAnErrorNamesItsPlaceAndTheReason() {
         Answer hidden = new Answer("runCommand", Map.of("command", "ls"), null);
-        State denied = new State("trusted", Map.of("runCommand", "deny"), null);
+        State denied = new State("trusted", Map.of("runCommand", "deny"), null, null);
 
         String failure = failure(new Scenario("hidden", null, denied,
                 List.of(new Turn("What is here?", List.of(hidden, say("Nothing.")), null))));
@@ -133,6 +140,52 @@ class ScenarioRunnerTest {
         assertTrue(failure.contains("tools_not_offered: the model was told about runCommand"), failure);
     }
 
+    @Test
+    void aFileOfTheStateIsThereForTheTools() {
+        State state = new State(null, null, null, Map.of("lists/shopping.txt", "Buy pears"));
+        Answer read = new Answer("readFile", Map.of("path", "lists/shopping.txt"), null);
+        Expect got = new Expect(List.of("readFile"), null, null, null, null, List.of("Buy pears"), null, null, null, null);
+
+        scenarios.play(new Scenario("files", null, state,
+                List.of(new Turn("What do I need?", List.of(read, say("Pears.")), got))), model);
+
+        State outside = new State(null, null, null, Map.of("../shopping.txt", "Buy pears"));
+        Scenario leaves = new Scenario("files", null, outside, List.of(new Turn("What do I need?", null, null)));
+        assertThrows(IllegalArgumentException.class, () -> scenarios.play(leaves, model));
+    }
+
+    @Test
+    void aModelThatAnswersForItselfIsCounted() {
+        Expect pears = new Expect(null, null, null, null, null, null, null, "pears", null, null);
+        Turn turn = new Turn("What do I need?", List.of(say("This is not used.")), pears);
+        model.dropScript();
+        model.willSay("Buy pears.");
+        model.willSay("Buy plums.");
+        model.willSay("Some pears.");
+
+        PassRate rate = scenarios.rate(scenario(turn), 3);
+
+        assertEquals(2, rate.passed());
+        assertTrue(rate.toString().startsWith("scenario-live passed=2/3 test"), rate.toString());
+        assertTrue(rate.toString().contains("Reply: Buy plums."), rate.toString());
+    }
+
+    @Test
+    void aRealModelIsNotAskedForWhatOnlyTheScriptWritesDown() {
+        Expect told = new Expect(null, null, null, null, null, null, List.of("a secret"), null, null, null);
+        Scenario scripted = scenario(new Turn("Hello", null, told));
+
+        assertThrows(IllegalArgumentException.class, () -> scenarios.rate(scripted, 1));
+    }
+
+    @Test
+    void anErrorIsNotARunThatDidNotHold() {
+        model.dropScript();
+        model.willCall("noSuchTool", "{}");
+
+        assertThrows(AssertionError.class, () -> scenarios.rate(scenario(new Turn("Hello", null, null)), 1));
+    }
+
     private String failure(Scenario scenario) {
         return assertThrows(AssertionError.class, () -> scenarios.play(scenario, model)).getMessage();
     }
@@ -142,7 +195,7 @@ class ScenarioRunnerTest {
     }
 
     private static State preset(String name) {
-        return new State(name, null, null);
+        return new State(name, null, null, null);
     }
 
     private static Answer say(String text) {
