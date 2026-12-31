@@ -27,6 +27,7 @@ import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
 import io.smallrye.mutiny.helpers.test.AssertSubscriber;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -189,9 +190,14 @@ class TurnCancellationTest {
         given().when().post("/api/chat/turns/no-such-turn/cancel").then().statusCode(401);
     }
 
+    /**
+     * Subscribes from another thread. When the model answers before the client has registered its callback, the first tool
+     * runs on the thread that subscribed, and here that one has to stay free to cancel the turn.
+     */
     private AssertSubscriber<AgentEvent> start(String conversation, String turnId, String token) {
         AgentDeliveryContext.Snapshot origin = new AgentDeliveryContext.Snapshot(conversation, "rest", null, "owner");
         return stream.stream(conversation, "run the two step probe " + token, origin, turnId)
+                .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .subscribe().withSubscriber(AssertSubscriber.create(Long.MAX_VALUE));
     }
 

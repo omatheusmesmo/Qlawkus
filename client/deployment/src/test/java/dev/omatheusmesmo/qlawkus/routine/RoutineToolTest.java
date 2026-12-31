@@ -56,7 +56,7 @@ class RoutineToolTest {
 
     @BeforeEach
     void knownChat() {
-        when(owners.mostRecent()).thenReturn(Optional.of(new OwnerChat("telegram", "42", Instant.EPOCH)));
+        when(owners.mostRecent()).thenReturn(Optional.of(new OwnerChat("telegram", "example-chat", Instant.EPOCH)));
     }
 
     @Test
@@ -68,7 +68,7 @@ class RoutineToolTest {
         assertTrue(weekly.contains("telegram"), weekly);
         assertTrue(weekly.contains("Sum up the example week."), weekly);
         assertTrue(weekly.contains("say plainly what you could not read"), weekly);
-        assertFalse(weekly.contains("42"), "the id of a chat is not for the model");
+        assertFalse(weekly.contains("example-chat"), "the id of a chat is not for the model");
 
         String morning = section("Monday briefing");
         assertTrue(morning.contains(" | off, so it does nothing when it is due | "), morning);
