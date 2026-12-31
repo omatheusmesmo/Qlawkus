@@ -18,6 +18,11 @@ record TestSettings(List<SpecialistsConfig.Tier> allowedModels, SpecialistsConfi
                 maxAnswerBytes, maxReportedTokens, crew);
     }
 
+    TestSettings withTimeout(int seconds) {
+        return new TestSettings(allowedModels, shipped, seconds, maxOutputTokens, maxSnapshotBytes, maxAnswerBytes,
+                maxReportedTokens, crew);
+    }
+
     TestSettings withLimits(int outputTokens, int snapshotBytes, int answerBytes, int reportedTokens) {
         return new TestSettings(allowedModels, shipped, timeoutSeconds, outputTokens, snapshotBytes, answerBytes,
                 reportedTokens, crew);
