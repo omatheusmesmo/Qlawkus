@@ -8,11 +8,15 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import java.util.UUID;
+
+import jakarta.inject.Inject;
 
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.cognition.review.FactContradictions;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactExpiry;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -26,6 +30,9 @@ class MemoryFactsConsoleTest {
 
     @ConfigProperty(name = "qlawkus.agent.facts.root")
     String factsRoot;
+
+    @Inject
+    FactContradictions contradictions;
 
     private MarkdownFactFiles files() {
         return new MarkdownFactFiles(Path.of(factsRoot), JsonMapper.builder().build());
@@ -169,6 +176,33 @@ class MemoryFactsConsoleTest {
                 "maxlength=\"" + FactStore.MAX_FACT_CHARS + "\" required>Correctable &lt;b&gt;fact&lt;/b&gt;</textarea>"));
         assertThat(facts("?text=correctable&source=episodic-consolidator"), not(containsString("hx-put")));
         assertThat(facts("?text=correctable&source=transcript"), not(containsString("hx-put")));
+    }
+
+    @Test
+    void theOwnerDecidesOnTwoFactsThatContradictEachOther() {
+        write("console-dark", "Prefers the <b>dark</b> theme", "remember-tool", 1);
+        String lighter = "Prefers the light theme " + UUID.randomUUID();
+        write("console-light", lighter, "remember-tool", 2);
+        String dark = FactChunker.factId("Prefers the <b>dark</b> theme");
+        String light = FactChunker.factId(lighter);
+        assertThat(page(), not(containsString("Facts that contradict each other")));
+
+        contradictions.add(dark, light);
+
+        String html = page();
+        assertThat(html, containsString("Facts that contradict each other"));
+        assertThat(html, containsString("hx-post=\"/api/admin/memory/contradictions/" + dark + "/" + light + "/keep\""
+                + " data-confirm-action=\"Forget the other fact\" data-confirm-target=\"" + lighter + "\""));
+        assertThat(html, containsString("hx-post=\"/api/admin/memory/contradictions/" + light + "/" + dark + "/keep\""));
+        assertThat(html, not(containsString("<b>dark</b>")));
+
+        ConsoleAuth.session().post("/api/admin/memory/contradictions/" + light + "/" + dark + "/keep-both").then()
+                .statusCode(204);
+        assertThat(page(), not(containsString("Facts that contradict each other")));
+    }
+
+    private static String page() {
+        return ConsoleAuth.session().when().get("/console/memory").then().statusCode(200).extract().asString();
     }
 
     private void write(String name, String text, String source, int day) {

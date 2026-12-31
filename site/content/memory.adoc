@@ -133,12 +133,14 @@ All endpoints are `@Authenticated` and sit under `/api/admin/memory`:
 * `PUT /api/admin/memory/facts/{id}` - <<_correcting_one_fact,correct>> one fact, with `{"content": "..."}` or the form field `content`. The answer is the corrected fact, with its new id.
 * `GET /api/admin/memory/facts/{id}` and `DELETE /api/admin/memory/facts/{id}` - read or <<_forgetting_one_fact,forget>> one fact. `404` when there is none with that id.
 * `GET /api/admin/memory/transcripts` and `GET /api/admin/memory/transcripts/export` - <<_searching_past_conversations,search and export>> past conversations.
+* `GET /api/admin/memory/contradictions` - the pairs of facts that <<_two_facts_that_contradict_each_other,contradict each other>> and wait for you, at most 200.
+* `POST /api/admin/memory/contradictions/{id}/{other}/keep` and `.../keep-both` - decide on one pair.
 * `DELETE /api/admin/memory` - purge, scoped by query parameter: `?all=true`, `?source=<tag>` (one of the source tags above), or `?includeJournals=true`.
 * `POST /api/admin/memory/{review,curate,consolidate}` - trigger the three background jobs manually.
 
 On the hybrid backend, a full purge also deletes the working-memory files that reconciliation can import. Purged conversations stay cleared after a restart or a manual reconcile. If the working-memory directory is missing, the purge continues. If the directory exists but cannot be listed, the purge fails before deleting chat messages from Postgres.
 
-In the xref:console.adoc[Console] admin UI, `/console/memory` finds facts, corrects or forgets one, and runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.
+In the xref:console.adoc[Console] admin UI, `/console/memory` finds facts, corrects or forgets one, decides on facts that contradict each other, and runs review, curation and a full purge, and `/console/schedule` runs any of the jobs on demand. The scoped purges (`?source=`, `?includeJournals=`) are API-only.
 
 === Correcting one fact
 
@@ -157,6 +159,23 @@ The new text is embedded before anything is written. When the embedding model do
 * `409` - another fact says that already (its `id` is in the answer), or the fact is a journal or a transcript, which is a record of what happened and can only be forgotten.
 
 What the nightly curation had already taken from the earlier text stays in the owner profile, as it does when you forget a fact.
+
+=== Two facts that contradict each other
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/memory/contradictions
+curl -u qlawkus:$PASSWORD -X POST http://localhost:8080/api/admin/memory/contradictions/<id>/<other>/keep
+----
+
+With a xref:operations.adoc#_facts_that_contradict_each_other[decision model], the memory review reports facts that cannot both be true today. The agent never picks one by itself. Each pair waits in the console, with where both facts came from and when they were saved, until you decide:
+
+* `keep` keeps the fact named first and <<_forgetting_one_fact,forgets>> the other one.
+* `keep-both` says that both are right. The pair is not reported again.
+
+When neither is right, <<_correcting_one_fact,correct>> or forget them as usual, which ends the pair too. The answer is `404` when the pair no longer waits, for example because you decided on it in another window, and then nothing is forgotten.
+
+`one` in the list is the fact you stated yourself, when only one of the two is, and the newer one otherwise. The order decides nothing.
 
 === Forgetting one fact
 

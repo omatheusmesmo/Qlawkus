@@ -11,6 +11,35 @@
     <li class="stat"><span class="stat-value">{journalCount}</span><span class="stat-label">Journals</span></li>
 </ul>
 
+{#if contradictions}
+<section class="panel" aria-labelledby="mem-contradictions-heading">
+    <h2 id="mem-contradictions-heading" class="panel-title">Facts that contradict each other</h2>
+    <p class="muted">The agent is given both until you decide. Nothing is forgotten without you.</p>
+    <div id="mem-contradiction-result" class="result"></div>
+    <ul class="mem-pairs">
+        {#for pair in contradictions}
+        <li class="mem-pair">
+            <div class="mem-pair-facts">
+                {#for choice in pair.choices}
+                <div class="mem-card" data-state="{choice.kept.state}">
+                    {#include console/memory-fact-details f=choice.kept /}
+                    <div class="mem-foot">
+                        <span class="mem-saved muted">{#if choice.kept.saved}Saved {#include console/time t=choice.kept.saved /}{#else}Saved at an unknown time{/if}</span>
+                        <button type="button" class="btn btn-secondary btn-sm" aria-label="Keep this one: {choice.kept.excerpt}" hx-post="/api/admin/memory/contradictions/{choice.kept.id}/{choice.forgotten.id}/keep" data-confirm-action="Forget the other fact" data-confirm-target="{choice.forgotten.excerpt}" data-confirm="What the agent already took from this fact into your profile stays there. This cannot be undone." hx-target="#mem-contradiction-result" hx-swap="innerHTML" data-refresh-on-success>Keep this one</button>
+                    </div>
+                </div>
+                {/for}
+            </div>
+            <div class="actions">
+                <button type="button" class="btn btn-secondary btn-sm" hx-post="/api/admin/memory/contradictions/{pair.one}/{pair.other}/keep-both" hx-target="#mem-contradiction-result" hx-swap="innerHTML" data-refresh-on-success>Both are right</button>
+            </div>
+        </li>
+        {/for}
+    </ul>
+    {#if moreContradictions}<p class="muted">There are more. They appear here as you decide on these.</p>{/if}
+</section>
+{/if}
+
 <div class="mem-layout">
     <section class="panel mem-facts" aria-labelledby="mem-facts-heading">
         <div class="mem-head">

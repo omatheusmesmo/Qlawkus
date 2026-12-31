@@ -316,6 +316,8 @@ Voice is not a page of its own: it is a full-screen layer on the Chat page. With
 
 *Forget* removes one fact after a confirmation that shows its text. A journal goes together with the entry of its day. See xref:memory.adoc#_forgetting_one_fact[Forgetting one fact] for what stays behind.
 
+*Facts that contradict each other* appears above the facts while a pair waits for you. Each fact shows its source, its origin and when it was saved. *Keep this one* forgets the other fact after a confirmation that shows its text. *Both are right* keeps both and stops the pair from coming back. The page shows ten pairs at a time. See xref:memory.adoc#_two_facts_that_contradict_each_other[Two facts that contradict each other].
+
 The page also shows the episodic journals. An expired fact is marked as expired and is kept out of recall, but it stays listed until it is removed. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
 
 === Skills

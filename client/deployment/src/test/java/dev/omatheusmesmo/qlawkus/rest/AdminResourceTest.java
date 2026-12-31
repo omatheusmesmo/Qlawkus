@@ -8,6 +8,7 @@ import static org.hamcrest.Matchers.not;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import jakarta.inject.Inject;
 
@@ -19,6 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import com.github.tomakehurst.wiremock.client.WireMock;
 
+import dev.omatheusmesmo.qlawkus.cognition.review.FactContradictions;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.testing.QlawkusWireMockStubs;
@@ -39,6 +41,9 @@ class AdminResourceTest {
 
     @Inject
     FactStore facts;
+
+    @Inject
+    FactContradictions contradictions;
 
     @BeforeEach
     void theModelAnswers() {
@@ -151,6 +156,43 @@ class AdminResourceTest {
 
         owner().get("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(200);
         owner().delete("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(204);
+    }
+
+    @Test
+    void theOwnerDecidesWhichOfTwoContradictingFactsIsKept() {
+        String tea = contradiction(FACT, "Prefers tea in the morning");
+        String path = "/api/admin/memory/contradictions";
+        given().get(path).then().statusCode(401);
+        given().post(path + "/" + FactChunker.factId(FACT) + "/" + tea + "/keep").then().statusCode(401);
+
+        owner().get(path).then().statusCode(200).body("one.text", equalTo(List.of(FACT)))
+                .body("other.id", equalTo(List.of(tea)));
+        owner().post(path + "/" + FactChunker.factId(FACT) + "/" + tea + "/keep").then().statusCode(204);
+
+        owner().get("/api/admin/memory/facts/" + tea).then().statusCode(404);
+        owner().post(path + "/" + tea + "/" + FactChunker.factId(FACT) + "/keep").then().statusCode(404);
+        owner().delete("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(204);
+    }
+
+    @Test
+    void bothFactsStayWhenTheOwnerSaysThatBothAreRight() {
+        String water = contradiction(FACT, "Prefers water in the morning " + UUID.randomUUID());
+        String path = "/api/admin/memory/contradictions";
+
+        owner().post(path + "/" + water + "/" + FactChunker.factId(FACT) + "/keep-both").then().statusCode(204);
+
+        owner().get(path).then().statusCode(200).body("size()", equalTo(0));
+        owner().post(path + "/" + water + "/" + FactChunker.factId(FACT) + "/keep-both").then().statusCode(404);
+        owner().delete("/api/admin/memory/facts/" + water).then().statusCode(204);
+        owner().delete("/api/admin/memory/facts/" + FactChunker.factId(FACT)).then().statusCode(204);
+    }
+
+    private String contradiction(String said, String observed) {
+        facts.store(said, Map.of("source", "remember-tool", "origin", "owner"));
+        facts.store(observed, Map.of("source", "semantic-extractor", "origin", "observed"));
+        String id = FactChunker.factId(observed);
+        contradictions.add(FactChunker.factId(said), id);
+        return id;
     }
 
     private static Response put(String fact, Map<String, String> body) {

@@ -12,6 +12,7 @@ import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
 
 import dev.omatheusmesmo.qlawkus.cognition.MemoryAdminService;
+import dev.omatheusmesmo.qlawkus.cognition.review.ContradictionDecisions;
 import dev.omatheusmesmo.qlawkus.dto.FactPage;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.store.EpisodicStore;
@@ -34,20 +35,24 @@ import io.quarkus.security.Authenticated;
 public class MemoryConsoleResource {
 
     private static final int PAGE_SIZE = 20;
+    private static final int MAX_CONTRADICTIONS = 10;
 
     private final Template memory;
     private final Template facts;
     private final FactStore factStore;
     private final EpisodicStore episodicStore;
+    private final ContradictionDecisions contradictions;
 
     public MemoryConsoleResource(@Location("console/memory.html") Template memory,
             @Location("console/memory-facts.html") Template facts,
             FactStore factStore,
-            EpisodicStore episodicStore) {
+            EpisodicStore episodicStore,
+            ContradictionDecisions contradictions) {
         this.memory = memory;
         this.facts = facts;
         this.factStore = factStore;
         this.episodicStore = episodicStore;
+        this.contradictions = contradictions;
     }
 
     /**
@@ -70,9 +75,13 @@ public class MemoryConsoleResource {
         if (hxRequest && !restored) {
             return withFacts(facts, found, query, onlyFact);
         }
+        List<ContradictionRow> open = contradictions.open(MAX_CONTRADICTIONS + 1).stream()
+                .map(ContradictionRow::from).toList();
         boolean filtered = onlyFact || query.text() != null || query.source() != null;
         return withFacts(memory, found, query, onlyFact)
                 .data("active", "memory")
+                .data("contradictions", open.stream().limit(MAX_CONTRADICTIONS).toList())
+                .data("moreContradictions", open.size() > MAX_CONTRADICTIONS)
                 .data("text", query.text() == null ? "" : query.text())
                 .data("source", query.source() == null ? "" : query.source())
                 .data("maxText", FactQuery.MAX_TEXT)

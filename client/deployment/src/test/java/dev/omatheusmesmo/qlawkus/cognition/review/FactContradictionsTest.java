@@ -50,7 +50,7 @@ class FactContradictionsTest {
 
         FactContradictions restarted = new FactContradictions(file, CLOCK);
 
-        assertEquals(List.of(new Pair("a", "b")), restarted.pairs());
+        assertEquals(List.of(new Pair("a", "b")), restarted.open());
         assertTrue(restarted.isKnown("b", "a"));
         assertFalse(restarted.isKnown("a", "c"));
     }
@@ -64,7 +64,36 @@ class FactContradictionsTest {
 
         assertEquals(1, found.prune(facts));
 
-        assertEquals(List.of(new Pair("a", "b")), new FactContradictions(file, CLOCK).pairs());
+        assertEquals(List.of(new Pair("a", "b")), new FactContradictions(file, CLOCK).open());
+    }
+
+    @Test
+    void aPairTheOwnerSettledIsKnownButNoLongerWaits() {
+        found.add("a", "b");
+        found.add("c", "d");
+        stored("a", "b", "c", "d");
+
+        assertTrue(found.settle("b", "a"));
+        found.add("a", "b");
+
+        FactContradictions restarted = new FactContradictions(file, CLOCK);
+        assertEquals(List.of(new Pair("c", "d")), restarted.open());
+        assertTrue(restarted.isKnown("a", "b"), "so the review does not ask about it again");
+        assertEquals(1, restarted.prune(facts));
+        assertFalse(restarted.settle("a", "b"), "it was settled before");
+        assertFalse(restarted.settle("a", "c"), "nobody found this pair");
+    }
+
+    @Test
+    void aDecisionThatCouldNotBeWrittenIsStillWaiting() throws IOException {
+        found.add("a", "b");
+        Files.delete(file);
+        Files.delete(file.getParent());
+        Files.writeString(file.getParent(), "in the way");
+
+        assertThrows(RuntimeException.class, () -> found.settle("a", "b"));
+
+        assertEquals(List.of(new Pair("a", "b")), found.open());
     }
 
     @Test
@@ -85,9 +114,9 @@ class FactContradictionsTest {
 
         FactContradictions restarted = new FactContradictions(file, CLOCK);
 
-        assertEquals(List.of(), restarted.pairs());
+        assertEquals(List.of(), restarted.open());
         restarted.add("c", "d");
-        assertEquals(List.of(new Pair("c", "d")), new FactContradictions(file, CLOCK).pairs());
+        assertEquals(List.of(new Pair("c", "d")), new FactContradictions(file, CLOCK).open());
     }
 
     @Test
