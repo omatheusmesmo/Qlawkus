@@ -365,6 +365,8 @@ Choose both days and *Export these days* downloads those messages as one Markdow
 
 An archive larger than an upload can be (10 MB unless you changed it) is refused before it is sent. xref:storage.adoc#_import_an_export[Import an export] says what each part does and what never comes in.
 
+*Bring its memory, skills and persona* opens a page for the files of another agent. Choose a zip of them, and it lists every statement, skill and persona it found. Nothing is ticked for you, and only what you tick comes in. What cannot come in, and every file that was not read, is listed below with the reason. See xref:storage.adoc#_bring_the_memory_of_another_agent[Bring the memory of another agent].
+
 The *Backend* panel below reconciles and migrates between the markdown and pgvector representations, over `/api/admin/cognition/*`. Its actions show only when the `cognition.pgvector` capability is baked in. See xref:storage.adoc[Storage].
 
 === Config

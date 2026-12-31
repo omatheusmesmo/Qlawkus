@@ -281,7 +281,7 @@ The 512 MB above are about what the archive holds once unpacked. The `.zip` file
 
 === Bring the memory of another agent
 
-Moving from another agent, you can bring what it remembered about you and the skills it had. The agent shows you each statement and each skill first, and only what you pick comes in.
+Moving from another agent, you can bring what it remembered about you, the skills it had and its persona. The agent shows you each statement, each skill and the whole persona first, and only what you pick comes in.
 
 Files are known by their place in the folder of the other agent:
 
@@ -292,18 +292,25 @@ Files are known by their place in the folder of the other agent:
 |`MEMORY.md`, `USER.md`, `memory/<name>.md` |The workspace of OpenClaw, `~/.openclaw/workspace`
 |`memories/MEMORY.md`, `memories/USER.md` |The folder of Hermes Agent, `~/.hermes`
 |`skills/<name>/SKILL.md` and its `scripts` folder, also inside a category |Either one
+|`SOUL.md`, the persona |Either one
 |===
 
-Put only those files in a zip, so that keys and conversations never leave the other machine. The folder around them does not matter. Then ask for a preview, which writes nothing:
+Put only those files in a zip, so that keys and conversations never leave the other machine. The folder around them does not matter:
 
 [source,bash]
 ----
-cd ~/.openclaw/workspace && zip -r ~/memory.zip MEMORY.md USER.md memory skills
+cd ~/.openclaw/workspace && zip -r ~/memory.zip MEMORY.md USER.md SOUL.md memory skills
+----
+
+Then open *Bring its memory, skills and persona* on the xref:console.adoc#_cognition[Cognition page] of the console, choose the file and tick what to keep. The same works over the API. First ask for a preview, which writes nothing:
+
+[source,bash]
+----
 curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @$HOME/memory.zip \
   http://localhost:8080/api/admin/import/foreign/preview > preview.json
 ----
 
-Each of the `items` is one statement: an item of a list, a paragraph, or an entry between two `§` lines, with the heading it is under. `known` says that the agent remembers it already. The `skills` are listed apart, each with its description and the names of its `scripts`. Pick by `id`, statements and skills alike, and send the archive again with the `digest` of the preview:
+Each of the `items` is one statement: an item of a list, a paragraph, or an entry between two `§` lines, with the heading it is under. `known` says that the agent remembers it already. The `skills` are listed apart, each with its description and the names of its `scripts`. The `persona` is there with its whole text, or `null` when there is none that can come in. Pick by `id`, whatever it is, and send the archive again with the `digest` of the preview:
 
 [source,bash]
 ----
@@ -311,18 +318,21 @@ jq '{digest, ids: [.items[] | select(.text | test("work"; "i")) | .id]}' preview
 curl -u qlawkus:$PASSWORD -F archive=@$HOME/memory.zip -F selection=@picked.json http://localhost:8080/api/admin/import/foreign
 ----
 
-The answer says how many facts were `imported`, which skills are `proposed` now, how many of both were `unchanged` because the agent had them, and what `failed` and why (status `207`). The same request again finishes the rest. An archive other than the one that was shown, or an id that is not in its preview, is refused with `400` before anything is written.
+The answer says how many facts were `imported`, whether the `persona` is new, which skills are `proposed` now, how much was `unchanged` because the agent had it, and what `failed` and why (status `207`). The same request again finishes the rest. An archive other than the one that was shown, or an id that is not in its preview, is refused with `400` before anything is written.
 
 *Another agent wrote these words, not you.* Each fact therefore has the source `import` and the origin `external`: it can be recalled, but the nightly curation keeps it out of your profile. A fact you xref:memory.adoc#_correcting_one_fact[correct] becomes your own word. It also has no date, because the archive does not say when it was learned, so it does not win over a newer fact that says otherwise.
 
 *A skill that you pick is not in use yet.* It waits on the Skills page of the console, under *Brought from another agent*, until you read its steps and accept it (see xref:skills.adoc#_proposals[Proposals]). It counts as installed from outside, so each run of one of its scripts asks you first. Its scripts need the `markdown` or `hybrid` backend.
 
+*The persona only takes the place of the one your agent came with.* Its words open the prompt of every conversation, so read all of them before you pick it. Your agent keeps its name, its mood and its current state. Once it has a persona of its own, from you or from an earlier import, the one in the archive is listed under `refused`.
+
 What does not come in:
 
 * A statement that looks like it has a secret in it, has characters that cannot be seen, or is longer than 1,000 characters. It is listed under `refused` with its file and line, never with its text. Code blocks, quotes and tables are listed there too.
 * A skill the check of the Skill Hub finds something in, one that looks like it has a secret in it, and one whose name is taken. The first of these can still be installed from its source, where you see the finding and decide (see xref:skills.adoc#_when_it_finds_something_in_a_skill_you_install[When it finds something]). They are listed under `refused` with the folder.
+* A persona that looks like it has a secret in it, has characters that cannot be seen, or is longer than 8,000 characters.
 * Anything else in the folder of a skill, such as `references`. Only its instructions and its scripts are read.
-* Settings, permissions, schedules, credentials, daily notes, and instructions for the other agent, such as `AGENTS.md`. They are listed under `leftOut`, as is every file this release does not read.
+* Settings, permissions, schedules, credentials, daily notes, and instructions for the other agent, such as `AGENTS.md`. The same goes for `IDENTITY.md`, because your agent keeps its own name. They are listed under `leftOut`, as is every file this release does not read.
 
 An archive can have up to 2,000 statements and 200 skills, a file of either up to 1 MB, and the scripts of all skills up to 5 MB together.
 

@@ -30,12 +30,15 @@ public class CognitionConsoleResource {
     private static final String CAPABILITY = "cognition.pgvector";
 
     private final Template cognition;
+    private final Template anotherAgent;
     private final SetupState setupState;
     private final MemorySize uploadLimit;
 
-    public CognitionConsoleResource(@Location("console/cognition.html") Template cognition, SetupState setupState,
+    public CognitionConsoleResource(@Location("console/cognition.html") Template cognition,
+            @Location("console/another-agent.html") Template anotherAgent, SetupState setupState,
             @ConfigProperty(name = "quarkus.http.limits.max-body-size") MemorySize uploadLimit) {
         this.cognition = cognition;
+        this.anotherAgent = anotherAgent;
         this.setupState = setupState;
         this.uploadLimit = uploadLimit;
     }
@@ -46,5 +49,14 @@ public class CognitionConsoleResource {
                 .data("active", "cognition")
                 .data("uploadLimit", uploadLimit.asLongValue())
                 .data("available", setupState.capabilityBaked(CAPABILITY));
+    }
+
+    /** Where the owner picks what to keep from the files of another agent. */
+    @GET
+    @Path("/another-agent")
+    public TemplateInstance anotherAgent() {
+        return anotherAgent
+                .data("active", "cognition")
+                .data("uploadLimit", uploadLimit.asLongValue());
     }
 }

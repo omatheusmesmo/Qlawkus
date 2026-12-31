@@ -46,7 +46,12 @@ class PersonaImport implements ImportPart {
 
     /** The current state changes while the agent works, so it says nothing about who wrote the persona. */
     private static boolean isSamePerson(Soul one, Soul other) {
-        return words(one.name).equals(words(other.name)) && words(one.coreIdentity).equals(words(other.coreIdentity));
+        return isSameText(one.name, other.name) && isSameText(one.coreIdentity, other.coreIdentity);
+    }
+
+    /** Whether both say the same, however their lines are broken. */
+    static boolean isSameText(String one, String other) {
+        return words(one).equals(words(other));
     }
 
     private static String words(String text) {
