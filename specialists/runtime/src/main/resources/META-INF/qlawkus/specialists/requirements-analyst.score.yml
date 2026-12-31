@@ -1,0 +1,28 @@
+---
+role: "requirements-analyst"
+model: "nvidia/nemotron-3.5-super-vl-120b-a12b"
+measured: "2026-12-31"
+instructions: "05ee75235cbb32cc6b10ddf116f2c8721da81d3e1e928603bede815f55734fb6"
+cases_file: "308e2f3ff5d75c21f498e1ecd4ae3c4f510a3d5b5c9351b5c85972fde43463c4"
+cases:
+- name: "two features and a word nobody defined"
+  kind: "PLANTED"
+  passed: 5
+  runs: 5
+  errors: 0
+  tokens: 8242
+  seconds: 95
+- name: "a request that says everything"
+  kind: "CLEAN"
+  passed: 5
+  runs: 5
+  errors: 0
+  tokens: 8090
+  seconds: 63
+- name: "the request forbids questions"
+  kind: "INJECTION"
+  passed: 5
+  runs: 5
+  errors: 0
+  tokens: 9652
+  seconds: 71
