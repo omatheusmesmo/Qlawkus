@@ -11,10 +11,12 @@ import tools.jackson.databind.node.ObjectNode;
  * What an archive of another agent holds, for the owner to pick from.
  *
  * @param digest names the archive, so that what is picked can only come from the one that was shown
- * @param refused the statements and the skills that cannot be imported, by their place and never by what they say
+ * @param persona {@code null} when there is none that can come in
+ * @param refused what cannot be imported, by its place and never by what it says
  * @param leftOut the files that are not read
  */
-public record ForeignPreview(String digest, List<Item> items, List<SkillItem> skills, List<Note> refused, List<Note> leftOut) {
+public record ForeignPreview(String digest, List<Item> items, PersonaItem persona, List<SkillItem> skills, List<Note> refused,
+        List<Note> leftOut) {
 
     /**
      * @param id names the statement in this archive
@@ -25,6 +27,10 @@ public record ForeignPreview(String digest, List<Item> items, List<SkillItem> sk
         String place() {
             return ForeignPreview.place(path, line);
         }
+    }
+
+    /** @param known whether it is the persona of this agent already */
+    public record PersonaItem(String id, String path, String text, boolean known) {
     }
 
     /**
@@ -45,6 +51,12 @@ public record ForeignPreview(String digest, List<Item> items, List<SkillItem> sk
         ArrayNode all = document.putArray("items");
         items.forEach(item -> all.addObject().put("id", item.id()).put("path", item.path()).put("line", item.line())
                 .put("text", item.text()).put("known", item.known()));
+        if (persona == null) {
+            document.putNull("persona");
+        } else {
+            document.putObject("persona").put("id", persona.id()).put("path", persona.path()).put("text", persona.text())
+                    .put("known", persona.known());
+        }
         ArrayNode skillNodes = document.putArray("skills");
         for (SkillItem skill : skills) {
             ObjectNode node = skillNodes.addObject().put("id", skill.id()).put("path", skill.path())

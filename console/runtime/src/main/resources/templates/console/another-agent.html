@@ -1,0 +1,59 @@
+{#include console/base}
+{#title}Qlawkus Console - Bring another agent{/title}
+{#head}
+    <script src="/console/another-agent.js" defer></script>
+{/head}
+<header class="content-head">
+    <h1>Bring another agent</h1>
+    <p class="lede">Pick what this agent should keep from the memory, the skills and the persona of the one you used before.</p>
+    <p><a href="/console/cognition">Back to cognition</a></p>
+</header>
+
+<section class="panel" aria-labelledby="other-file-heading">
+    <p class="eyebrow">Archive</p>
+    <h2 id="other-file-heading" class="panel-title">The files of the other agent</h2>
+    <p class="muted">Zip its memory files, its <span class="mono">skills</span> folder and its <span class="mono">SOUL.md</span>. Looking inside changes nothing.</p>
+    <form class="form" id="other-form" data-upload-limit="{uploadLimit}">
+        <label class="field"><span class="field-label">Archive</span>
+            <input class="input" type="file" name="archive" accept=".zip,application/zip" required>
+        </label>
+        <button class="btn btn-primary" type="submit">Look inside</button>
+    </form>
+</section>
+
+<div id="other-result" class="result" role="status" aria-live="polite"></div>
+
+<form id="other-found" class="other-found" tabindex="-1" aria-label="What the archive holds" hidden>
+    <fieldset class="panel other-part" data-part="items" hidden>
+        <legend class="sr-only">Statements</legend>
+        <div class="other-head">
+            <h2 class="panel-title">What it remembered</h2>
+            <button class="btn btn-secondary btn-sm" type="button" data-pick-all>Pick all</button>
+        </div>
+        <p class="muted">Each one you pick becomes a fact from outside: the agent can recall it, but it stays out of your profile until you correct it.</p>
+        <ul class="inst-candidates"></ul>
+    </fieldset>
+    <fieldset class="panel other-part" data-part="skills" hidden>
+        <legend class="sr-only">Skills</legend>
+        <div class="other-head">
+            <h2 class="panel-title">What it could do</h2>
+            <button class="btn btn-secondary btn-sm" type="button" data-pick-all>Pick all</button>
+        </div>
+        <p class="muted">A skill you pick waits on the Skills page until you read its steps and accept it.</p>
+        <ul class="inst-candidates"></ul>
+    </fieldset>
+    <fieldset class="panel other-part" data-part="persona" hidden>
+        <legend class="sr-only">Persona</legend>
+        <div class="other-head">
+            <h2 class="panel-title">Who it was</h2>
+        </div>
+        <p class="muted">These words open every conversation, so read all of them first. Your agent keeps its own name.</p>
+        <ul class="inst-candidates"></ul>
+    </fieldset>
+    <div class="cog-report" id="other-notes"></div>
+    <div class="other-go">
+        <button class="btn btn-primary" type="submit" disabled>Bring what I picked</button>
+        <span class="muted" id="other-count" aria-live="polite"></span>
+    </div>
+</form>
+{/include}

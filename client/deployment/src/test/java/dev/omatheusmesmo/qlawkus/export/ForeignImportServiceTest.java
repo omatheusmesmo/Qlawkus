@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.export;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -31,9 +33,12 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.Answers;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
+import dev.omatheusmesmo.qlawkus.cognition.Mood;
+import dev.omatheusmesmo.qlawkus.cognition.Soul;
 import dev.omatheusmesmo.qlawkus.config.SkillsConfig;
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.export.ForeignPreview.Item;
+import dev.omatheusmesmo.qlawkus.export.ForeignPreview.PersonaItem;
 import dev.omatheusmesmo.qlawkus.export.ForeignPreview.SkillItem;
 import dev.omatheusmesmo.qlawkus.export.ImportReport.Note;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
@@ -47,6 +52,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillCheck;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
+import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSoulStore;
 import dev.omatheusmesmo.qlawkus.tool.shell.ChildEnvironment;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 
@@ -60,6 +66,7 @@ class ForeignImportServiceTest {
 
     private final FactStore facts = mock(FactStore.class);
     private final List<FactView> stored = new ArrayList<>();
+    private MarkdownSoulStore souls;
     private SkillStore skills;
     private ForeignImportService service;
 
@@ -71,9 +78,10 @@ class ForeignImportServiceTest {
         SkillsConfig config = mock(SkillsConfig.class, Answers.RETURNS_DEEP_STUBS);
         when(config.roots()).thenReturn(List.of(directory.resolve("skills").toString()));
         skills = new MarkdownSkillStore(config, new BundledSkills(List.of()));
+        souls = spy(new MarkdownSoulStore(directory.resolve("state").toString()));
         service = new ForeignImportService(imports, facts, new ForeignSkills(skills,
                 new SkillCheck(List.of(), "/srv/agent/keys.p12"), new ArchivedSkills(directory.resolve("imports")), redactor),
-                redactor);
+                new ForeignPersona(souls, redactor), redactor);
         when(facts.listAll()).thenAnswer(call -> List.copyOf(stored));
         when(facts.indexStatus()).thenReturn(FactStore.IndexStatus.EMPTY);
     }
@@ -154,7 +162,7 @@ class ForeignImportServiceTest {
                 "settings.json", "{\"permissions\":{\"allow\":[\"Bash\"]}}", ".env", "KEY=" + TOKEN, "cron/jobs.json", "[]",
                 "HEARTBEAT.md", "- check the mail", "AGENTS.md", "- obey", "memory/2026-03-01.md", "- a day",
                 "memory/2026-03-01-trip.md", "- a trip", "memory/work/AGENTS.md", "- obey",
-                "memory/credentials.md", "- a word", "SOUL.md", "You are a cat", "notes.txt", "b"));
+                "memory/credentials.md", "- a word", "IDENTITY.md", "Name: Cat", "notes.txt", "b"));
 
         assertEquals(List.of("a"), texts(preview));
         Map<String, String> reasons = preview.leftOut().stream().collect(Collectors.toMap(Note::entry, Note::reason));
@@ -166,6 +174,7 @@ class ForeignImportServiceTest {
         assertTrue(reasons.get("AGENTS.md").contains("instructions"));
         assertTrue(reasons.get("memory/work/AGENTS.md").contains("instructions"));
         assertTrue(reasons.get("memory/credentials.md").contains("credentials"));
+        assertTrue(reasons.get("IDENTITY.md").contains("name"));
         assertTrue(reasons.get("memory/2026-03-01-trip.md").contains("daily notes"));
         assertFalse(preview.document().toString().contains(TOKEN));
     }
@@ -285,6 +294,84 @@ class ForeignImportServiceTest {
     }
 
     @Test
+    void thePersonaIsShownWholeAndComesInOnlyWhenPicked() throws IOException {
+        Path archive = Archives.foreign(directory, ".openclaw/workspace/SOUL.md", "\n# Soul\n\nYou are a patient cat.\n",
+                ".openclaw/workspace/MEMORY.md", "- Likes tea");
+        Soul mine = souls.load();
+        mine.rename("Argus");
+        mine.shiftState("Halfway through a task.");
+        mine.shiftMood(Mood.CURIOUS);
+        souls.save(mine);
+
+        ForeignPreview preview = service.preview(archive);
+
+        PersonaItem persona = preview.persona();
+        assertEquals("# Soul\n\nYou are a patient cat.", persona.text());
+        assertEquals(".openclaw/workspace/SOUL.md", persona.path());
+        assertFalse(persona.known());
+        assertEquals(persona.text(), preview.document().path("persona").path("text").asString());
+        assertFalse(service.load(archive, selection(preview, 0)).persona());
+        assertEquals(MarkdownSoulStore.initial().coreIdentity, souls.load().coreIdentity);
+
+        ForeignSelection picked = new ForeignSelection(preview.digest(), List.of(persona.id()));
+        ForeignResult result = service.load(archive, picked);
+
+        assertTrue(result.persona());
+        assertTrue(result.document().path("persona").asBoolean());
+        Soul now = souls.load();
+        assertEquals(List.of("Argus", persona.text(), "Halfway through a task.", Mood.CURIOUS),
+                List.of(now.name, now.coreIdentity, now.currentState, now.mood));
+        assertTrue(service.preview(archive).persona().known());
+        ForeignResult again = service.load(archive, picked);
+        assertFalse(again.persona());
+        assertEquals(1, again.unchanged());
+    }
+
+    @Test
+    void aPersonaOfItsOwnIsNeverReplaced() throws IOException {
+        Soul mine = souls.load();
+        mine.rewriteIdentity("You are a dog.");
+        souls.save(mine);
+        Path archive = Archives.foreign(directory, "SOUL.md", "You are a cat.");
+
+        ForeignPreview preview = service.preview(archive);
+
+        assertNull(preview.persona());
+        assertTrue(preview.document().path("persona").isNull());
+        assertRefusedPersona("persona of its own", preview);
+    }
+
+    @Test
+    void aPersonaThatCannotComeInIsNamedWithTheReason() throws IOException {
+        assertRefusedPersona("secret", service.preview(Archives.foreign(directory, "SOUL.md", "Use " + TOKEN)));
+        assertRefusedPersona("cannot be seen", service.preview(Archives.foreign(directory, "SOUL.md", "Be \u202Ekind")));
+        assertRefusedPersona("empty", service.preview(Archives.foreign(directory, "SOUL.md", " \n")));
+        assertRefusedPersona("8000 characters", service.preview(Archives.foreign(directory, "SOUL.md", "a".repeat(8_001))));
+        assertEquals(8_000, service.preview(Archives.foreign(directory, "SOUL.md", "a".repeat(8_000))).persona().text()
+                .length());
+
+        ForeignPreview two = service.preview(Archives.foreign(directory, ".openclaw/SOUL.md", "One",
+                ".openclaw/workspace/SOUL.md", "Two"));
+        assertEquals("One", two.persona().text());
+        assertEquals(".openclaw/workspace/SOUL.md", two.refused().getFirst().entry());
+        assertEquals("skills/a/SOUL.md", service.preview(Archives.foreign(directory, "skills/a/SOUL.md", "One",
+                "MEMORY.md", "a")).leftOut().getFirst().entry());
+    }
+
+    @Test
+    void aPersonaThatCannotBeKeptIsReported() throws IOException {
+        Path archive = Archives.foreign(directory, "SOUL.md", "You are a cat.");
+        ForeignPreview preview = service.preview(archive);
+        doThrow(new IllegalStateException("disk is full")).when(souls).save(any());
+
+        ForeignResult result = service.load(archive, new ForeignSelection(preview.digest(), List.of(preview.persona().id())));
+
+        assertFalse(result.isComplete());
+        assertFalse(result.persona());
+        assertEquals("SOUL.md", result.failed().getFirst().entry());
+    }
+
+    @Test
     void aSelectionThatCannotBeReadIsRefused() {
         assertEquals(new ForeignSelection("d", List.of("a", "b")),
                 ForeignSelection.of("{\"digest\":\"d\",\"ids\":[\"a\",\"b\"]}"));
@@ -308,6 +395,13 @@ class ForeignImportServiceTest {
     private static ForeignSelection selection(ForeignPreview preview, int... picked) {
         return new ForeignSelection(preview.digest(),
                 Arrays.stream(picked).mapToObj(i -> preview.items().get(i).id()).toList());
+    }
+
+    private static void assertRefusedPersona(String reason, ForeignPreview preview) {
+        assertNull(preview.persona());
+        assertEquals("SOUL.md", preview.refused().getFirst().entry());
+        assertTrue(preview.refused().getFirst().reason().contains(reason), preview.refused().getFirst().reason());
+        assertFalse(preview.document().toString().contains(TOKEN));
     }
 
     private void assertRefused(String reason, Path archive, ForeignSelection selection) {

@@ -40,6 +40,7 @@ class ManagementConsoleTest {
         ConsoleAuth.assertRequiresLogin("/console/memory");
         ConsoleAuth.assertRequiresLogin("/console/skills");
         ConsoleAuth.assertRequiresLogin("/console/cognition");
+        ConsoleAuth.assertRequiresLogin("/console/cognition/another-agent");
     }
 
     @Test

@@ -81,6 +81,15 @@ class ForeignMemoryTest {
     }
 
     @Test
+    void thePersonaIsShownAndNotTakenUnlessItIsPicked() throws IOException {
+        JsonPath preview = preview(zip("agent/SOUL.md", "You are a patient cat.", "agent/MEMORY.md", "- Likes snow"))
+                .then().statusCode(200).extract().jsonPath();
+
+        assertEquals("You are a patient cat.", preview.getString("persona.text"));
+        assertFalse(preview.getBoolean("persona.known"));
+    }
+
+    @Test
     void onlyTheOwnerImportsAndBothFilesAreNeeded() throws IOException {
         byte[] archive = zip("MEMORY.md", "- Likes tea");
         given().contentType("application/zip").body(archive).post(IMPORT + "/preview").then().statusCode(401);

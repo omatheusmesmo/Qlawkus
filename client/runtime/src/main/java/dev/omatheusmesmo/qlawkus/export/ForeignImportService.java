@@ -10,7 +10,9 @@ import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -19,6 +21,7 @@ import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.dto.FactView;
 import dev.omatheusmesmo.qlawkus.export.ForeignPreview.Item;
+import dev.omatheusmesmo.qlawkus.export.ForeignPreview.PersonaItem;
 import dev.omatheusmesmo.qlawkus.export.ImportReport.Note;
 import dev.omatheusmesmo.qlawkus.skill.check.HiddenCharacters;
 import dev.omatheusmesmo.qlawkus.store.FactChunker;
@@ -28,8 +31,8 @@ import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.logging.Log;
 
 /**
- * Brings what another agent remembered to this one, statement by statement, and its skills. The archive is read again for
- * the import and has to be the one that was shown, so nothing comes in that the owner did not see and pick.
+ * Brings what another agent remembered to this one, statement by statement, its persona and its skills. The archive is read
+ * again for the import and has to be the one that was shown, so nothing comes in that the owner did not see and pick.
  *
  * <p>
  * Another agent wrote the words, so every statement is an external fact, whoever picked it, and has no date: when it was
@@ -48,13 +51,16 @@ public class ForeignImportService {
     private final ImportService imports;
     private final FactStore facts;
     private final ForeignSkills skills;
+    private final ForeignPersona personas;
     private final SecretRedactor redactor;
 
     @Inject
-    ForeignImportService(ImportService imports, FactStore facts, ForeignSkills skills, SecretRedactor redactor) {
+    ForeignImportService(ImportService imports, FactStore facts, ForeignSkills skills, ForeignPersona personas,
+            SecretRedactor redactor) {
         this.imports = imports;
         this.facts = facts;
         this.skills = skills;
+        this.personas = personas;
         this.redactor = redactor;
     }
 
@@ -77,12 +83,23 @@ public class ForeignImportService {
         List<Note> refused = new ArrayList<>();
         List<Note> leftOut = new ArrayList<>();
         ForeignSkills.Reading foundSkills;
+        PersonaItem persona = null;
         try (SafeArchive source = SafeArchive.open(archive, ImportSource.Limits.DEFAULT)) {
             ForeignFiles files = ForeignFiles.in(source.names());
             foundSkills = skills.read(source, files);
             Set<String> seen = new HashSet<>();
             for (String name : source.names()) {
                 if (foundSkills.files().contains(name)) {
+                    continue;
+                }
+                if (files.isPersona(name)) {
+                    String text = text(name, source.read(name).orElseThrow()).strip();
+                    String problem = persona == null ? personas.problem(text) : "another file of the archive has the persona";
+                    if (problem == null) {
+                        persona = personas.item(name, text);
+                    } else {
+                        refused.add(new Note(name, problem));
+                    }
                     continue;
                 }
                 if (!files.isMemory(name)) {
@@ -115,7 +132,7 @@ public class ForeignImportService {
                 .map(skill -> new ForeignPreview.SkillItem(skill.id(), skill.path(), skill.skill().name(),
                         skill.skill().description(), List.copyOf(skill.scripts().keySet()), skill.known()))
                 .toList();
-        return new Read(new ForeignPreview(digest, items, shown, refused, leftOut), foundSkills.found());
+        return new Read(new ForeignPreview(digest, items, persona, shown, refused, leftOut), foundSkills.found());
     }
 
     /**
@@ -130,21 +147,24 @@ public class ForeignImportService {
             if (!preview.digest().equals(selection.digest())) {
                 throw new ImportRefusedException("This archive is not the one that was shown. Ask for its preview first.");
             }
-            Set<String> shown = Stream.concat(preview.items().stream().map(Item::id),
-                    preview.skills().stream().map(ForeignPreview.SkillItem::id)).collect(Collectors.toSet());
+            Optional<PersonaItem> persona = Optional.ofNullable(preview.persona());
+            Set<String> shown = Stream.of(preview.items().stream().map(Item::id), persona.stream().map(PersonaItem::id),
+                    preview.skills().stream().map(ForeignPreview.SkillItem::id)).flatMap(Function.identity())
+                    .collect(Collectors.toSet());
             if (selection.ids().isEmpty()) {
-                throw new ImportRefusedException("Pick at least one statement or skill.");
+                throw new ImportRefusedException("Pick at least one statement or skill, or the persona.");
             }
             if (!shown.containsAll(selection.ids())) {
                 throw new ImportRefusedException("Something that was picked is not in the preview of this archive.");
             }
             Set<String> picked = Set.copyOf(selection.ids());
             return store(preview.items().stream().filter(item -> picked.contains(item.id())).toList(),
+                    persona.filter(item -> picked.contains(item.id())),
                     read.skills().stream().filter(skill -> picked.contains(skill.id())).toList());
         });
     }
 
-    private ForeignResult store(List<Item> picked, List<ForeignSkills.Found> pickedSkills) {
+    private ForeignResult store(List<Item> picked, Optional<PersonaItem> persona, List<ForeignSkills.Found> pickedSkills) {
         int imported = 0;
         List<Note> failed = new ArrayList<>();
         List<Item> missing = picked.stream().filter(item -> !item.known()).toList();
@@ -156,12 +176,24 @@ public class ForeignImportService {
                 failed.add(new Note(item.place(), imports.reason(e)));
             }
         }
+        boolean rewritten = persona.isPresent() && !persona.get().known() && save(persona.get(), failed);
         List<String> notes = new ArrayList<>(FactsImport.waiting(facts));
         List<String> proposed = propose(pickedSkills, failed, notes);
-        int unchanged = picked.size() - missing.size()
+        int unchanged = picked.size() - missing.size() + (int) persona.stream().filter(PersonaItem::known).count()
                 + (int) pickedSkills.stream().filter(ForeignSkills.Found::known).count();
-        Log.infof("Imported %d facts and %d skills of another agent, %d failed", imported, proposed.size(), failed.size());
-        return new ForeignResult(imported, proposed, unchanged, failed, notes);
+        Log.infof("Imported %d facts, %d skills and %s persona of another agent, %d failed", imported, proposed.size(),
+                rewritten ? "the" : "no", failed.size());
+        return new ForeignResult(imported, rewritten, proposed, unchanged, failed, notes);
+    }
+
+    private boolean save(PersonaItem picked, List<Note> failed) {
+        try {
+            personas.save(picked);
+            return true;
+        } catch (RuntimeException e) {
+            failed.add(new Note(picked.path(), imports.reason(e)));
+            return false;
+        }
     }
 
     private List<String> propose(List<ForeignSkills.Found> picked, List<Note> failed, List<String> notes) {
