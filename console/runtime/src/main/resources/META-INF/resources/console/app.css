@@ -173,6 +173,10 @@
 .spec-card-title { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .spec-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .spec-card-body { margin: 0; font-size: 14px; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 8; line-clamp: 8; overflow: hidden; }
+#specialist-library .spec-card-body { -webkit-line-clamp: 3; line-clamp: 3; }
+.spec-area { margin: 20px 0 10px; font-size: 14px; }
+.spec-area:first-child { margin-top: 0; }
+.spec-card-score { margin: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .spec-card .row-actions { margin-top: auto; }
 .spec-tasks { margin: 0; padding-left: 22px; font-size: 13px; }
 .spec-task { padding-left: 2px; line-height: 2; }

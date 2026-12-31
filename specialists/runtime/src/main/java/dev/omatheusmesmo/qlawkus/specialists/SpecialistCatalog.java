@@ -181,15 +181,15 @@ class SpecialistCatalog {
     private SpecialistView view(SpecialistDefinition definition, Map<String, SpecialistDefinition> owned) {
         var entry = owned.get(definition.id());
         var role = offered(definition.id());
-        if (entry == null) {
-            return SpecialistView.of(definition, SpecialistView.Origin.SHIPPED, false);
-        }
         if (role.isEmpty()) {
-            return SpecialistView.of(definition, SpecialistView.Origin.OWNER, false);
+            return SpecialistView.owned(definition);
+        }
+        if (entry == null) {
+            return SpecialistView.shipped(definition, role.get(), SpecialistView.Origin.SHIPPED, false);
         }
         boolean shippedChanged = entry.shippedHash() != null && !followsShipped(entry)
                 && !entry.shippedHash().equals(role.get().hash());
-        return SpecialistView.of(definition, SpecialistView.Origin.OVERRIDDEN, shippedChanged);
+        return SpecialistView.shipped(definition, role.get(), SpecialistView.Origin.OVERRIDDEN, shippedChanged);
     }
 
     private SpecialistView write(Map<String, SpecialistDefinition> owned, SpecialistDefinition definition) {

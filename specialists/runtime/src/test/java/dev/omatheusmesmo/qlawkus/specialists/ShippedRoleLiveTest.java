@@ -21,7 +21,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Measures the shipped roles with a real model and writes {@code target/role-scores/<id>.yml}. It costs calls of the
+ * Measures the shipped roles with a real model and writes {@code target/role-scores/<id>.score.yml}. It costs calls of the
  * provider, so it runs only with {@code -D}{@value #RUNS}.
  */
 @EnabledIfSystemProperty(named = ShippedRoleLiveTest.RUNS, matches = "[1-9][0-9]*")
@@ -61,7 +61,7 @@ class ShippedRoleLiveTest {
             Assumptions.abort(unanswered.getMessage());
             return;
         }
-        Path file = Path.of("target", "role-scores", role.id() + ".yml");
+        Path file = Path.of("target", "role-scores", role.id() + ".score.yml");
         Files.createDirectories(file.getParent());
         Files.writeString(file, score.yaml());
         score.cases().forEach(one -> System.out.println("role-score " + role.id() + " " + one));

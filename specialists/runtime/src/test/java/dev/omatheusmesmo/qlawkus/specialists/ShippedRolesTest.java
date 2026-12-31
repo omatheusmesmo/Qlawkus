@@ -21,6 +21,7 @@ class ShippedRolesTest {
             ---
             name: claim-review
             description: Finds claims without a source
+            area: Writing
             ---
             List each claim that has no source.
             """;
@@ -36,7 +37,7 @@ class ShippedRolesTest {
     void shipOne() throws IOException {
         role = write("roles/claim-review.md", ROLE);
         cases = write("evaluations/claim-review/cases.yml", RoleCasesTest.CASES);
-        score = write("evaluations/claim-review/score.yml", score(5));
+        score = write("roles/claim-review.score.yml", score(5));
     }
 
     private static String score(int planted) {
@@ -71,7 +72,7 @@ class ShippedRolesTest {
     @Test
     void aRoleWithoutCasesOrWithoutAScoreMayNot() throws IOException {
         Files.delete(score);
-        assertEquals(List.of("claim-review: it has no score.yml, so nobody knows how it does"), problems());
+        assertEquals(List.of("claim-review: it has no claim-review.score.yml, so nobody knows how it does"), problems());
 
         Files.delete(cases);
         assertEquals(List.of("claim-review: it has no cases.yml"), problems());
@@ -114,7 +115,15 @@ class ShippedRolesTest {
     void anEvaluationThatLostItsRoleIsLeftOver() throws IOException {
         Files.delete(role);
 
-        assertEquals(List.of("claim-review: there is an evaluation and no such role"), problems());
+        assertEquals(List.of("claim-review: there is an evaluation and no such role",
+                "claim-review.score.yml: there is a score and no such role"), problems());
+    }
+
+    @Test
+    void aRoleSaysWhichKindOfWorkItIs() throws IOException {
+        Files.writeString(role, ROLE.replace("area: Writing\n", ""));
+
+        assertEquals(List.of("claim-review: it has no area"), problems());
     }
 
     @Test

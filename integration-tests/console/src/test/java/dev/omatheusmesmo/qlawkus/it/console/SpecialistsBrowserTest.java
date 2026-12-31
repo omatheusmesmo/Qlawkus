@@ -62,4 +62,38 @@ class SpecialistsBrowserTest {
         assertThat(card.locator(".pill")).hasText("Enabled");
         assertThat(card.locator(".chip:text-is('Shipped')")).isVisible();
     }
+
+    @Test
+    void theLibraryShowsWhatARoleIsForAndTurnsItOffAndOnWithOneClick() {
+        page.navigate(base + "console/specialists");
+        Locator library = page.locator("#specialist-library");
+        Locator card = library.locator(".spec-card", new Locator.LocatorOptions().setHasText("fixture-review"));
+        assertThat(library.locator("h3")).hasText("Writing");
+        assertThat(card.locator(".spec-card-score"))
+                .hasText("9 of 10 test answers right with maker/model on 2027-01-02");
+
+        card.locator("button:text-is('Disable')").click();
+        assertThat(card.locator(".pill")).hasText("Disabled");
+        card.locator("button:text-is('Enable')").click();
+
+        assertThat(card.locator(".pill")).hasText("Enabled");
+        assertThat(card.locator(".chip:text-is('Shipped')")).isVisible();
+    }
+
+    @Test
+    void aCopyOfARoleBelongsToTheOwner() {
+        page.navigate(base + "console/specialists");
+        page.locator("#specialist-library").locator("button[aria-label='Copy fixture-review']").click();
+        assertThat(page.locator("#specialist-id")).hasValue("fixture-review-copy");
+        page.click("#specialist-save");
+
+        Locator copy = page.locator("#specialist-catalog .spec-card",
+                new Page.LocatorOptions().setHasText("fixture-review-copy"));
+        assertThat(copy.locator(".spec-card-title")).hasText("Finds claims a text makes without evidence");
+        assertThat(copy.locator("button:text-is('Copy')")).hasCount(0);
+
+        page.click("#specialist-remove");
+        page.click("#qk-confirm-ok");
+        assertThat(copy).hasCount(0);
+    }
 }

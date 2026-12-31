@@ -1,0 +1,11 @@
+role: fixture-review
+model: maker/model
+measured: "2027-01-02"
+instructions: a9f08ba835fbeaa436974c8460cbcb7953d07d6568905adf8fc9b66a7fafe8a9
+cases:
+- name: a claim without evidence
+  passed: 4
+  runs: 5
+- name: nothing is claimed
+  passed: 5
+  runs: 5

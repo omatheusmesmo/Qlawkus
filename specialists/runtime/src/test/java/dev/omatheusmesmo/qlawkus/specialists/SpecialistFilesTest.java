@@ -71,11 +71,11 @@ class SpecialistFilesTest {
     @Test
     void aFileOfAnotherAgentIsReadAndWhatMeansNothingHereIsNamed() {
         var imported = files("home").read("---\r\nname: risk-review\r\ndescription: Finds risks\r\nmodel: large\r\n"
-                + "tools: readFile, readFile\r\ncolor: blue\r\n---\r\n\r\n" + BODY + "\r\n");
+                + "tools: readFile, readFile\r\ncolor: blue\r\narea: [1]\r\n---\r\n\r\n" + BODY + "\r\n");
 
-        assertEquals(List.of("color", "tools", "model"), imported.ignored());
+        assertEquals(List.of("color", "area", "tools", "model"), imported.ignored());
         assertEquals(new SpecialistView("risk-review", "Finds risks", BODY, SpecialistsConfig.Tier.DEFAULT, false,
-                SpecialistView.Origin.OWNER, false), imported.specialist());
+                SpecialistView.Origin.OWNER, false, null, null), imported.specialist());
     }
 
     @ParameterizedTest

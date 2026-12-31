@@ -121,7 +121,9 @@ class SpecialistsConsoleTest {
                         """)));
         try {
             owner().get(API).then().statusCode(200).body(shipped + ".origin", equalTo("SHIPPED"))
-                    .body(shipped + ".description", equalTo("Finds claims a text makes without evidence"));
+                    .body(shipped + ".description", equalTo("Finds claims a text makes without evidence"))
+                    .body(shipped + ".area", equalTo("Writing")).body(shipped + ".score.passed", equalTo(9))
+                    .body(shipped + ".score.runs", equalTo(10)).body(shipped + ".score.model", equalTo("maker/model"));
             owner().body(run(SHIPPED)).post(API + "/runs").then().statusCode(200)
                     .body("[0].evidence", equalTo("One claim has no evidence."));
             owner().delete(API + "/" + SHIPPED).then().statusCode(409).body("error", containsString("Disable it"));

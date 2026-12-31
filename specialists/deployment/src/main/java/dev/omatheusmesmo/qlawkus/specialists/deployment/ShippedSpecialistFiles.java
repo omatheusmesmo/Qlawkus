@@ -9,19 +9,22 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Stream;
 
+import dev.omatheusmesmo.qlawkus.specialists.ShippedScore;
 import dev.omatheusmesmo.qlawkus.specialists.ShippedSpecialist;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistFile;
 import io.quarkus.deployment.ApplicationArchive;
 
 /**
  * Collects the roles shipped in {@code META-INF/qlawkus/specialists/<id>.md}. A role that cannot be used stops
- * the build of whoever ships it, so the owner of an instance never meets it.
+ * the build of whoever ships it, so the owner of an instance never meets it. The {@code <id>.score.yml} next to a role
+ * says how it did, and it is left out of a role that has none.
  */
 final class ShippedSpecialistFiles {
 
     static final String DIRECTORY = "META-INF/qlawkus/specialists";
 
     private static final String SUFFIX = ".md";
+    private static final String SCORE_SUFFIX = ".score.yml";
 
     private final Map<String, ShippedSpecialist> roles = new TreeMap<>();
     private final Map<String, String> archives = new TreeMap<>();
@@ -74,7 +77,9 @@ final class ShippedSpecialistFiles {
             if (parsed.instructions().contains("PRIVATE KEY-----")) {
                 throw refused(archive, file, "the instructions hold a private key");
             }
-            return new ShippedSpecialist(parsed.name(), parsed.description(), parsed.instructions());
+            Path score = path.resolveSibling(parsed.name() + SCORE_SUFFIX);
+            return new ShippedSpecialist(parsed.name(), parsed.description(), parsed.instructions(), parsed.area(),
+                    Files.exists(score) ? ShippedScore.parse(Files.readString(score), parsed.instructions()) : null);
         } catch (IllegalArgumentException malformed) {
             throw refused(archive, file, malformed.getMessage());
         } catch (IOException failure) {
