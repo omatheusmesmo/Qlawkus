@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Typed;
@@ -32,6 +33,7 @@ import dev.omatheusmesmo.qlawkus.store.FactListing;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.FactUpdate;
+import dev.omatheusmesmo.qlawkus.store.TranscriptScan;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownFactFiles;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.ObjectMapper;
@@ -149,6 +151,11 @@ public class HybridFactStore implements FactStore {
     @Override
     public List<FactView> listAll() {
         return FactListing.withoutTranscripts(embeddingRepository.factsFrom(null).stream());
+    }
+
+    @Override
+    public void transcripts(TranscriptScan scan, Predicate<TranscriptScan.Message> reader) {
+        embeddingRepository.transcripts(scan, reader);
     }
 
     @Override

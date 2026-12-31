@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 import jakarta.annotation.PostConstruct;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -30,6 +31,7 @@ import dev.omatheusmesmo.qlawkus.store.FactListing;
 import dev.omatheusmesmo.qlawkus.store.FactQuery;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.FactUpdate;
+import dev.omatheusmesmo.qlawkus.store.TranscriptScan;
 import io.quarkus.logging.Log;
 
 /**
@@ -142,6 +144,11 @@ public class PgFactStore implements FactStore {
     @Override
     public List<FactView> listAll() {
         return FactListing.withoutTranscripts(embeddingRepository.factsFrom(null).stream());
+    }
+
+    @Override
+    public void transcripts(TranscriptScan scan, Predicate<TranscriptScan.Message> reader) {
+        embeddingRepository.transcripts(scan, reader);
     }
 
     @Override

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiPredicate;
+import java.util.function.Predicate;
 
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.store.embedding.EmbeddingStore;
@@ -79,6 +80,12 @@ public interface FactStore {
 
     /** What {@link #list} would page through without a filter, in one read. */
     List<FactView> listAll();
+
+    /**
+     * Hands the archived messages of past conversations to the reader one by one, in the order of the scan, until there
+     * is none left or the reader returns {@code false}. It asks nothing of the embedding model.
+     */
+    void transcripts(TranscriptScan scan, Predicate<TranscriptScan.Message> reader);
 
     /** The fact with this id ({@link FactChunker#factId}), whatever its source. */
     Optional<FactView> get(String id);

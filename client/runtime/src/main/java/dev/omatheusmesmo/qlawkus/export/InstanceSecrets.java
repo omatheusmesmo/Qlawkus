@@ -12,9 +12,9 @@ import org.eclipse.microprofile.config.ConfigValue;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretConfigSourceFactory;
 import dev.omatheusmesmo.qlawkus.secrets.SecretPropertyCatalog;
 
-/** The secrets this instance is configured with, read again for each export. */
+/** The secrets this instance is configured with, read again for each use. */
 @ApplicationScoped
-class InstanceSecrets {
+public class InstanceSecrets {
 
     private final Config config;
 
@@ -24,7 +24,7 @@ class InstanceSecrets {
     }
 
     /** The settings that hold a secret, and everything the keystore stores, by property name. */
-    SortedMap<String, String> byName() {
+    public SortedMap<String, String> byName() {
         SortedMap<String, String> secrets = new TreeMap<>();
         for (String name : config.getPropertyNames()) {
             ConfigValue value = config.getConfigValue(name);

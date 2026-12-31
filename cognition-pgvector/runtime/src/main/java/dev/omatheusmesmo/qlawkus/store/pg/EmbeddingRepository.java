@@ -7,12 +7,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.Query;
 import jakarta.transaction.Transactional;
 
 import dev.langchain4j.data.document.Metadata;
@@ -26,6 +28,7 @@ import dev.omatheusmesmo.qlawkus.store.FactListing;
 import dev.omatheusmesmo.qlawkus.store.FactOrigin;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.store.MemorySource;
+import dev.omatheusmesmo.qlawkus.store.TranscriptScan;
 
 @ApplicationScoped
 public class EmbeddingRepository {
@@ -42,6 +45,14 @@ public class EmbeddingRepository {
             + "WHERE metadata->>'source' IN ('remember-tool','semantic-extractor') "
             + "AND " + FIRST_SEGMENT + " ";
     private static final String NEWEST_FIRST = "ORDER BY metadata->>'stored_at' DESC NULLS LAST, embedding_id LIMIT ?1";
+
+    /** The dates are compared sign by sign, as the files compare them, and not by the locale of the database. */
+    private static final String SAID_AT = "COALESCE(substring(metadata->>'" + FactStore.STORED_AT + "' from '"
+            + TranscriptScan.DATE + "'), substring(metadata->>'" + FactListing.CREATED_AT + "' from '"
+            + TranscriptScan.DATE + "'), '') COLLATE \"C\"";
+    private static final String SORTED_AT = "rtrim(" + SAID_AT + ", 'Z')";
+    private static final String MESSAGE_KEY = "(" + FACT_KEY + ") COLLATE \"C\"";
+    private static final int MESSAGES_AT_ONCE = 1_000;
 
     private final Instance<EntityManager> entityManagers;
 
@@ -337,6 +348,56 @@ public class EmbeddingRepository {
             }
             return TextSegment.from((String) row[0], metadata);
         }).toList();
+    }
+
+    /** Reads a batch at a time, and holds no transaction while the reader works. */
+    public void transcripts(TranscriptScan scan, Predicate<TranscriptScan.Message> reader) {
+        TranscriptScan.Position reached = scan.after();
+        List<TranscriptScan.Message> batch;
+        do {
+            batch = messages(scan, reached);
+            if (!batch.stream().allMatch(reader)) {
+                return;
+            }
+            reached = batch.isEmpty() ? null : batch.getLast().position();
+        } while (batch.size() == MESSAGES_AT_ONCE);
+    }
+
+    @Transactional
+    List<TranscriptScan.Message> messages(TranscriptScan scan, TranscriptScan.Position after) {
+        Map<String, String> bounds = new LinkedHashMap<>();
+        StringBuilder query = new StringBuilder("SELECT " + SAID_AT + ", " + MESSAGE_KEY
+                + ", metadata->>'memoryId', metadata->>'" + FactOrigin.KEY + "', COALESCE(metadata->>'factText', text) "
+                + "FROM embeddings WHERE " + FIRST_SEGMENT + " AND metadata->>'source' = '"
+                + MemorySource.TRANSCRIPT.value() + "'");
+        if (scan.ranged()) {
+            query.append(" AND " + SAID_AT + " <> ''");
+        }
+        if (scan.from() != null) {
+            query.append(" AND " + SORTED_AT + " >= :lowest");
+            bounds.put("lowest", scan.lowest());
+        }
+        if (scan.before() != null) {
+            query.append(" AND " + SORTED_AT + " < :highest");
+            bounds.put("highest", scan.highest());
+        }
+        if (scan.session() != null) {
+            query.append(" AND metadata->>'memoryId' = :session");
+            bounds.put("session", scan.session());
+        }
+        String direction = scan.oldestFirst() ? "ASC" : "DESC";
+        if (after != null) {
+            query.append(" AND (" + SORTED_AT + ", " + MESSAGE_KEY + ") " + (scan.oldestFirst() ? ">" : "<") + " (:at, :key)");
+            bounds.put("at", after.sorted());
+            bounds.put("key", after.key());
+        }
+        query.append(" ORDER BY " + SORTED_AT + " " + direction + ", 2 " + direction);
+        Query rows = entityManagers.get().createNativeQuery(query.toString()).setMaxResults(MESSAGES_AT_ONCE);
+        bounds.forEach(rows::setParameter);
+        return ((List<?>) rows.getResultList()).stream().map(Object[].class::cast)
+                .map(row -> new TranscriptScan.Message(new TranscriptScan.Position((String) row[0], (String) row[1]),
+                        (String) row[2], (String) row[3], (String) row[4]))
+                .toList();
     }
 
     /** A stored fact in raw form, for reconciling/migrating pgvector facts back to markdown files. */

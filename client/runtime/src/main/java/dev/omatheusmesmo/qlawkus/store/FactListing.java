@@ -63,11 +63,13 @@ public final class FactListing {
         return source == null ? !MemorySource.TRANSCRIPT.value().equals(fact.source()) : source.equals(fact.source());
     }
 
-    private static String plain(String text) {
+    /** The text without case and accents, to compare two of them. */
+    public static String plain(String text) {
         return MARKS.matcher(Normalizer.normalize(text, Normalizer.Form.NFKD)).replaceAll("").toLowerCase(Locale.ROOT);
     }
 
-    private static Instant instant(String text) {
+    /** The instant a saved date says, or {@code null} when there is none that can be read. */
+    public static Instant instant(String text) {
         try {
             return text == null ? null : Instant.parse(text);
         } catch (DateTimeException unreadable) {
