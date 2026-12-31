@@ -31,9 +31,11 @@ import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.http.HttpRetryClassifier;
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
+import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillCheck;
 import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
@@ -235,7 +237,7 @@ public class HttpSkillHub implements SkillHub {
     @Override
     public Skill installText(String text, Set<String> accepted) {
         Skill pasted = SkillMarkdown.parsePasted(text, config.maxSkillBytes());
-        holdWhenFlagged(pasted, Map.of(), null, accepted);
+        holdForTheOwner(contentOf(pasted, Map.of(), null), changesOf(pasted, Map.of(), false), accepted);
         return skillStore.save(pasted, SkillCreator.INSTALLED);
     }
 
@@ -250,8 +252,7 @@ public class HttpSkillHub implements SkillHub {
             SkillSource parsed = SkillSourceParser.parse(source);
             Fetched fetched = singleContent(parsed, source.strip());
             return saveWithScripts(SkillMarkdown.parse(fetched.content(), deriveName(parsed, source.strip())),
-                    new SkillOrigin(source.strip(), null, System.currentTimeMillis()), expectedName, fetched.scripts(),
-                    accepted);
+                    new SkillOrigin(source.strip(), null, System.currentTimeMillis()), expectedName, fetched, accepted);
         } catch (SkillHeldException e) {
             throw held(e);
         } catch (RuntimeException e) {
@@ -319,7 +320,7 @@ public class HttpSkillHub implements SkillHub {
             Fetched fetched = contentOf(candidate);
             return saveWithScripts(SkillMarkdown.parse(fetched.content(), candidate.name()),
                     new SkillOrigin(candidate.source(), candidate.name(), System.currentTimeMillis()), expectedName,
-                    fetched.scripts(), accepted);
+                    fetched, accepted);
         } catch (SkillHeldException e) {
             throw held(e);
         } catch (RuntimeException e) {
@@ -345,11 +346,19 @@ public class HttpSkillHub implements SkillHub {
         }
     }
 
-    /** The text of a single skill and, when the source holds them and scripts are on, its script files. */
-    private record Fetched(String content, List<SkillScript> scripts) {
+    /**
+     * The text of a single skill and, when the source holds them and scripts are on, its script files.
+     *
+     * @param complete whether {@code scripts} are all the scripts the source has, false when its files could not be listed
+     */
+    private record Fetched(String content, List<SkillScript> scripts, boolean complete) {
 
         Fetched(String content) {
             this(content, List.of());
+        }
+
+        Fetched(String content, List<SkillScript> scripts) {
+            this(content, scripts, true);
         }
     }
 
@@ -364,7 +373,7 @@ public class HttpSkillHub implements SkillHub {
             case GitHubFileSource file -> new Fetched(downloadText(rawUrl(file.repo(), file.ref(), file.path()),
                     config.maxSkillBytes()));
             case GitHubSkillSource named -> new Fetched(fetchNamedSkill(named.repo(), named.skill()));
-            case GitHubFolderSource folder -> new Fetched(fetchFolderSkill(folder, source), repositoryScripts(folder));
+            case GitHubFolderSource folder -> withRepositoryScripts(fetchFolderSkill(folder, source), folder);
             case ArchiveSource archive -> {
                 SkillCandidate only = onlyCandidate(archiveCandidates(archive.url(), source), source);
                 yield new Fetched(only.content(), only.scripts());
@@ -394,13 +403,31 @@ public class HttpSkillHub implements SkillHub {
         return script.content() != null ? script.content() : download(script.location(), config.scripts().maxBytes());
     }
 
-    /** Nothing may be written before this. The owner accepts a content, so another one from the same source is held again. */
-    private void holdWhenFlagged(Skill parsed, Map<String, byte[]> scripts, String source, Set<String> accepted) {
-        SkillContent content = new SkillContent(parsed.name(), parsed.description(), parsed.body(), scripts, source);
+    /**
+     * Nothing may be written before this. The owner accepts a content, so another one from the same source is held again. A
+     * new skill waits only for what the check finds. One that is there waits also for a script it did not have, because the
+     * owner took it as it was.
+     */
+    private void holdForTheOwner(SkillContent content, SkillChanges changes, Set<String> accepted) {
         List<SkillFinding> findings = check.check(content);
-        if (!findings.isEmpty() && !accepted.contains(content.digest())) {
-            throw new SkillHeldException(content, findings);
+        if ((!findings.isEmpty() || changes.bringsScripts()) && !accepted.contains(content.digest())) {
+            throw new SkillHeldException(content, findings, changes);
         }
+    }
+
+    private static SkillContent contentOf(Skill parsed, Map<String, byte[]> scripts, String source) {
+        return new SkillContent(parsed.name(), parsed.description(), parsed.body(), scripts, source);
+    }
+
+    /**
+     * What this would change in the skill of that name, compared with the files that are there now and not with the recorded
+     * ones, so that a file somebody changed since counts as replaced. Empty for a new skill.
+     */
+    private SkillChanges changesOf(Skill parsed, Map<String, byte[]> scripts, boolean withScripts) {
+        Map<String, String> after = contentOf(parsed, scripts, null).fileDigests();
+        Map<String, String> before = skillStore.get(parsed.name()).map(there -> contentOf(there,
+                withScripts ? InstalledFiles.scripts(skillStore, there.name()) : Map.of(), null).fileDigests()).orElse(after);
+        return SkillChanges.between(before, after);
     }
 
     private static SkillHeldException held(SkillHeldException e) {
@@ -413,17 +440,28 @@ public class HttpSkillHub implements SkillHub {
      * is removed again when its scripts cannot be written, so a fresh install is all or nothing; an existing
      * skill keeps the version it had, since the save already replaced it and cannot be undone.
      */
-    private Skill saveWithScripts(Skill parsed, SkillOrigin origin, String expectedName, List<SkillScript> files,
+    private Skill saveWithScripts(Skill parsed, SkillOrigin origin, String expectedName, Fetched fetched,
             Set<String> accepted) {
         if (expectedName != null && !expectedName.equals(parsed.name())) {
             throw new IllegalArgumentException("Cannot update '" + expectedName + "': the source now names '"
                     + parsed.name() + "'. No skills were changed.");
         }
-        Map<String, byte[]> scripts = fetchScripts(files);
-        holdWhenFlagged(parsed, scripts, origin.source(), accepted);
-        boolean existed = !scripts.isEmpty() && skillStore.get(parsed.name()).isPresent();
+        boolean hasInstalledScripts = config.scripts().enabled()
+                && skillStore.scriptsOf(parsed.name()).filter(SkillScripts::installed).isPresent();
+        if (hasInstalledScripts && !fetched.complete()) {
+            throw new IllegalStateException("The files of '" + origin.source() + "' could not be listed, so '" + parsed.name()
+                    + "' stays as it is. Try again later.");
+        }
+        Map<String, byte[]> scripts = fetchScripts(fetched.scripts());
+        SkillChanges changes = changesOf(parsed, scripts, hasInstalledScripts || !scripts.isEmpty());
+        holdForTheOwner(contentOf(parsed, scripts, origin.source()), changes, accepted);
+        if (expectedName != null && changes.isEmpty()
+                && skillStore.changesSinceInstall(parsed.name()).filter(SkillChanges::isEmpty).isPresent()) {
+            return skillStore.get(parsed.name()).orElse(parsed);
+        }
+        boolean existed = skillStore.get(parsed.name()).isPresent();
         Skill saved = saveFrom(origin, parsed);
-        if (scripts.isEmpty()) {
+        if (scripts.isEmpty() && !hasInstalledScripts) {
             return saved;
         }
         boolean written;
@@ -454,23 +492,25 @@ public class HttpSkillHub implements SkillHub {
     }
 
     /**
-     * The script files of a skill folder in a repository, from the same recursive tree call a listing makes.
-     * Best effort: a rate-limited or missing tree installs the skill without scripts rather than failing the
-     * install of its text, and says so in the log.
+     * The skill with the script files of its folder in a repository, from the same recursive tree call a listing makes.
+     * Best effort for a new skill: a rate-limited or missing tree installs it without scripts rather than failing the
+     * install of its text, and says so in the log. An update of a skill that has scripts stops instead, because the ones
+     * nobody could list would look removed.
      */
-    private List<SkillScript> repositoryScripts(GitHubFolderSource folder) {
+    private Fetched withRepositoryScripts(String content, GitHubFolderSource folder) {
         if (!config.scripts().enabled()) {
-            return List.of();
+            return new Fetched(content);
         }
         List<String> branches = folder.ref() == null ? DEFAULT_BRANCHES : List.of(folder.ref());
         for (String branch : branches) {
             try {
                 String url = githubApiBase + "/repos/" + folder.repo() + "/git/trees/" + branch + "?recursive=1";
                 JsonNode tree = readTree(downloadText(url, API_RESPONSE_LIMIT), url);
-                if (tree.path("truncated").asBoolean(false)) {
+                boolean truncated = tree.path("truncated").asBoolean(false);
+                if (truncated) {
                     Log.warnf("The file tree of %s on %s is truncated, so some scripts may be missing", folder.repo(), branch);
                 }
-                return scriptsInTree(tree, folder.repo(), branch, folder.folder());
+                return new Fetched(content, scriptsInTree(tree, folder.repo(), branch, folder.folder()), !truncated);
             } catch (SkillLimitException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -478,7 +518,7 @@ public class HttpSkillHub implements SkillHub {
             }
         }
         Log.warnf("Could not list the files of %s, so any scripts it carries were not installed", folder.repo());
-        return List.of();
+        return new Fetched(content, List.of(), false);
     }
 
     private List<SkillScript> scriptsInTree(JsonNode tree, String repo, String branch, String skillFolder) {

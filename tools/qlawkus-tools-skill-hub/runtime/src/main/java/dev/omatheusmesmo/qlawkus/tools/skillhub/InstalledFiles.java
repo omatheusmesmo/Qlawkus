@@ -41,7 +41,7 @@ class InstalledFiles {
      */
     void accept(String name, Set<String> accepted) {
         Skill skill = skills.get(name).orElseThrow(() -> new IllegalArgumentException("There is no skill '" + name + "'."));
-        SkillContent content = new SkillContent(skill.name(), skill.description(), skill.body(), scripts(name),
+        SkillContent content = new SkillContent(skill.name(), skill.description(), skill.body(), scripts(skills, name),
                 skills.originOf(name).map(SkillOrigin::source).orElse(null));
         List<SkillFinding> findings = check.check(content);
         if (!findings.isEmpty() && !accepted.contains(content.digest())) {
@@ -53,7 +53,8 @@ class InstalledFiles {
         }
     }
 
-    private Map<String, byte[]> scripts(String name) {
+    /** The scripts a skill has now, by their path. */
+    static Map<String, byte[]> scripts(SkillStore skills, String name) {
         Optional<SkillScripts> found = skills.scriptsOf(name);
         Map<String, byte[]> scripts = new HashMap<>();
         if (found.isEmpty()) {

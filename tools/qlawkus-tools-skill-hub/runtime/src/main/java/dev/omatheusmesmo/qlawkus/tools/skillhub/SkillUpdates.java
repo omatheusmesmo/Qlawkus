@@ -1,11 +1,14 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 import dev.omatheusmesmo.qlawkus.skill.Skill;
+import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
 
 /**
  * Re-fetches an installed skill from the source it was installed from. Shared by the agent's
@@ -18,6 +21,10 @@ public final class SkillUpdates {
     public static final String UPLOAD_PREFIX = "upload:";
 
     private SkillUpdates() {
+    }
+
+    /** @param changes what is different in the skill now, empty when it was already the version of the source */
+    record Refreshed(Skill skill, SkillChanges changes) {
     }
 
     /** Whether {@code origin} names a source that can be fetched again: every source except an uploaded file. */
@@ -51,8 +58,19 @@ public final class SkillUpdates {
      * @throws IllegalStateException when the source no longer holds a skill of that name
      * @throws SkillHeldException as {@link SkillHub#install(String, Set)}
      */
-    static Skill refresh(SkillHub skillHub, SkillStore skillStore, String name, Set<String> accepted) {
+    static Refreshed refresh(SkillHub skillHub, SkillStore skillStore, String name, Set<String> accepted) {
         SkillOrigin recorded = recordedOrigin(skillStore, name);
+        Map<String, String> before = digests(skillStore, name);
+        Skill skill = fetch(skillHub, recorded, name, accepted);
+        return new Refreshed(skill, SkillChanges.between(before, digests(skillStore, name)));
+    }
+
+    private static Map<String, String> digests(SkillStore skillStore, String name) {
+        return skillStore.get(name).map(skill -> new SkillContent(name, skill.description(), skill.body(),
+                InstalledFiles.scripts(skillStore, name), null).fileDigests()).orElse(Map.of());
+    }
+
+    private static Skill fetch(SkillHub skillHub, SkillOrigin recorded, String name, Set<String> accepted) {
         if (recorded.candidate() == null) {
             return skillHub.reinstall(name, recorded.source(), null, accepted);
         }

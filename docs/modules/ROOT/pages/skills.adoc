@@ -213,7 +213,7 @@ All endpoints are under `/api/admin/skills` (Basic auth, same as the rest of the
 |`POST /api/admin/skills/install/text` |Install a SKILL.md sent as the request body (`text/plain`).
 |`POST /api/admin/skills/install/upload/list` |List the skills in an uploaded file: a SKILL.md, or a `.zip` or `.tar.gz` archive (multipart field `file`), without installing.
 |`POST /api/admin/skills/install/upload/selection` |Install a selection from an uploaded file (multipart `file` plus `skills`, `all` or comma-separated names), within the per-call cap.
-|`POST /api/admin/skills/install/update/{name}` |Re-fetch an installed skill from the source it was installed from. Returns `204`. Refuses a skill with no recorded source and one installed from an uploaded file.
+|`POST /api/admin/skills/install/update/{name}` |Re-fetch an installed skill from the source it was installed from. Returns `204`, also when nothing was different. Refuses a skill with no recorded source and one installed from an uploaded file.
 |`POST /api/admin/skills/install/accept/{name}` |Take the files of a skill as they are now for the installed ones, see <<_files_that_change_after_the_install>>. Returns `204`.
 |===
 
@@ -318,7 +318,7 @@ A residual risk remains: the host is resolved when the request is checked and ag
 
 == Approval
 
-Every install path honors `qlawkus.skill-hub.approval-mode`. In `hitl` the agent's tools do not write on the model's say-so: the platform records an owner approval request (see xref:approvals.adoc[Owner Approvals]) naming the tool and its arguments, and the tool writes only when the owner approves it and the call is released. In `yolo` they write immediately, except a skill <<_when_it_finds_something_in_a_skill_you_install,the check finds something in>>. The admin REST install endpoints do not preview: the request itself is the owner's approval, since the owner is authenticated and posts it directly. They keep every other limit above, and answer `409` with `"kind": "flagged"`, the findings and a `digest` for a skill the check finds something in. Sending the same request again with `?accepted=<digest>` installs that content; repeat the parameter for several skills.
+Every install path honors `qlawkus.skill-hub.approval-mode`. In `hitl` the agent's tools do not write on the model's say-so: the platform records an owner approval request (see xref:approvals.adoc[Owner Approvals]) naming the tool and its arguments, and the tool writes only when the owner approves it and the call is released. In `yolo` they write immediately, except a skill <<_when_it_finds_something_in_a_skill_you_install,the check finds something in>> and an update that <<_when_an_update_brings_other_scripts,brings other scripts>>. The admin REST install endpoints do not preview: the request itself is the owner's approval, since the owner is authenticated and posts it directly. They keep every other limit above, and answer `409` with `"kind": "flagged"`, the findings, the `changes` to the installed files and a `digest` for a skill that waits for one of the two reasons. Sending the same request again with `?accepted=<digest>` installs that content; repeat the parameter for several skills.
 
 == Where skills come from later
 
@@ -334,6 +334,19 @@ Qlawkus records a SHA-256 digest of every file of a skill that comes from outsid
 
 * *A script that changed does not run.* `runInstalledSkillScript` refuses as long as a script of the skill differs from the installed one, or when the script it is asked for was not part of the install.
 * *You are told.* The install panel and `listSkillSources` name the files that were changed, added or removed, and xref:operations.adoc#security-skill-files-changed[a security check] reports the skill.
+
+=== When an update brings other scripts
+
+You took a skill as it was. A new version of its instructions is written at once, but one with a script that is new or has other content waits for your yes, in `hitl` and in `yolo` alike, even when the check finds nothing:
+
+* *When the agent updates it*, the request names the files that would be added, changed and removed.
+* *In the install panel*, the same list is shown, and *Update anyway* writes the new version.
+
+This compares with the files that are there now, so it also happens when you install a skill over one of the same name, and when a script was changed since the install. A script that the new version no longer has is removed. An update that finds the same files leaves everything as it is, the install time included.
+
+When the files of a repository cannot be listed (GitHub limits how often it answers), a skill that has scripts is not updated, because nobody could tell which ones changed. With `qlawkus.skill-hub.scripts.enabled=false` an update writes the instructions and leaves the scripts alone.
+
+=== Taking the files as they are
 
 In the install panel, *Update* brings the files of the source back, and *Accept current files* keeps yours. Accepting runs the check over them first, and asks you about what it finds.
 

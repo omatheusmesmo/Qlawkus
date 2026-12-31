@@ -243,7 +243,8 @@ public class SkillInstallResource {
                 "error", held.stream().map(skill -> skill.reason().getMessage()).collect(Collectors.joining(" ")),
                 "installed", installed,
                 "skills", held.stream().map(skill -> Map.of("name", skill.candidate(), "digest", skill.reason().digest(),
-                        "findings", skill.reason().findings().stream().map(SkillInstallResource::shown).toList())).toList()))
+                        "changes", skill.reason().changes().describe(), "findings",
+                        skill.reason().findings().stream().map(SkillInstallResource::shown).toList())).toList()))
                 .build();
     }
 

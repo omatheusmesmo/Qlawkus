@@ -952,6 +952,7 @@ p.ov-label { margin: 0 0 8px; }
 .inst-choice-where { font-size: 12px; overflow-wrap: anywhere; }
 .inst-flagged { display: grid; gap: 14px; justify-items: start; margin-top: 12px; padding: 16px 18px; border: 1px solid var(--danger-border); border-radius: var(--radius); }
 .inst-flagged-skill { min-width: 0; max-width: 100%; }
+.inst-changes { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .inst-findings { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 10px; font-size: 14px; overflow-wrap: anywhere; }
 .inst-excerpt { display: block; margin-top: 4px; padding: 6px 10px; border-radius: 6px; background: var(--bg); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inst-installed { margin-top: 26px; }

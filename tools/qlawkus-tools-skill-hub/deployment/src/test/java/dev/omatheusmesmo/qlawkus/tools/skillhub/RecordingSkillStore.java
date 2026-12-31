@@ -1,5 +1,10 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.skill.SkillChanges;
 import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillInfo;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
+import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.skill.SkillSummary;
@@ -22,9 +28,14 @@ class RecordingSkillStore implements SkillStore {
     final Map<String, SkillOrigin> origins = new LinkedHashMap<>();
     final Map<String, Map<String, byte[]>> scripts = new LinkedHashMap<>();
     final Map<String, String> scriptSources = new LinkedHashMap<>();
+    private final Map<String, Path> folders = new HashMap<>();
     boolean failScripts;
     boolean keepsNoOrigin;
     SkillChanges changes;
+    /** Where scripts are written too, for a test that reads them back. */
+    Path directory;
+    /** Whether those scripts are the owner's and did not come with the skill. */
+    boolean ownScripts;
 
     @Override
     public List<SkillSummary> index() {
@@ -106,7 +117,32 @@ class RecordingSkillStore implements SkillStore {
         }
         scripts.put(name, files);
         scriptSources.put(name, source);
+        if (directory != null) {
+            write(directory.resolve(name + "-" + scriptSources.size() + "-" + System.nanoTime()), name, files);
+        }
         return true;
+    }
+
+    private void write(Path folder, String name, Map<String, byte[]> files) {
+        try {
+            for (Map.Entry<String, byte[]> file : files.entrySet()) {
+                Path target = folder.resolve(file.getKey()).normalize();
+                if (!target.startsWith(folder)) {
+                    throw new IllegalArgumentException("Invalid script path: " + file.getKey());
+                }
+                Files.createDirectories(target.getParent());
+                Files.write(target, file.getValue());
+            }
+            folders.put(name, folder);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public Optional<SkillScripts> scriptsOf(String name) {
+        return Optional.ofNullable(folders.get(name)).filter(Files::isDirectory)
+                .map(folder -> new SkillScripts(folder, !ownScripts));
     }
 
     @Override
