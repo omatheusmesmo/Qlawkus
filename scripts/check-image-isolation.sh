@@ -9,9 +9,12 @@
 # breaks bidirectional workspace R/W, or leaks either canary.
 #
 # Usage: scripts/check-image-isolation.sh <image>
+# ISOLATION_RUNTIME names another container runtime that Docker knows, such as runsc or kata. The container then gets a
+# network of its own, because such a runtime does not share the one of the host.
 set -euo pipefail
 
 image="${1:?usage: $0 <image>}"
+runtime="${ISOLATION_RUNTIME:-}"
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mock_script="${script_dir}/isolation-mock-llm.py"
 
@@ -199,7 +202,11 @@ EOF
 
 docker_net_args=()
 extra_env_args=()
-if [ "$(uname -s)" = "Linux" ]; then
+host_network=0
+if [ "$(uname -s)" = "Linux" ] && [ -z "${runtime}" ]; then
+  host_network=1
+fi
+if [ "${host_network}" -eq 1 ]; then
   app_port="$(free_port)"
   mgmt_port="$(free_port)"
   while [ "${mgmt_port}" = "${app_port}" ]; do
@@ -214,6 +221,9 @@ if [ "$(uname -s)" = "Linux" ]; then
 else
   docker_net_args=(-p "127.0.0.1:0:8080" --add-host=host.docker.internal:host-gateway)
   mock_base_url="http://host.docker.internal:${mock_port}/v1"
+fi
+if [ -n "${runtime}" ]; then
+  docker_net_args+=(--runtime "${runtime}")
 fi
 
 if [ "${ISOLATION_RUN_AS_OVERRIDE+set}" = "set" ]; then
@@ -246,7 +256,7 @@ docker run -d --name "${container}" \
   "${extra_env_args[@]}" \
   "${image}" >/dev/null
 
-if [ "$(uname -s)" != "Linux" ]; then
+if [ "${host_network}" -eq 0 ]; then
   app_port="$(docker port "${container}" 8080/tcp | head -n1 | awk -F: '{print $NF}')"
 fi
 
