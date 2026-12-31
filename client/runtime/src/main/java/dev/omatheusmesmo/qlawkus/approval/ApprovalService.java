@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
@@ -222,14 +223,20 @@ public class ApprovalService implements ApprovalGate {
             throw new IllegalArgumentException("An owner action name starts with " + OwnerAction.PREFIX);
         }
         String canonical = ApprovalBinding.canonicalArguments(arguments);
+        String binding = ApprovalBinding.hash(action, canonical);
+        Instant now = clock.instant();
+        Optional<ApprovalRequest> repeated = pendingOwnerAction(binding, origin, now);
+        if (repeated.isPresent()) {
+            meters.approvalRequest(AgentMeters.APPROVAL_REUSED);
+            return repeated.map(ApprovalRequest::id);
+        }
         if (pendingCount() >= config.maxPending()) {
             meters.approvalRequest(AgentMeters.APPROVAL_REFUSED);
             return Optional.empty();
         }
-        Instant now = clock.instant();
         String shown = bounded(preview);
         ApprovalRequest request = new ApprovalRequest(newId(), action, canonical,
-                ApprovalBinding.hash(action, canonical), shown, null, origin.providerId(), origin.chatId(), origin.threadId(),
+                binding, shown, null, origin.providerId(), origin.chatId(), origin.threadId(),
                 PENDING,
                 now, now.plus(config.expiry()), null, null, null);
         store.create(request);
@@ -238,6 +245,15 @@ public class ApprovalService implements ApprovalGate {
         String language = languages.apply(origin.memoryId());
         notifier.prompt(request, cards.prompt(request, Optional.empty(), false, language), language);
         return Optional.of(request.id());
+    }
+
+    private Optional<ApprovalRequest> pendingOwnerAction(String binding, AgentDeliveryContext.Snapshot origin, Instant now) {
+        return store.list().stream()
+                .filter(request -> request.status() == PENDING && binding.equals(request.bindingHash())
+                        && request.expiresAt().isAfter(now) && Objects.equals(origin.providerId(), request.providerId())
+                        && Objects.equals(origin.chatId(), request.chatId())
+                        && Objects.equals(origin.threadId(), request.threadId()))
+                .findFirst();
     }
 
     /**

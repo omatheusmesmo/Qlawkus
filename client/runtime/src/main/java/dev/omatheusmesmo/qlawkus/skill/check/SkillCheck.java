@@ -31,7 +31,7 @@ import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 @ApplicationScoped
 public class SkillCheck {
 
-    private static final String STEPS = "SKILL.md";
+    private static final String STEPS = "instructions";
     private static final int LONG_LINE = 2000;
     private static final int MAX_FINDINGS = 50;
 
@@ -48,7 +48,7 @@ public class SkillCheck {
         this.keystore = plain(keystore);
     }
 
-    /** What stands out, the gravest risk first and then by place. Each risk is reported once for a line. */
+    /** What stands out, the gravest risk first. Each risk is reported once for a line. */
     public List<SkillFinding> check(SkillContent skill) {
         List<SkillFinding> found = new ArrayList<>();
         names(skill, found);

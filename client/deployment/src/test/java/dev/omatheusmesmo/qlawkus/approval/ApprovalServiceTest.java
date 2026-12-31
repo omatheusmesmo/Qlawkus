@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.approval;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -581,9 +582,25 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void theSameOwnerActionFromTheSameChatIsOneRequestWhileItWaits() {
+        String id = service.requestOwnerAction("owner-action:permissions", "{\"a\":1,\"b\":2}", "x", ORIGIN).orElseThrow();
+
+        assertEquals(id, service.requestOwnerAction("owner-action:permissions", "{\"b\":2,\"a\":1}", "y", ORIGIN)
+                .orElseThrow());
+        assertNotEquals(id, service.requestOwnerAction("owner-action:permissions", "{\"a\":1}", "x", ORIGIN).orElseThrow());
+        assertNotEquals(id, service.requestOwnerAction("owner-action:permissions", "{\"a\":1,\"b\":2}", "x",
+                new AgentDeliveryContext.Snapshot("telegram:7", ORIGIN.providerId(), "7")).orElseThrow(),
+                "another chat sees no card");
+
+        service.deny(id, "owner");
+        assertNotEquals(id, service.requestOwnerAction("owner-action:permissions", "{\"a\":1,\"b\":2}", "x", ORIGIN)
+                .orElseThrow());
+    }
+
+    @Test
     void anOwnerActionBeyondTheQueueLimitIsRefused() {
         for (int i = 0; i < 5; i++) {
-            assertTrue(service.requestOwnerAction("owner-action:permissions", "{}", "x", ORIGIN).isPresent());
+            assertTrue(service.requestOwnerAction("owner-action:permissions", "{\"n\":" + i + "}", "x", ORIGIN).isPresent());
         }
 
         assertTrue(service.requestOwnerAction("owner-action:permissions", "{}", "x", ORIGIN).isEmpty());

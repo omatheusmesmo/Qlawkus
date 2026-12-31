@@ -234,7 +234,7 @@ curl -u qlawkus:$PASSWORD -H "Content-Type: application/zip" --data-binary @qlaw
 |`owner` |Your name and your profile, each one only while it is empty.
 |`facts` |Every fact whose text is not there yet, with its source, origin, date and expiry. An expired one is left out. The embeddings are computed again with the model of this agent; if the model does not answer, the facts are saved and indexed later.
 |`journals` |Every day that has no journal yet.
-|`skills` |Every skill whose name is not taken, with who wrote it, its pin and the source it was installed from. A proposal stays a proposal, and an archived skill comes back active. How often each one was used starts at zero. Scripts need the `markdown` or `hybrid` backend.
+|`skills` |Every skill whose name is not taken, with who wrote it, its pin and the source it was installed from. A proposal stays a proposal, and an archived skill comes back active. How often each one was used starts at zero. Scripts need the `markdown` or `hybrid` backend. A skill from outside that the check of the Skill Hub finds something in is left out, with the reason in the report.
 |`tasks` |Every task that is not there yet, scheduled at once. *Stop the agent the archive comes from*, or both run the same tasks. A one-time task whose time has passed is listed as missed and does not run.
 |`feedback` |The mark of every reply that has none.
 |`conversations` |Only with `include=conversations`: your own conversations that have no messages here, without the ones of guests and of the agent working on its own. The next journal covers them as if they had taken place today.

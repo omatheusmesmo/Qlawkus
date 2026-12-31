@@ -5,7 +5,9 @@ import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
@@ -17,12 +19,15 @@ import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
 import org.jboss.resteasy.reactive.RestForm;
+import org.jboss.resteasy.reactive.RestQuery;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import dev.omatheusmesmo.qlawkus.http.TransientHttpException;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillFinding;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSelection.Held;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSelection.Installs;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.NameSource;
 import io.quarkus.security.Authenticated;
 
@@ -35,6 +40,11 @@ import io.quarkus.security.Authenticated;
  * The REST call is the approval. The owner is authenticated and posts the install directly, so the
  * HITL preview round-trip the agent's tools use does not apply here. The same limits do: the per-call
  * cap, the SKILL.md size cap, the archive caps, the outbound policy and the same name validation.
+ *
+ * <p>
+ * A skill the check finds something in is not written until the owner has seen it: the answer is 409 with the {@code kind}
+ * {@code flagged}, what was found in each of its {@code skills}, and the digest of that content. Sending the same request with
+ * the digest as {@code accepted} installs it, and holds it again when the source has changed meanwhile.
  *
  * <p>
  * Failures return a JSON {@code error} with the reason and a {@code kind}: {@code refused} (400 for input
@@ -55,6 +65,7 @@ public class SkillInstallResource {
     private static final String LIMIT = "limit";
     private static final String UNREACHABLE = "unreachable";
     private static final String DISABLED_KIND = "disabled";
+    private static final String FLAGGED = "flagged";
 
     /** A source to install or list: an owner/repo slug, a skill link, a folder, an archive or a gist. */
     public record SourceRequest(String source) {
@@ -77,14 +88,14 @@ public class SkillInstallResource {
 
     @POST
     @Consumes(MediaType.APPLICATION_JSON)
-    public Response install(SourceRequest request) {
+    public Response install(SourceRequest request, @RestQuery List<String> accepted) {
         return attempt(() -> {
             String source = requireSource(request == null ? null : request.source());
             if (SkillSourceParser.parse(source) instanceof NameSource) {
                 throw new IllegalArgumentException("'" + source + "' is a skill name. Paste a link or an owner/repo "
                         + "slug; search the registry from the agent's searchSkillHub tool.");
             }
-            Skill installed = skillHub.install(source);
+            Skill installed = skillHub.install(source, Set.copyOf(accepted));
             return ok(Map.of("installed", List.of(installed.name())));
         });
     }
@@ -102,27 +113,25 @@ public class SkillInstallResource {
     @POST
     @Path("/selection")
     @Consumes(MediaType.APPLICATION_JSON)
-    public Response selection(SelectionRequest request) {
+    public Response selection(SelectionRequest request, @RestQuery List<String> accepted) {
         return attempt(() -> {
             String source = requireSource(request == null ? null : request.source());
             String skills = request.skills() == null ? "" : request.skills();
             List<SkillCandidate> selected = SkillSelection.select(skillHub.discover(source), skills, source);
             SkillSelection.requireWithinCap(selected.size(), config.maxInstallsPerCall());
-            return ok(Map.of("installed", SkillSelection.installAll(skillHub, selected)));
+            return installed(SkillSelection.installAll(skillHub, selected, Set.copyOf(accepted)));
         });
     }
 
     @POST
     @Path("/text")
     @Consumes({ MediaType.TEXT_PLAIN, "text/markdown" })
-    public Response text(String text) {
+    public Response text(String text, @RestQuery List<String> accepted) {
         return attempt(() -> {
             if (text == null || text.isBlank()) {
                 throw new IllegalArgumentException("Paste the SKILL.md text to install.");
             }
-            Skill skill = skillStore.save(SkillMarkdown.parsePasted(text, config.maxSkillBytes()),
-                    SkillCreator.INSTALLED);
-            return ok(Map.of("installed", List.of(skill.name())));
+            return ok(Map.of("installed", List.of(skillHub.installText(text, Set.copyOf(accepted)).name())));
         });
     }
 
@@ -136,24 +145,25 @@ public class SkillInstallResource {
     @POST
     @Path("/upload/selection")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
-    public Response uploadSelection(@RestForm("file") FileUpload file, @RestForm("skills") String skills) {
+    public Response uploadSelection(@RestForm("file") FileUpload file, @RestForm("skills") String skills,
+            @RestQuery List<String> accepted) {
         return attempt(() -> {
             String fileName = uploadName(file);
             List<SkillCandidate> selected = SkillSelection.select(discoverUpload(file),
                     skills == null ? "" : skills, fileName);
             SkillSelection.requireWithinCap(selected.size(), config.maxInstallsPerCall());
-            return ok(Map.of("installed", SkillSelection.installAll(skillHub, selected)));
+            return installed(SkillSelection.installAll(skillHub, selected, Set.copyOf(accepted)));
         });
     }
 
     @POST
     @Path("/update/{name}")
-    public Response update(@PathParam("name") String name) {
+    public Response update(@PathParam("name") String name, @RestQuery List<String> accepted) {
         return attempt(() -> {
             if (name == null || name.isBlank()) {
                 throw new IllegalArgumentException("Name the installed skill to update.");
             }
-            SkillUpdates.refresh(skillHub, skillStore, name.strip());
+            SkillUpdates.refresh(skillHub, skillStore, name.strip(), Set.copyOf(accepted));
             return Response.noContent().build();
         });
     }
@@ -200,6 +210,8 @@ public class SkillInstallResource {
         }
         try {
             return action.get();
+        } catch (SkillHeldException e) {
+            return flagged(List.of(), List.of(new Held(e.skill(), e)));
         } catch (SkillLimitException e) {
             return failure(BAD_REQUEST, LIMIT, e.getMessage());
         } catch (IllegalArgumentException e) {
@@ -207,6 +219,25 @@ public class SkillInstallResource {
         } catch (RuntimeException e) {
             return failure(UNPROCESSABLE, isUnreachable(e) ? UNREACHABLE : REFUSED, e.getMessage());
         }
+    }
+
+    private static Response installed(Installs done) {
+        done.requireNoFailure();
+        return done.held().isEmpty() ? ok(Map.of("installed", done.installed())) : flagged(done.installed(), done.held());
+    }
+
+    private static Response flagged(List<String> installed, List<Held> held) {
+        return Response.status(CONFLICT).entity(Map.of("kind", FLAGGED,
+                "error", held.stream().map(skill -> skill.reason().getMessage()).collect(Collectors.joining(" ")),
+                "installed", installed,
+                "skills", held.stream().map(skill -> Map.of("name", skill.candidate(), "digest", skill.reason().digest(),
+                        "findings", skill.reason().findings().stream().map(SkillInstallResource::shown).toList())).toList()))
+                .build();
+    }
+
+    private static Map<String, Object> shown(SkillFinding finding) {
+        return Map.of("risk", finding.risk().description(), "file", finding.file(), "line", finding.line(),
+                "excerpt", finding.excerpt());
     }
 
     private static boolean isUnreachable(Throwable failure) {

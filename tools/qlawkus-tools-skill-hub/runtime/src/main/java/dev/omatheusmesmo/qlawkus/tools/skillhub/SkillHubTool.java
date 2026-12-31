@@ -18,7 +18,6 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
 import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
-import dev.omatheusmesmo.qlawkus.skill.SkillCreator;
 import dev.omatheusmesmo.qlawkus.skill.SkillFrontmatter;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
@@ -33,7 +32,12 @@ import dev.omatheusmesmo.qlawkus.tool.access.OutlivesTheTurn;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccess;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolEgress;
 import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.FlaggedSkillAction.FromSource;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.FlaggedSkillAction.FromText;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.FlaggedSkillAction.Selected;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.FlaggedSkillAction.Update;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillHubConfig.ApprovalMode;
+import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSelection.Installs;
 import dev.omatheusmesmo.qlawkus.tools.skillhub.SkillSource.NameSource;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
@@ -43,6 +47,9 @@ import tools.jackson.databind.JsonNode;
  * install them into its own procedural memory, update them from where they came from, and publish its
  * own. Installed skills land in the owned root, so they enter the injected skills index on the next
  * turn (no restart).
+ *
+ * <p>
+ * A skill the check finds something in is never written by a tool, in any mode: {@link FlaggedSkillAction} asks the owner.
  *
  * <p>
  * Every writing tool honors {@link SkillHubConfig#approvalMode()}: in {@code yolo} it writes
@@ -61,14 +68,14 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
     private static final String NOT_APPROVED = "Nothing was written: this change needs the owner's approval, which the platform asks for. Do not "
             + "retry; tell the owner it is waiting.";
 
-    private static final int SHOWN_FINDINGS = 10;
-
     private final SkillHub skillHub;
     private final SkillStore skillStore;
     private final SkillHubConfig config;
+    private final FlaggedSkillAction flagged;
 
     @Inject
-    public SkillHubTool(SkillHub skillHub, SkillStore skillStore, SkillHubConfig config) {
+    public SkillHubTool(SkillHub skillHub, SkillStore skillStore, SkillHubConfig config, FlaggedSkillAction flagged) {
+        this.flagged = flagged;
         this.skillHub = skillHub;
         this.skillStore = skillStore;
         this.config = config;
@@ -118,9 +125,8 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             slug, or a link (a SKILL.md, GitHub, GitLab, Bitbucket or gist link, or a single-skill folder). \
             A plain name is searched for: one clear match is installed, several are listed so you can ask the \
             owner which one. For a repository, folder or archive that holds several skills, use \
-            listSkillsInSource and installSkillsFromSource instead. In HITL approval mode the \
-            call is held until the owner approves it in chat; tell them it is waiting and do not retry. In YOLO \
-            mode it installs immediately.""")
+            listSkillsInSource and installSkillsFromSource instead. A call in HITL approval mode, and in any mode a \
+            skill the check finds something in, waits for the owner; say so and do not retry.""")
     public String installSkill(
             @P("A skill name, or the source (slug or link) to install") String source) {
         if (!config.enabled()) {
@@ -187,8 +193,7 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return " The check found nothing it knows, which does not mean the skill is safe.";
         }
         return " Tell the owner what stands out before you suggest to install it: "
-                + findings.stream().limit(SHOWN_FINDINGS).map(SkillFinding::place).collect(Collectors.joining("; "))
-                + (findings.size() > SHOWN_FINDINGS ? "; and " + (findings.size() - SHOWN_FINDINGS) + " more" : "") + ".";
+                + SkillHeldException.places(findings) + ".";
     }
 
     private static String given(String optional) {
@@ -228,14 +233,23 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return "Installing " + selected.size() + " skill(s) from " + trimmed + ": " + names
                     + ". " + NOT_APPROVED;
         }
-        List<String> installed = SkillSelection.installAll(skillHub, selected);
+        Installs done = SkillSelection.installAll(skillHub, selected, Set.of());
+        String asked = done.held().stream()
+                .map(held -> flagged.ask(held.reason(), new Selected(trimmed, held.candidate())))
+                .collect(Collectors.joining("\n"));
+        done.requireNoFailure();
+        List<String> installed = done.installed();
+        if (installed.isEmpty()) {
+            return asked;
+        }
         String withScripts = installed.stream()
                 .filter(name -> skillStore.scriptsOf(name).map(SkillScripts::installed).orElse(false))
                 .collect(Collectors.joining(", "));
         return "Installed " + installed.size() + " skill(s): " + String.join(", ", installed)
                 + (withScripts.isEmpty() ? ""
                         : ". Carrying scripts: " + withScripts + ". Nothing ran, and each run goes "
-                                + "through runInstalledSkillScript, which waits for the owner's approval.");
+                                + "through runInstalledSkillScript, which waits for the owner's approval.")
+                + (asked.isEmpty() ? "" : "\n" + asked);
     }
 
     @OutlivesTheTurn
@@ -256,8 +270,11 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return "Installing skill '" + skill.name() + "' (" + skill.description() + ") from the pasted text will "
                     + "write it to your skills. " + NOT_APPROVED;
         }
-        skillStore.save(skill, SkillCreator.INSTALLED);
-        return "Installed skill: " + skill.name();
+        try {
+            return "Installed skill: " + skillHub.installText(text, Set.of()).name();
+        } catch (SkillHeldException held) {
+            return flagged.ask(held, new FromText(text));
+        }
     }
 
     @Tool("""
@@ -278,8 +295,12 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return "Updating '" + skillName + "' from " + recorded.source() + " will overwrite its SKILL.md with the "
                     + "current version there. " + NOT_APPROVED;
         }
-        Skill updated = SkillUpdates.refresh(skillHub, skillStore, skillName);
-        return "Updated skill: " + updated.name() + " from " + recorded.source();
+        try {
+            Skill updated = SkillUpdates.refresh(skillHub, skillStore, skillName, Set.of());
+            return "Updated skill: " + updated.name() + " from " + recorded.source();
+        } catch (SkillHeldException held) {
+            return flagged.ask(held, new Update(skillName));
+        }
     }
 
     @Tool("""
@@ -366,8 +387,12 @@ public class SkillHubTool implements ApprovalSummary, FollowUpTools {
             return "Installing '" + source + "' will download a SKILL.md, and any scripts it carries, from the "
                     + "internet and add them to your skills. " + NOT_APPROVED;
         }
-        Skill saved = skillHub.install(source);
-        return "Installed skill: " + saved.name() + scriptNote(saved.name());
+        try {
+            Skill saved = skillHub.install(source);
+            return "Installed skill: " + saved.name() + scriptNote(saved.name());
+        } catch (SkillHeldException held) {
+            return flagged.ask(held, new FromSource(source));
+        }
     }
 
     /**

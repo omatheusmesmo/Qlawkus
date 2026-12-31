@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tools.skillhub;
 
 import java.util.Optional;
+import java.util.Set;
 
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
@@ -48,17 +49,18 @@ public final class SkillUpdates {
      *
      * @throws IllegalArgumentException as {@link #recordedOrigin(SkillStore, String)}
      * @throws IllegalStateException when the source no longer holds a skill of that name
+     * @throws SkillHeldException as {@link SkillHub#install(String, Set)}
      */
-    static Skill refresh(SkillHub skillHub, SkillStore skillStore, String name) {
+    static Skill refresh(SkillHub skillHub, SkillStore skillStore, String name, Set<String> accepted) {
         SkillOrigin recorded = recordedOrigin(skillStore, name);
         if (recorded.candidate() == null) {
-            return skillHub.reinstall(name, recorded.source(), null);
+            return skillHub.reinstall(name, recorded.source(), null, accepted);
         }
         SkillCandidate candidate = skillHub.discover(recorded.source()).stream()
                 .filter(c -> c.name().equals(recorded.candidate()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("'" + recorded.source() + "' no longer holds a skill named '"
                         + recorded.candidate() + "', so '" + name + "' cannot be updated from it."));
-        return skillHub.reinstall(name, recorded.source(), candidate);
+        return skillHub.reinstall(name, recorded.source(), candidate, accepted);
     }
 }

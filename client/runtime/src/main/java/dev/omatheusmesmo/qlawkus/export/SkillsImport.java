@@ -27,6 +27,9 @@ import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillScripts;
 import dev.omatheusmesmo.qlawkus.skill.SkillState;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillCheck;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillContent;
+import dev.omatheusmesmo.qlawkus.skill.check.SkillFinding;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -42,15 +45,17 @@ class SkillsImport implements ImportPart {
     private static final String FROM_ARCHIVE = "an imported archive";
 
     private final SkillStore skills;
+    private final SkillCheck check;
     private final Path directory;
 
     @Inject
-    SkillsImport(SkillStore skills, AgentConfig config) {
-        this(skills, Path.of(config.state().root(), ImportService.DIRECTORY));
+    SkillsImport(SkillStore skills, SkillCheck check, AgentConfig config) {
+        this(skills, check, Path.of(config.state().root(), ImportService.DIRECTORY));
     }
 
-    SkillsImport(SkillStore skills, Path directory) {
+    SkillsImport(SkillStore skills, SkillCheck check, Path directory) {
         this.skills = skills;
+        this.check = check;
         this.directory = directory;
     }
 
@@ -93,17 +98,23 @@ class SkillsImport implements ImportPart {
         }
         Map<String, byte[]> scripts = scripts(name, entries);
         Optional<Skill> there = skills.get(name);
-        if (there.isEmpty()) {
-            return ImportItem.add(name, () -> save(skill, creator, known, scripts));
-        }
-        if (isSame(there.get(), skill) && (mode == ImportMode.ADD || hasScripts(name, scripts))) {
+        if (there.isPresent() && isSame(there.get(), skill) && (mode == ImportMode.ADD || hasScripts(name, scripts))) {
             return ImportItem.unchanged(name);
         }
-        if (mode == ImportMode.ADD) {
+        if (there.isPresent() && mode == ImportMode.ADD) {
             return ImportItem.skip(name, "there is another skill with this name");
         }
+        List<SkillFinding> findings = creator.isTheAgent() ? List.of()
+                : check.check(new SkillContent(name, skill.description(), skill.body(), scripts,
+                        known.path("origin").path("source").asString("")));
+        if (!findings.isEmpty()) {
+            return ImportItem.skip(name, "the check found something in it, so install it from its source to decide: "
+                    + findings.getFirst().place());
+        }
         return ImportItem.add(name, () -> {
-            skills.delete(name);
+            if (there.isPresent()) {
+                skills.delete(name);
+            }
             save(skill, creator, known, scripts);
         });
     }

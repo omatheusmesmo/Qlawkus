@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -47,25 +48,39 @@ final class SkillSelection {
                         + "."));
     }
 
-    /**
-     * Installs every candidate, attempting all of them even after a failure, then throws naming what was
-     * installed and what failed, so a partial install is visible to the owner.
-     */
-    static List<String> installAll(SkillHub skillHub, List<SkillCandidate> selected) {
+    /** One the check found something in, under the name it is selected by. */
+    record Held(String candidate, SkillHeldException reason) {
+    }
+
+    /** What became of each skill of a selection. */
+    record Installs(List<String> installed, List<Held> held, List<String> failed) {
+
+        /** Throws when one could not be installed, naming what was, so a partial install is visible to the owner. */
+        void requireNoFailure() {
+            if (!failed.isEmpty()) {
+                throw new IllegalStateException("Installed " + (installed.isEmpty() ? "nothing" : String.join(", ", installed))
+                        + "; failed: " + String.join("; ", failed) + (held.isEmpty() ? ""
+                                : "; held by the check: "
+                                        + held.stream().map(Held::candidate).collect(Collectors.joining(", "))));
+            }
+        }
+    }
+
+    /** Installs every candidate, attempting all of them even after a failure or one that is held. */
+    static Installs installAll(SkillHub skillHub, List<SkillCandidate> selected, Set<String> accepted) {
         List<String> installed = new ArrayList<>();
+        List<Held> held = new ArrayList<>();
         List<String> failed = new ArrayList<>();
         for (SkillCandidate candidate : selected) {
             try {
-                installed.add(skillHub.installCandidate(candidate).name());
+                installed.add(skillHub.installCandidate(candidate, accepted).name());
+            } catch (SkillHeldException e) {
+                held.add(new Held(candidate.name(), e));
             } catch (RuntimeException e) {
                 failed.add(candidate.name() + " (" + e.getMessage() + ")");
             }
         }
-        if (!failed.isEmpty()) {
-            throw new IllegalStateException("Installed " + (installed.isEmpty() ? "nothing" : String.join(", ", installed))
-                    + "; failed: " + String.join("; ", failed));
-        }
-        return installed;
+        return new Installs(installed, held, failed);
     }
 
     static void requireWithinCap(int selected, int cap) {

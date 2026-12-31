@@ -67,13 +67,16 @@
     }
   }
 
-  function run(form, workingText, request, onInstalled) {
+  /* `request` is called with the digests the owner accepts and, for a second try, the names they belong to. */
+  function run(form, workingText, request, onInstalled, accepted, names) {
     setBusy(form, true);
     show("result-busy", workingText);
-    request().then(function (reply) {
+    request(accepted || [], names || null).then(function (reply) {
       setBusy(form, false);
       if (reply.ok) {
         onInstalled(reply.body);
+      } else if (reply.body && reply.body.kind === "flagged") {
+        showFlagged(form, reply.body, request, onInstalled);
       } else {
         show("result-err", failureText(reply.status, reply.body));
       }
@@ -81,6 +84,57 @@
       setBusy(form, false);
       show("result-err", "Request failed: " + (error && error.message ? error.message : "no response."));
     });
+  }
+
+  function withAccepted(path, accepted) {
+    return path + accepted.map(function (digest, index) {
+      return (index ? "&" : "?") + "accepted=" + encodeURIComponent(digest);
+    }).join("");
+  }
+
+  function element(tag, cssClass, text) {
+    var created = document.createElement(tag);
+    created.className = cssClass;
+    created.textContent = text;
+    return created;
+  }
+
+  function flaggedSkill(skill) {
+    var section = element("div", "inst-flagged-skill", "");
+    section.append(element("strong", "inst-name mono", skill.name));
+    var list = element("ul", "inst-findings", "");
+    skill.findings.forEach(function (finding) {
+      var item = element("li", "", finding.risk + " (" + finding.file + ":" + finding.line + ")");
+      item.append(element("code", "inst-excerpt", finding.excerpt));
+      list.append(item);
+    });
+    section.append(list);
+    return section;
+  }
+
+  /* What the check found, and the way to install it anyway: the same request with the digests of what is shown here. */
+  function showFlagged(form, body, request, onInstalled) {
+    var installed = body.installed || [];
+    if (installed.length > 0) {
+      refreshInstalled();
+    }
+    show("result-err", (installed.length > 0 ? "Installed: " + installed.join(", ") + ". " : "")
+      + "The check found something you should see first. Nothing below was written.");
+    var details = element("div", "inst-flagged", "");
+    body.skills.forEach(function (skill) {
+      details.append(flaggedSkill(skill));
+    });
+    var anyway = element("button", "btn btn-danger btn-sm", "Install anyway");
+    anyway.type = "button";
+    anyway.addEventListener("click", function () {
+      run(form, "Installing...", request, onInstalled, body.skills.map(function (skill) {
+        return skill.digest;
+      }), body.skills.map(function (skill) {
+        return skill.name;
+      }));
+    });
+    details.append(anyway);
+    result.append(details);
   }
 
   function postJson(path, payload) {
@@ -192,8 +246,8 @@
       show("result-err", "Refused: paste the SKILL.md text to install.");
       return;
     }
-    run(textForm, "Installing the pasted skill...", function () {
-      return send("POST", "/api/admin/skills/install/text", { "Content-Type": "text/plain" }, text);
+    run(textForm, "Installing the pasted skill...", function (accepted) {
+      return send("POST", withAccepted("/api/admin/skills/install/text", accepted), { "Content-Type": "text/plain" }, text);
     }, showInstalled);
   });
 
@@ -231,13 +285,16 @@
         + " are installed per call.");
       return;
     }
-    var skills = chosen.join(",");
     var source = pending;
-    run(candidateForm, "Installing " + skills + "...", function () {
+    run(candidateForm, "Installing " + chosen.join(",") + "...", function (accepted, names) {
+      var skills = (names || chosen).join(",");
       if (source.file) {
-        return postUpload("/api/admin/skills/install/upload/selection", source.file, skills);
+        return postUpload(withAccepted("/api/admin/skills/install/upload/selection", accepted), source.file, skills);
       }
-      return postJson("/api/admin/skills/install/selection", { source: source.source, skills: skills });
+      return postJson(withAccepted("/api/admin/skills/install/selection", accepted), {
+        source: source.source,
+        skills: skills
+      });
     }, showInstalled);
   });
 
@@ -249,5 +306,29 @@
         row.remove();
       }
     }
+    if (event.detail.xhr && event.detail.xhr.status === 409 && element) {
+      setTimeout(showFlaggedUpdate, 0, element, event.detail.xhr.responseText);
+    }
   });
+
+  /* An update is sent by htmx, whose answer the console shows as one line. A flagged one needs its details and button,
+     so this runs after that line is there. */
+  function showFlaggedUpdate(button, answer) {
+    var path = button.getAttribute("hx-post");
+    var body = null;
+    try {
+      body = JSON.parse(answer);
+    } catch (ignored) {
+      return;
+    }
+    if (!path || !body || body.kind !== "flagged") {
+      return;
+    }
+    showFlagged(button.closest("li"), body, function (accepted) {
+      return send("POST", withAccepted(path, accepted), {}, null);
+    }, function () {
+      show("result-ok", button.getAttribute("data-ok"));
+      refreshInstalled();
+    });
+  }
 })();

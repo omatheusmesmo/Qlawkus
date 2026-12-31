@@ -950,6 +950,10 @@ p.ov-label { margin: 0 0 8px; }
 .inst-choice-text { display: grid; gap: 2px; min-width: 0; }
 .inst-choice-name { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
 .inst-choice-where { font-size: 12px; overflow-wrap: anywhere; }
+.inst-flagged { display: grid; gap: 14px; justify-items: start; margin-top: 12px; padding: 16px 18px; border: 1px solid var(--danger-border); border-radius: var(--radius); }
+.inst-flagged-skill { min-width: 0; max-width: 100%; }
+.inst-findings { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 10px; font-size: 14px; overflow-wrap: anywhere; }
+.inst-excerpt { display: block; margin-top: 4px; padding: 6px 10px; border-radius: 6px; background: var(--bg); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .inst-installed { margin-top: 26px; }
 .inst-installed > .eyebrow, .inst-installed > .step-title { margin-bottom: 0; }
 .inst-list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; }
