@@ -158,6 +158,25 @@ class MarkdownSkillStoreTest {
     }
 
     @Test
+    void aSkillOfSomeoneElseWaitsForTheOwnerHoweverOftenItIsUsed() {
+        MarkdownSkillStore store = storeWithRoots(tempDir);
+        store.propose(new Skill("post-digest", "Post a digest", "1. Post it"));
+
+        for (int use = 0; use < 3; use++) {
+            store.recordUse("post-digest");
+        }
+
+        assertEquals(SkillState.PROPOSED, info(store, "post-digest").state());
+        assertEquals(SkillCreator.INSTALLED, info(store, "post-digest").creator());
+        assertTrue(store.changesSinceInstall("post-digest").orElseThrow().isEmpty());
+        assertTrue(store.accept("post-digest"));
+        assertTrue(inIndex(store, "post-digest"));
+        assertThrows(IllegalStateException.class,
+                () -> store.propose(new Skill("post-digest", "Other", "1. Other")));
+        assertEquals("1. Post it", store.get("post-digest").orElseThrow().body());
+    }
+
+    @Test
     void aProposalBecomesActiveOnItsSecondUse() {
         MarkdownSkillStore store = storeWithRoots(tempDir);
         store.learn(new Skill("post-digest", "Post a digest", "1. Post it"));

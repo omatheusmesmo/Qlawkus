@@ -67,6 +67,11 @@ public class MarkdownSkillStore implements SkillStoreOnFiles {
     }
 
     @Override
+    public Skill propose(Skill skill) {
+        return files.propose(skill);
+    }
+
+    @Override
     public boolean accept(String name) {
         return files.accept(name);
     }

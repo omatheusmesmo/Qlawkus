@@ -11,10 +11,10 @@ import tools.jackson.databind.node.ObjectNode;
  * What an archive of another agent holds, for the owner to pick from.
  *
  * @param digest names the archive, so that what is picked can only come from the one that was shown
- * @param refused the statements that cannot be imported, by their place and never by what they say
+ * @param refused the statements and the skills that cannot be imported, by their place and never by what they say
  * @param leftOut the files that are not read
  */
-public record ForeignPreview(String digest, List<Item> items, List<Note> refused, List<Note> leftOut) {
+public record ForeignPreview(String digest, List<Item> items, List<SkillItem> skills, List<Note> refused, List<Note> leftOut) {
 
     /**
      * @param id names the statement in this archive
@@ -27,6 +27,14 @@ public record ForeignPreview(String digest, List<Item> items, List<Note> refused
         }
     }
 
+    /**
+     * @param path the folder it is in
+     * @param scripts the paths of its scripts
+     * @param known whether the agent has it already
+     */
+    public record SkillItem(String id, String path, String name, String description, List<String> scripts, boolean known) {
+    }
+
     static String place(String path, int line) {
         return path + " line " + line;
     }
@@ -37,6 +45,12 @@ public record ForeignPreview(String digest, List<Item> items, List<Note> refused
         ArrayNode all = document.putArray("items");
         items.forEach(item -> all.addObject().put("id", item.id()).put("path", item.path()).put("line", item.line())
                 .put("text", item.text()).put("known", item.known()));
+        ArrayNode skillNodes = document.putArray("skills");
+        for (SkillItem skill : skills) {
+            ObjectNode node = skillNodes.addObject().put("id", skill.id()).put("path", skill.path())
+                    .put("name", skill.name()).put("description", skill.description()).put("known", skill.known());
+            skill.scripts().forEach(node.putArray("scripts")::add);
+        }
         ImportReport.notes(document, "refused", refused);
         ImportReport.notes(document, "leftOut", leftOut);
         return document;

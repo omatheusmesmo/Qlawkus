@@ -29,6 +29,7 @@ class ForeignMemoryTest {
 
     private static final String IMPORT = "/api/admin/import/foreign";
     private static final String FACTS = "/api/admin/memory/facts";
+    private static final String SKILLS = "/api/admin/skills";
     private static final String TOKEN = "ghp_" + "a1B2".repeat(9);
 
     @Test
@@ -57,6 +58,26 @@ class ForeignMemoryTest {
         load(zip("MEMORY.md", "- Likes snow"), picked).then().statusCode(400).body("error", containsString("not the one"));
 
         owner().delete(FACTS + "/" + facts.getString("facts[0].id")).then().statusCode(204);
+    }
+
+    @Test
+    void aSkillThatIsPickedIsNotInUseBeforeTheOwnerAcceptsIt() throws IOException {
+        byte[] archive = zip("agent/skills/foreign-digest/SKILL.md",
+                "---\nname: foreign-digest\ndescription: An example\n---\n\n1. Run the script\n",
+                "agent/skills/foreign-digest/scripts/run.sh", "echo 1");
+        JsonPath preview = preview(archive).then().statusCode(200)
+                .body("skills.name", equalTo(List.of("foreign-digest")))
+                .body("skills[0].scripts", equalTo(List.of("run.sh"))).extract().jsonPath();
+
+        load(archive, JsonMapper.shared().writeValueAsString(
+                Map.of("digest", preview.getString("digest"), "ids", List.of(preview.getString("skills[0].id")))))
+                .then().statusCode(200).body("proposed", equalTo(List.of("foreign-digest")));
+
+        String state = "find { it.name == 'foreign-digest' }.state";
+        owner().get(SKILLS).then().statusCode(200).body(state, equalTo("PROPOSED"));
+        owner().post(SKILLS + "/foreign-digest/accept").then().statusCode(204);
+        owner().get(SKILLS).then().statusCode(200).body(state, equalTo("ACTIVE"));
+        owner().delete(SKILLS + "/foreign-digest").then().statusCode(204);
     }
 
     @Test

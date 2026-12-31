@@ -20,31 +20,31 @@
 {/if}
 
 {#if !proposals.isEmpty}
-<section class="skill-section" id="skill-proposals" aria-labelledby="skill-proposals-heading">
+<div id="skill-proposals">
+{#if !learned.isEmpty}
+<section class="skill-section" aria-labelledby="skill-proposals-heading">
     <h2 id="skill-proposals-heading" class="panel-title">Proposed by the agent</h2>
     <p class="muted">The agent learned these from a conversation, or wrote them to replace several of its skills that are the same procedure. It does not use one until you accept it, and drops the ones nobody takes up in {proposalDays} days.</p>
     <ul class="skill-grid">
-    {#for p in proposals}
-        <li class="skill-card" data-skill="{p.skill.name}" data-state="proposed">
-            <div class="skill-top">
-                <strong class="mono skill-name">{p.skill.name}</strong>
-                <span class="pill pill-warn">Proposed</span>
-            </div>
-            <p class="skill-desc">{p.skill.description}</p>
-            <details class="skill-steps">
-                <summary>Read the steps</summary>
-                <pre>{p.steps}</pre>
-            </details>
-            <p class="skill-source muted">{p.writer}{#if p.skill.created} {#include console/time t=p.skill.created /}{/if}</p>
-            <div class="row-actions">
-                <button class="btn btn-primary btn-sm" hx-post="/api/admin/skills/{p.skill.name}/accept" hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Accept</button>
-                <button class="btn btn-danger btn-sm" hx-delete="/api/admin/skills/{p.skill.name}" data-confirm-action="Delete proposal" data-confirm-target="{p.skill.name}" data-confirm="The proposal is removed. The agent can propose it again when the same kind of work comes back." hx-target="#skill-proposal-result" hx-swap="innerHTML" data-refresh-on-success>Delete</button>
-            </div>
-        </li>
+    {#for p in learned}
+        {#include console/skill-proposal p=p /}
     {/for}
     </ul>
-    <div id="skill-proposal-result" class="result"></div>
 </section>
+{/if}
+{#if !brought.isEmpty}
+<section class="skill-section" aria-labelledby="skill-brought-heading">
+    <h2 id="skill-brought-heading" class="panel-title">Brought from another agent</h2>
+    <p class="muted">Someone else wrote these. Only you can put one in use, so read its steps first. The ones you do not accept or pin in {proposalDays} days are dropped.</p>
+    <ul class="skill-grid">
+    {#for p in brought}
+        {#include console/skill-proposal p=p /}
+    {/for}
+    </ul>
+</section>
+{/if}
+<div id="skill-proposal-result" class="result"></div>
+</div>
 {/if}
 
 <section class="skill-section" aria-labelledby="skill-catalogue-heading">

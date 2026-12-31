@@ -6,7 +6,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** The statements the owner picked from a {@link ForeignPreview}, by its digest and their ids. */
+/** The statements and the skills the owner picked from a {@link ForeignPreview}, by its digest and their ids. */
 public record ForeignSelection(String digest, List<String> ids) {
 
     /**

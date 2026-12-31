@@ -64,6 +64,12 @@ class InMemorySkillStore implements SkillStore {
     }
 
     @Override
+    public Skill propose(Skill skill) {
+        states.put(skill.name(), SkillState.PROPOSED);
+        return save(skill, SkillCreator.INSTALLED);
+    }
+
+    @Override
     public boolean accept(String name) {
         return states.replace(name, SkillState.PROPOSED, SkillState.ACTIVE);
     }

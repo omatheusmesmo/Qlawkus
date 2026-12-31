@@ -209,7 +209,9 @@ public class CognitionReconciler {
                 for (SkillEntity entity : owned) {
                     if (files.get(entity.name).isEmpty()) {
                         Skill skill = new Skill(entity.name, entity.description, entity.body);
-                        if (entity.state() == SkillState.PROPOSED) {
+                        if (entity.state() == SkillState.PROPOSED && !entity.creator().isTheAgent()) {
+                            files.propose(skill);
+                        } else if (entity.state() == SkillState.PROPOSED) {
                             files.learn(skill);
                         } else {
                             files.save(skill, entity.creator());

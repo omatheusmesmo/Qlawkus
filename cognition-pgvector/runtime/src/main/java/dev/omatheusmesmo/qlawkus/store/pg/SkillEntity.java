@@ -90,7 +90,7 @@ public class SkillEntity extends PanacheEntityBase {
         entity.useCount++;
         entity.lastUsedAt = Instant.now();
         boolean waiting = entity.state() == SkillState.PROPOSED;
-        if (waiting && entity.useCount < promoteAfterUses) {
+        if (waiting && !entity.creator().promotes(entity.useCount, promoteAfterUses)) {
             return false;
         }
         entity.moveTo(SkillState.ACTIVE);

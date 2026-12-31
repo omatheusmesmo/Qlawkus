@@ -100,6 +100,21 @@ class ManagementConsoleTest {
     }
 
     @Test
+    void aSkillOfAnotherAgentIsNotShownAsOneTheAgentProposes() {
+        skills.propose(new Skill("brought-skill", "An example", "1. Do <b>this</b>"));
+        try {
+            ConsoleAuth.session().when().get("/console/skills").then().statusCode(200)
+                    .body(containsString("Brought from another agent"))
+                    .body(not(containsString("Proposed by the agent")))
+                    .body(containsString("data-skill=\"brought-skill\" data-state=\"proposed\""))
+                    .body(containsString("1. Do &lt;b&gt;this&lt;/b&gt;"))
+                    .body(containsString("hx-post=\"/api/admin/skills/brought-skill/accept\""));
+        } finally {
+            skills.delete("brought-skill");
+        }
+    }
+
+    @Test
     void aMergedSkillSaysWhatItReplacesAndAnArchivedOneCanBeRestored() {
         skills.learn(new Skill("merged-skill", "An example", "1. Do it"));
         skills.save(new Skill("old-skill", "An example", "1. Do it"), SkillCreator.AGENT);

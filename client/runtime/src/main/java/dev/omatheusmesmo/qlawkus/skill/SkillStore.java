@@ -55,6 +55,14 @@ public interface SkillStore {
      */
     Skill learn(Skill skill);
 
+    /**
+     * Keeps a skill someone else wrote as {@link SkillState#PROPOSED}, for the owner to read first. It counts as installed,
+     * and only {@link #accept(String)} makes it active, however often it is used.
+     *
+     * @throws IllegalStateException when there is a skill with that name
+     */
+    Skill propose(Skill skill);
+
     /** Makes a proposal {@link SkillState#ACTIVE}. Returns {@code false} when there is no proposal with that name. */
     boolean accept(String name);
 
@@ -66,8 +74,9 @@ public interface SkillStore {
 
     /**
      * Records that a skill was followed or that its script ran: bumps its usage count and last-used time and
-     * revives it to {@link SkillState#ACTIVE}, a proposal only after
-     * {@code qlawkus.skills.proposals.promote-after-uses} of them. Best-effort: never throws, and is a no-op for
+     * revives it to {@link SkillState#ACTIVE}, a proposal of the agent only after
+     * {@code qlawkus.skills.proposals.promote-after-uses} of them and one of somebody else never. Best-effort: never throws,
+     * and is a no-op for
      * read-only bundled skills.
      */
     void recordUse(String name);

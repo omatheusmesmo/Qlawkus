@@ -21,6 +21,14 @@ public enum SkillCreator {
         return this == LEARNED || this == AGENT;
     }
 
+    /**
+     * Whether a proposal of this writer becomes active after so many uses. A use is a decision of the model, so what
+     * somebody else wrote waits for the owner.
+     */
+    public boolean promotes(long uses, int promoteAfterUses) {
+        return isTheAgent() && uses >= promoteAfterUses;
+    }
+
     /** Who a skill belongs to once this one saves over it: an edit changes nothing, an install replaces all of it. */
     public SkillCreator over(SkillCreator first) {
         return this == INSTALLED ? this : first;

@@ -115,6 +115,15 @@ public class MarkdownSkillFiles {
                 SkillUsage::improved, false);
     }
 
+    /** Someone else wrote it, so its text is recorded as an installed one. */
+    public synchronized Skill propose(Skill skill) {
+        if (loadAll().containsKey(skill.name())) {
+            throw new IllegalStateException("There is a skill named " + skill.name());
+        }
+        return write(skill, SkillUsage.created(SkillCreator.INSTALLED, SkillState.PROPOSED, System.currentTimeMillis()),
+                UnaryOperator.identity(), true);
+    }
+
     /** What is recorded of a skill that is there. */
     public SkillUsage usageOf(String name) {
         return readUsage().getOrDefault(name, SkillUsage.initial());

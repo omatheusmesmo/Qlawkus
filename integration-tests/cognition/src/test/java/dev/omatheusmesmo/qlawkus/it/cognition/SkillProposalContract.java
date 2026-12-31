@@ -71,6 +71,21 @@ abstract class SkillProposalContract {
     }
 
     @Test
+    void ofSomeoneElseWaitsForTheOwnerHoweverOftenItIsUsed() {
+        inTransaction(() -> store().propose(skill("1. One")));
+
+        for (int use = 0; use < 3; use++) {
+            use();
+        }
+        assertEquals(List.of(SkillState.PROPOSED, SkillCreator.INSTALLED),
+                List.of(info().orElseThrow().state(), info().orElseThrow().creator()));
+        assertFalse(isInjected());
+
+        assertTrue(inTransaction(() -> store().accept(NAME)));
+        assertTrue(isInjected());
+    }
+
+    @Test
     void isDeletedOnceNobodyTookItUp() {
         learn("1. One");
         assertEquals(0, sweepAndExpire());
