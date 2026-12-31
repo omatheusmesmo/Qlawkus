@@ -289,6 +289,22 @@ Voice is not a page of its own: it is a full-screen layer on the Chat page. With
 
 The page also shows the episodic journals. An expired fact is marked as expired and is kept out of recall, but it stays listed until it is removed. Review, curate and purge are HTMX calls to `/api/admin/memory/*`. See xref:memory.adoc[Memory].
 
+=== Conversations
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/conversations-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/conversations-light.png" alt="The Conversations page with a search box, a range of days, who said it, and the messages found" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/conversations` finds what you or the agent said, on any channel, newest first and 20 to a page. The search takes whole words, in any order, or an exact phrase between double quotes, and case and accents do not count. You can narrow it to a range of days, in the time zone of the agent, and to what you or the agent said. Click the name of a conversation to search only in it. The search is part of the address of the page, so you can bookmark it.
+
+Each message shows who said it, when, and in which conversation. The channel is not shown, because the archive does not record it. A message that rests on content from outside is marked, and all text is shown as it was written, never as formatted content.
+
+Choose both days and *Export these days* downloads those messages as one Markdown document. See xref:memory.adoc#_searching_past_conversations[Searching past conversations] for what is in the archive and for the limits.
+
 === Skills
 
 [subs=attributes]
