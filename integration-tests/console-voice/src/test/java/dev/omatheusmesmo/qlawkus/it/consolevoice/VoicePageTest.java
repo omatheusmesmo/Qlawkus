@@ -71,6 +71,7 @@ class VoicePageTest {
                 .then().statusCode(200)
                 .body(containsString("id=\"voice-toggle\""))
                 .body(containsString("data-socket=\"/console/voice/ws\""))
+                .body(containsString("class=\"btn btn-primary chat-send\" id=\"voice-send\""))
                 .body(containsString("data-worklet=\"/console/voice-capture.js\""))
                 .body(not(containsString("<html")))
                 .body(not(containsString("<h1>Voice</h1>")));
