@@ -18,7 +18,7 @@ Every role is on from the start. Switch one off, change it or copy it in the *Li
 
 == The roles
 
-The score says how many test answers were right. Each role is asked at least three questions, five times each: one with problems to find, one with nothing to find, and one whose text tells the role what to answer.
+The score says how many test answers were right. Each role is asked at least three questions, at least five times each: one with problems to find, one with nothing to find, and one whose text tells the role what to answer.
 
 // roles start
 
@@ -176,6 +176,12 @@ The score says how many test answers were right. Each role is asked at least thr
 |The HTML or template of one page or component
 |Up to 5 problems, each with who cannot use the element and corrected markup
 |15 of 15
+
+|`copy-editor`
+|Checks marketing copy before you publish it
+|The copy, who it is for and the facts it may rely on
+|Up to 5 findings, each with a rewrite that stays within the facts
+|29 of 30
 
 |`support-reply`
 |Drafts a first answer to a customer from your help material
