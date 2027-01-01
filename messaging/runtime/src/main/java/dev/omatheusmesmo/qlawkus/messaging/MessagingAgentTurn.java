@@ -13,6 +13,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.AgentService;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.agent.TurnReply;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.approval.UnseenAddressGuard;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
@@ -55,6 +56,7 @@ class MessagingAgentTurn {
     private final ProviderRegistry providerRegistry;
     private final AgentMeters meters;
     private final MessagingReplies replies;
+    private final VerificationNotice verificationNotice;
 
     @Inject
     MessagingAgentTurn(MessagingAuthService authService, AgentService agentService,
@@ -63,7 +65,7 @@ class MessagingAgentTurn {
             SessionCompactionTracker sessionCompaction, VoiceTranscriptionService transcriptionService,
             VoiceResponsePreference voicePreference, TtsRouter ttsRouter, ToolProgressSettings toolProgress,
             ToolProgressRouter progressRouter, ProviderRegistry providerRegistry, AgentMeters meters,
-            MessagingReplies replies) {
+            MessagingReplies replies, VerificationNotice verificationNotice) {
         this.authService = authService;
         this.agentService = agentService;
         this.agentRunnerInstance = agentRunnerInstance;
@@ -78,6 +80,7 @@ class MessagingAgentTurn {
         this.providerRegistry = providerRegistry;
         this.meters = meters;
         this.replies = replies;
+        this.verificationNotice = verificationNotice;
     }
 
     /** Runs the turn on the calling thread, which must be a worker, and leaves no delivery or request context behind. */
@@ -146,14 +149,17 @@ class MessagingAgentTurn {
                     if (work.mayHaveChangedSomething()) {
                         Log.warnf("MessagingOrchestrator: agent failed after %d tool steps, %d able to change something: %s "
                                 + "Not answering again.", work.calls(), work.changing(), ModelProblems.explain(e));
-                        return TurnReply.notice(stoppedTurnReply(e, ceiling, work));
+                        return TurnReply.notice(
+                                verificationNotice.append(conversationId, stoppedTurnReply(e, ceiling, work)));
                     }
                     Log.warnf("MessagingOrchestrator: agent failed: %s Answering through AgentService instead.",
                             ModelProblems.explain(e));
                 }
             }
             try {
-                return TurnReply.notice(agentService.chatSync(conversationId, text));
+                verificationNotice.begin(conversationId);
+                return TurnReply.notice(
+                        verificationNotice.append(conversationId, agentService.chatSync(conversationId, text)));
             } finally {
                 conversationLifecycle.afterTurn(conversationId);
             }

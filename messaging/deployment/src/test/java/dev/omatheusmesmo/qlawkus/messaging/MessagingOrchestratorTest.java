@@ -29,6 +29,7 @@ import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
@@ -773,6 +774,32 @@ class MessagingOrchestratorTest {
         assertTrue(reply.contains("(last: sendMail)"), reply);
         assertFalse(reply.contains("limit of"), reply);
         verify(orchestrator.meters, never()).turnCeiling(any());
+    }
+
+    @Test
+    void aReplyWrittenAfterTheRunnerFailedStillCarriesTheVerificationLine() {
+        VerificationNotice notice = mock(VerificationNotice.class);
+        when(notice.append(any(), anyString())).thenAnswer(call -> call.getArgument(1) + " [checked]");
+        orchestrator.verificationNotice = notice;
+        runnerThatFailsAfter(new IllegalStateException("provider down"), "sendMail");
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "mail them"))
+                .await().indefinitely();
+
+        assertTrue(sentReply().endsWith("[checked]"), sentReply());
+    }
+
+    @Test
+    void theFallbackAnswerCarriesTheVerificationLine() {
+        VerificationNotice notice = mock(VerificationNotice.class);
+        when(notice.append(any(), anyString())).thenAnswer(call -> call.getArgument(1) + " [checked]");
+        orchestrator.verificationNotice = notice;
+        runnerThatFailsAfter(new IllegalStateException("provider down"));
+        when(agentService.chatSync(anyString(), eq("hello"))).thenReturn("answered by the fallback");
+
+        orchestrator.process(MessagingMessage.text("telegram", "chat-1", "user-1", "hello")).await().indefinitely();
+
+        assertEquals("answered by the fallback [checked]", sentReply());
+        verify(notice).begin(any());
     }
 
     @Test

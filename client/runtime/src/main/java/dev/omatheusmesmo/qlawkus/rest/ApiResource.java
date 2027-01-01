@@ -142,13 +142,14 @@ public class ApiResource {
 
     private String syncTurn(String conversation, String message) {
         lifecycle.beforeTurn(conversation);
+        verificationNotice.begin(conversation);
         try {
             return verificationNotice.append(conversation, agentService.chatSync(conversation, message));
         } catch (RuntimeException e) {
             if (!ConversationId.isCrew(conversation)) {
                 Optional<String> reply = ModelProblems.ownerReply(conversation, e);
                 if (reply.isPresent()) {
-                    return reply.get();
+                    return verificationNotice.append(conversation, reply.get());
                 }
             }
             throw e;

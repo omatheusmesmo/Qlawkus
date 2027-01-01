@@ -240,6 +240,17 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void theConversationIsNotedBeforeAnApprovedCallRuns() {
+        List<String> noted = new ArrayList<>();
+        service.beforeApprovedRun = memoryId -> noted.add(memoryId + " after " + tools.calls.size() + " calls");
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        service.approve(store.list().get(0).id(), "owner");
+
+        assertEquals(List.of("telegram:42 after 0 calls"), noted);
+    }
+
+    @Test
     void approvingRunsTheStoredArgumentsExactlyOnceAndRecordsTheResult() {
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
         String id = store.list().get(0).id();

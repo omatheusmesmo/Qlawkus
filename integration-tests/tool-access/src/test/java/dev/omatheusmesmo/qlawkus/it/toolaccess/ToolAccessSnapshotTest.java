@@ -88,7 +88,7 @@ class ToolAccessSnapshotTest {
             "rememberFact", "replyToEmail", "runCommand", "runLocalTests", "sendEmail", "sendToSession", "shareFile",
             "startGoogleAuthorization", "submitReview", "trashEmail", "trashFile", "untrashEmail", "untrashFile",
             "updateCell", "updateCoreIdentity", "updateCurrentState", "updateEvent", "updateMood", "updateName",
-            "updateOwnerName", "updateUserProfile", "uploadFile", "uploadObject", "writeSheet");
+            "updateOwnerName", "updateUserProfile", "uploadFile", "uploadObject", "verifyProject", "writeSheet");
 
     private static final String SNAPSHOT = "tool-access.snapshot";
     private static final String UPDATE_PROPERTY = "qlawkus.tool-access.update";

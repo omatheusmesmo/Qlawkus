@@ -1,0 +1,114 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-verification-projects-projects-command]] [.property-path]##link:#qlawkus-client_qlawkus-verification-projects-projects-command[`+++qlawkus.verification.projects."projects".command+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.verification.projects."projects".command+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The command that checks the project, run with `sh -c` in the project directory.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_VERIFICATION_PROJECTS__PROJECTS__COMMAND+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_VERIFICATION_PROJECTS__PROJECTS__COMMAND+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|required icon:exclamation-circle[title=Configuration property is required]
+
+a| [[qlawkus-client_qlawkus-verification-projects-projects-timeout]] [.property-path]##link:#qlawkus-client_qlawkus-verification-projects-projects-timeout[`+++qlawkus.verification.projects."projects".timeout+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.verification.projects."projects".timeout+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The longest the command may run before it is stopped and counted as failed.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_VERIFICATION_PROJECTS__PROJECTS__TIMEOUT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_VERIFICATION_PROJECTS__PROJECTS__TIMEOUT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-verification[icon:question-circle[title=More information about the Duration format]]
+|`+++10M+++`
+
+a| [[qlawkus-client_qlawkus-verification-ignored-directories]] [.property-path]##link:#qlawkus-client_qlawkus-verification-ignored-directories[`+++qlawkus.verification.ignored-directories+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.verification.ignored-directories+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Directory names left out when looking for changed files, at any depth: build output, dependencies and caches.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_VERIFICATION_IGNORED_DIRECTORIES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_VERIFICATION_IGNORED_DIRECTORIES+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|`+++.git+++`, `+++target+++`, `+++build+++`, `+++node_modules+++`, `+++dist+++`, `+++.gradle+++`, `+++.idea+++`, `+++__pycache__+++`, `+++.venv+++`, `+++.pytest_cache+++`, `+++.mypy_cache+++`
+
+a| [[qlawkus-client_qlawkus-verification-max-summary-chars]] [.property-path]##link:#qlawkus-client_qlawkus-verification-max-summary-chars[`+++qlawkus.verification.max-summary-chars+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.verification.max-summary-chars+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Maximum characters of command output returned to the model. The end of the output is kept.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_VERIFICATION_MAX_SUMMARY_CHARS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_VERIFICATION_MAX_SUMMARY_CHARS+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++4000+++`
+
+|===
+
+ifndef::no-duration-note[]
+[NOTE]
+[id=duration-note-anchor-qlawkus-client_qlawkus-verification]
+.About the Duration format
+====
+To write duration values, use the standard `java.time.Duration` format.
+See the link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html#parse(java.lang.CharSequence)[Duration#parse() Java API documentation] for more information.
+
+You can also use a simplified format, starting with a number:
+
+* If the value is only a number, it represents time in seconds.
+* If the value is a number followed by `ms`, it represents time in milliseconds.
+
+In other cases, the simplified format is translated to the `java.time.Duration` format for parsing:
+
+* If the value is a number followed by `h`, `m`, or `s`, it is prefixed with `PT`.
+* If the value is a number followed by `d`, it is prefixed with `P`.
+====
+endif::no-duration-note[]

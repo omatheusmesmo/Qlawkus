@@ -82,6 +82,9 @@ include::includes/qlawkus-client_qlawkus.consolidator.adoc[]
 === Startup thought
 include::includes/qlawkus-client_qlawkus.startup-thought.adoc[]
 
+=== Project verification
+include::includes/qlawkus-client_qlawkus.verification.adoc[]
+
 === Workspace
 include::includes/qlawkus-client_qlawkus.workspace.adoc[]
 

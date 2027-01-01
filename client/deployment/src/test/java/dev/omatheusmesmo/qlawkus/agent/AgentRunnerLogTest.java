@@ -14,6 +14,7 @@ import java.util.logging.LogRecord;
 import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.CapturedLogs;
@@ -66,7 +67,7 @@ class AgentRunnerLogTest {
                 new ReplyLanguageResolver(new PromptReplyLanguageDecision(null, null, null),
                         (message, previous) -> Optional.empty()),
                 mock(ConversationLifecycle.class),
-                mock(TaskLedgers.class), null);
+                mock(TaskLedgers.class), mock(VerificationNotice.class));
     }
 
     private static SecretRedactor redactor() {

@@ -14,7 +14,9 @@ import dev.omatheusmesmo.qlawkus.agent.PreModelHandlers;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.agent.SideQuestion;
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
+import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskStatusService;
+import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.attachment.AttachmentChat;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.VoiceResponsePreference;
@@ -80,6 +82,7 @@ final class OrchestratorFixture {
     OwnerChatDirectory ownerChats = mock(OwnerChatDirectory.class);
     AgentMeters meters = mock(AgentMeters.class);
     ReplyMarks marks = mock(ReplyMarks.class);
+    VerificationNotice verificationNotice = new VerificationNotice(mock(TaskLedgers.class), true);
 
     OrchestratorFixture() {
         when(authService.isAuthorized(any())).thenReturn(true);
@@ -140,7 +143,7 @@ final class OrchestratorFixture {
         MessagingAgentTurn agentTurn = new MessagingAgentTurn(authService, agentService, agentRunnerInstance,
                 deliveryContextInstance,
                 conversationLifecycle, sessionCompaction, transcriptionService, voicePreference, ttsRouter, toolProgress,
-                progressRouter, providerRegistry, meters, replies);
+                progressRouter, providerRegistry, meters, replies, verificationNotice);
         return new MessagingOrchestrator(authService, ownerChats, sessions, gate, commands, agentTurn, replies);
     }
 }
