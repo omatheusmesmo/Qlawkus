@@ -29,7 +29,7 @@ class TriggerResourceTest {
     void theRightCredentialIsAnsweredWith202AndTheRunId() throws IOException {
         TriggerResource resource = resource(TriggerFixture.trigger(SECRET, 16384, 6));
 
-        Response response = resource.fire(NAME, "Bearer " + SECRET, null, stream("{\"ok\":true}"));
+        Response response = resource.fire(NAME, "Bearer " + SECRET, null, null, null, stream("{\"ok\":true}"));
 
         assertEquals(202, response.getStatus());
         assertEquals(new TriggerAccepted(seen.get().runId()), response.getEntity());
@@ -39,8 +39,8 @@ class TriggerResourceTest {
     void aWrongCredentialAndAnUnknownNameAreBothAnsweredWith401() throws IOException {
         TriggerResource resource = resource(TriggerFixture.trigger(SECRET, 16384, 6));
 
-        assertEquals(401, resource.fire(NAME, "Bearer other-secret", null, stream("{}")).getStatus());
-        assertEquals(401, resource.fire("missing", "Bearer " + SECRET, null, stream("{}")).getStatus());
+        assertEquals(401, resource.fire(NAME, "Bearer other-secret", null, null, null, stream("{}")).getStatus());
+        assertEquals(401, resource.fire("missing", "Bearer " + SECRET, null, null, null, stream("{}")).getStatus());
         assertNull(seen.get());
     }
 
@@ -49,7 +49,7 @@ class TriggerResourceTest {
         TriggerResource resource = resource(TriggerFixture.trigger(SECRET, 20_000, 6));
         CountingStream body = new CountingStream("x".repeat(50_000));
 
-        Response response = resource.fire(NAME, "Bearer " + SECRET, null, body);
+        Response response = resource.fire(NAME, "Bearer " + SECRET, null, null, null, body);
 
         assertEquals(413, response.getStatus());
         assertEquals(20_001, body.bytesRead());
@@ -63,8 +63,8 @@ class TriggerResourceTest {
             CountingStream known = new CountingStream("x".repeat(50_000));
             CountingStream unknown = new CountingStream("x".repeat(50_000));
 
-            assertEquals(401, resource.fire(NAME, "Bearer other-secret", null, known).getStatus());
-            assertEquals(401, resource.fire("missing", "Bearer other-secret", null, unknown).getStatus());
+            assertEquals(401, resource.fire(NAME, "Bearer other-secret", null, null, null, known).getStatus());
+            assertEquals(401, resource.fire("missing", "Bearer other-secret", null, null, null, unknown).getStatus());
 
             assertEquals(known.bytesRead(), unknown.bytesRead());
         }
@@ -74,8 +74,8 @@ class TriggerResourceTest {
     void requestsPastThePerMinuteLimitAreAnsweredWith429() throws IOException {
         TriggerResource resource = resource(TriggerFixture.trigger(SECRET, 16384, 1));
 
-        assertEquals(202, resource.fire(NAME, "Bearer " + SECRET, null, stream("{}")).getStatus());
-        assertEquals(429, resource.fire(NAME, "Bearer " + SECRET, null, stream("{}")).getStatus());
+        assertEquals(202, resource.fire(NAME, "Bearer " + SECRET, null, null, null, stream("{}")).getStatus());
+        assertEquals(429, resource.fire(NAME, "Bearer " + SECRET, null, null, null, stream("{}")).getStatus());
     }
 
     @Test
@@ -83,7 +83,7 @@ class TriggerResourceTest {
         TriggerResource resource = resource(TriggerFixture.trigger(SECRET, 16384, 6),
                 new TriggerFixture.Owners(null, Set.of()));
 
-        assertEquals(503, resource.fire(NAME, "Bearer " + SECRET, null, stream("{}")).getStatus());
+        assertEquals(503, resource.fire(NAME, "Bearer " + SECRET, null, null, null, stream("{}")).getStatus());
         assertNull(seen.get());
     }
 

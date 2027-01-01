@@ -6,7 +6,7 @@
 
 A trigger lets an outside system start an agent turn: a deploy failed, a pull request was opened, a form was submitted. The optional `triggers` capability adds `POST /api/triggers/{name}`. It answers `202` at once with a run id, the agent works in the background, and its reply goes to your chat, never back to the caller.
 
-Triggers are defined in configuration. There is no editor in the console yet and no filter per source: every request that passes the credential starts the turn.
+Triggers are defined in configuration. There is no editor in the console yet. A `generic` trigger starts a turn for every request that passes the credential; a `github` trigger verifies the GitHub signature and accepts only selected events from an allowlist of repositories.
 
 == Define a trigger
 
@@ -41,7 +41,15 @@ qlawkus.triggers."github-deploy".auth=hmac
 
 |`max-body-bytes`
 |`16384`
-|The longest body accepted, in bytes. A larger one is answered `413`.
+|The longest body accepted, in bytes. A larger one is answered `413`. A `github` trigger always accepts up to 1 MiB, because an event is long and only a few fields of it reach the model: there this setting limits only the block the model is given.
+
+|`kind`
+|`generic`
+|`generic` accepts any body. `github` always verifies `X-Hub-Signature-256`, filters GitHub events, and skips duplicate deliveries.
+
+|`github.repositories`
+|none
+|Repositories allowed for `kind=github`, as `owner/name`, separated by commas and compared without regard to ASCII case. Without it, every GitHub event is ignored.
 
 |`per-minute`
 |`6`
@@ -72,16 +80,40 @@ curl -X POST https://agent.example.com/api/triggers/github-deploy \
   -d '{"action":"completed","conclusion":"failure"}'
 ----
 
-=== A GitHub webhook
+[[_github_events]]
+=== GitHub events
 
-With `auth=hmac` the caller signs the raw body with the secret and sends `sha256=` followed by the hex HMAC-SHA256, which is what GitHub does. In the repository or organization settings, add a webhook:
+For a GitHub repository webhook, set `kind=github` and list the allowed repositories:
 
-* *Payload URL*: `https://agent.example.com/api/triggers/github-deploy`
+[source,properties]
+----
+qlawkus.triggers."github-events".kind=github
+qlawkus.triggers."github-events".github.repositories=acme/app,acme/api
+qlawkus.triggers."github-events".prompt=Summarize the GitHub event and suggest the next step. Keep it short.
+qlawkus.triggers."github-events".provider=telegram
+----
+
+With `kind=github`, Qlawkus always checks `X-Hub-Signature-256` against the trigger secret (even if `auth` is left at its default) and ignores `Authorization: Bearer`. In the repository or organization settings, add a webhook:
+
+* *Payload URL*: `https://agent.example.com/api/triggers/github-events`
 * *Content type*: `application/json`
 * *Secret*: the same secret as in the keystore
-* *Events*: the ones you want, such as `Deployment status` or `Pull request`
+* *Events*: `Check runs` and `Pull request review comments`
 
-A signature made over another body is refused. A form-encoded body is accepted too: the signature is checked over the bytes that arrived, whatever they are.
+Two events start a turn:
+
+* `check_run` with `action` `completed` and `conclusion` `failure`
+* `pull_request_review_comment` with `action` `created`
+
+Repository names are matched as `owner/name` with ASCII case folding (`Acme/App` matches `acme/app`). Any other signed event, an unlisted repository, an empty allowlist, or a missing or malformed `X-GitHub-Delivery` header answers `202` with an empty body and starts nothing, without using the rate limit.
+
+Only a few fields reach the model (repository, event, check name, conclusion, address, and comment text cut to 1000 characters), all inside the untrusted block. The raw webhook body is not passed through.
+
+The last 256 `X-GitHub-Delivery` ids are saved in `triggers/<name>.deliveries.json` under `qlawkus.agent.state.root` before the turn starts. A redelivery answers `202` and never runs twice, including after a restart or after a failed turn. If the delivery log cannot be written, no turn starts.
+
+=== Custom HMAC webhook
+
+With `kind=generic` and `auth=hmac`, the caller signs the raw body with the secret and sends `sha256=` followed by the hex HMAC-SHA256. A signature made over another body is refused. A form-encoded body is accepted too: the signature is checked over the bytes that arrived, whatever they are.
 
 == What the agent sees
 
@@ -125,7 +157,7 @@ WARNING: The body is an untrusted input. Write the prompt so that it says what t
 |Answer |When
 
 |`202`
-|The run started. The body is `{"runId":"..."}`.
+|The request was accepted. When a turn started, the body is `{"runId":"..."}`. When a `github` trigger ignored the event, repository, or duplicate delivery, the body is empty.
 
 |`401`
 |The credential is missing, wrong or malformed, or the name is not a trigger. The answer is the same in all four cases, so a name cannot be probed.

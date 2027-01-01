@@ -106,7 +106,7 @@ Write `/pause` to stop everything the agent starts by itself, on any channel or 
 |Refused, and the agent is told why.
 
 |Webhook triggers
-|Refused with 503, and nothing is run. The caller may send the request again.
+|Refused with 503, and nothing is run. The caller may send the request again. See xref:triggers.adoc#_github_events[GitHub events] for `kind=github` triggers.
 |===
 
 These go on: your conversations, the work that is already running, background jobs, approvals with the turn that follows your decision, and the nightly upkeep of memory and skills. That upkeep calls no tools and sends no messages, and the journal of a night that is skipped could not be written later.

@@ -35,11 +35,13 @@ public class TriggerResource {
     @Consumes(MediaType.WILDCARD)
     @Produces(MediaType.APPLICATION_JSON)
     public Response fire(@PathParam("name") String name, @HeaderParam("Authorization") String authorization,
-            @HeaderParam("X-Hub-Signature-256") String signature, InputStream body) throws IOException {
+            @HeaderParam("X-Hub-Signature-256") String signature, @HeaderParam("X-GitHub-Event") String githubEvent,
+            @HeaderParam("X-GitHub-Delivery") String githubDelivery, InputStream body) throws IOException {
         byte[] payload = body == null ? new byte[0] : body.readNBytes(ingress.bytesToRead());
-        TriggerResult result = ingress.accept(name, authorization, signature, payload);
+        TriggerResult result = ingress.accept(name, authorization, signature, githubEvent, githubDelivery, payload);
         return switch (result.decision()) {
             case ACCEPTED -> Response.accepted(new TriggerAccepted(result.runId())).build();
+            case IGNORED -> Response.accepted().build();
             case UNAUTHORIZED -> Response.status(Response.Status.UNAUTHORIZED).build();
             case PAUSED, NO_DESTINATION -> Response.status(Response.Status.SERVICE_UNAVAILABLE).build();
             case TOO_LARGE -> Response.status(Response.Status.REQUEST_ENTITY_TOO_LARGE).build();
