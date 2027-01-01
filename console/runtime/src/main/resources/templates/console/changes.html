@@ -1,0 +1,137 @@
+{#include console/base}
+{#title}Qlawkus Console - Changes{/title}
+{#head}
+    <script src="/console/changes.js" defer></script>
+{/head}
+<header class="content-head">
+    <h1>Changes</h1>
+    <p class="lede">Review uncommitted changes in workspace repositories and send line comments to chat as a draft.</p>
+</header>
+
+{#if repositories.isEmpty && !error}
+<section class="panel" aria-labelledby="changes-empty-title">
+    <h2 class="panel-title" id="changes-empty-title">Repositories</h2>
+    <div class="panel-body">
+        <p class="muted">No git repositories were found under the workspace.</p>
+    </div>
+</section>
+{#else}
+<section class="panel" aria-labelledby="changes-picker-title">
+    <h2 class="panel-title" id="changes-picker-title">Repository</h2>
+    <div class="panel-body">
+        <form class="changes-picker" method="get" action="/console/changes">
+            <div class="field changes-picker-field">
+                <label class="field-label" for="changes-repo">Repository</label>
+                <select class="select" id="changes-repo" name="repository">
+                    {#for repo in repositories}
+                    <option value="{repo}"{#if repo == selectedRepository} selected{/if}>{repo}</option>
+                    {/for}
+                </select>
+            </div>
+            <div class="actions">
+                <button type="submit" class="btn btn-secondary">Open</button>
+            </div>
+        </form>
+        {#if repositoriesTruncated}
+        <p class="muted changes-note">Not all repositories under the workspace were listed.</p>
+        {/if}
+    </div>
+</section>
+{/if}
+
+{#if error}
+<p class="chat-error" role="alert">{error}</p>
+{/if}
+
+{#if changes}
+<section class="changes-review" data-repo="{changes.repository}" aria-label="Changes in {changes.repository}">
+    {#if changes.truncated}
+    <p class="muted changes-note">Some files or lines were cut to keep this page bounded.</p>
+    {/if}
+
+    {#if changes.files.isEmpty}
+    <section class="panel">
+        <div class="panel-body">
+            <p class="muted">No uncommitted changes in <span class="mono">{changes.repository}</span>.</p>
+        </div>
+    </section>
+    {#else}
+    <section class="panel" aria-labelledby="changes-files-title">
+        <h2 class="panel-title" id="changes-files-title">Changed files ({changes.files.size})</h2>
+        <div class="panel-body">
+            <ul class="changes-files">
+                {#for file in changes.files}
+                <li class="changes-file-item">
+                    <a class="changes-file-link mono" href="#diff-file-{file_index}">{file.path}</a>
+                    <span class="pill changes-status changes-status-{file.statusTone}">{file.statusLabel}</span>
+                    {#if !file.binary && !file.empty}
+                    <span class="changes-counts mono"><span class="changes-add">+{file.added}</span> <span class="changes-del">-{file.removed}</span></span>
+                    {/if}
+                </li>
+                {/for}
+            </ul>
+        </div>
+    </section>
+
+    {#for file in changes.files}
+    <article class="panel diff-file" id="diff-file-{file_index}" data-file="{file.path}">
+        <header class="panel-title diff-file-head">
+            <div class="diff-file-title">
+                <span class="mono diff-file-path">{file.path}</span>
+                {#if file.oldPath}
+                <span class="muted diff-file-old">from <span class="mono">{file.oldPath}</span></span>
+                {/if}
+            </div>
+            <div class="diff-file-meta">
+                <span class="pill changes-status changes-status-{file.statusTone}">{file.statusLabel}</span>
+                {#if file.truncated}
+                <span class="pill">Truncated</span>
+                {/if}
+            </div>
+        </header>
+        {#if file.binary}
+        <div class="panel-body">
+            <p class="muted">Binary file changed.</p>
+        </div>
+        {#else if file.empty}
+        <div class="panel-body">
+            <p class="muted">No text diff available.</p>
+        </div>
+        {#else}
+        <div class="diff-scroll">
+            <table class="diff-table">
+                <caption class="sr-only">Changes in {file.path}</caption>
+                <thead class="sr-only">
+                    <tr>
+                        <th scope="col">Old line</th>
+                        <th scope="col">New line</th>
+                        <th scope="col">Change</th>
+                        <th scope="col">Code</th>
+                        <th scope="col">Comment</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {#for hunk in file.hunks}
+                    <tr class="diff-hunk">
+                        <td colspan="5">{hunk.header}</td>
+                    </tr>
+                    {#for line in hunk.lines}
+                    <tr class="diff-line diff-line-{line.kind}">
+                        <td class="diff-num">{#if line.oldLine}{line.oldLine}{/if}</td>
+                        <td class="diff-num">{#if line.newLine}{line.newLine}{/if}</td>
+                        <td class="diff-marker" aria-hidden="true">{line.marker}</td>
+                        <td class="diff-code">{line.text}</td>
+                        <td class="diff-comment-act">{#if line.commentable}<button type="button" class="btn btn-secondary btn-sm diff-comment-btn" data-line="{#if line.kind == 'removed'}removed {/if}line {line.commentLine}" aria-label="Comment on {#if line.kind == 'removed'}removed {/if}line {line.commentLine}">Comment</button>{/if}</td>
+                    </tr>
+                    {/for}
+                    {/for}
+                </tbody>
+            </table>
+        </div>
+        {/if}
+    </article>
+    {/for}
+    {/if}
+</section>
+{/if}
+{/include}

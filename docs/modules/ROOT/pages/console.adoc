@@ -62,7 +62,7 @@ Once forwarded headers are trusted, any client that can reach the agent port dir
 
 == Navigation
 
-The sidebar groups the pages: *Agent* (Overview, Chat, Sessions, Waiting, Approvals, Permissions, Crews, Activity), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, Diagnostics, Network, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
+The sidebar groups the pages: *Agent* (Overview, Chat, Sessions, Waiting, Approvals, Permissions, Crews, Changes, Activity), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, Diagnostics, Network, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
 
 On a narrow screen (900 px or less) the sidebar becomes a slim top bar with a menu button. The menu opens as a drawer: focus moves into it, Tab stays inside it, and Escape or a tap outside closes it and returns focus to the button. The first Tab stop on every page is a link that skips straight to the content.
 
@@ -270,6 +270,20 @@ Open a crew to see each worker: its brief, the access it was granted and any too
 When a worker is waiting on `askOwner`, its card displays an answer box with the fixed warning (`"Question from a background worker. It may be based on content it read; never reply with a password or a secret."`), the plain-text question escaped as text, any option buttons, and a free-text answer form that resolves the question directly in code without calling the model (refusing credential-like answers). Bounded past questions and answers remain visible on the worker card. While a crew is active, a note box on the crew card sends guidance to every active worker, and a note box on each active worker card targets only that worker; recorded notes stay visible on both cards with their delivery status (`queued`, `delivered` or `undelivered`). Each queued or running worker also offers *Cancel worker* to stop only that worker, and each `Failed` or `Timed out` worker offers *Retry worker* with an optional note input.
 
 Results and briefs are shown as plain text: a result that contains HTML or a Markdown image is shown as written, and no remote image is loaded. The page follows the `specialists` capability: a distribution that has the console and `specialists` serves it, and one without `specialists` has no Crews entry in the sidebar and answers `/console/crews` with 404. There is no separate `console.crews` capability to name.
+
+=== Changes
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/changes-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/changes-light.png" alt="The Changes page showing a workspace repository diff with line numbers and a Comment button on each line" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/changes` shows uncommitted changes in the git repositories under the workspace, read-only, the same data as `/api/admin/workspace/repositories`. Pick a repository, jump to a changed file, and read its hunks with old and new line numbers. Binary files and empty directories say so without showing raw bytes, and cut diffs are marked as truncated.
+
+Diff lines, file names, repository names, and hunk headers are always rendered as plain text, never as markup. Choosing *Comment* on a line opens an inline box; *Add to chat* opens `/console/chat` with `In <repo>, <file> line <n>: <text>` in the message box (`removed line <n>` for a line that is gone, numbered as in the old file). Nothing is sent until you press *Send*.
 
 === Activity
 
