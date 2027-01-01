@@ -41,6 +41,7 @@ import dev.omatheusmesmo.qlawkus.config.TasksConfig;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.task.TaskAuditEvent.Stage;
+import dev.omatheusmesmo.qlawkus.usage.SpendLimitReachedException;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.logging.Log;
@@ -551,7 +552,7 @@ public class DynamicTaskScheduler {
         unschedule(task.id());
         recordStatus(missed);
         record(missed, null, Stage.MISSED, null, null);
-        Log.infof("Agent task %s was due while autonomous work was paused and was not run", task.id());
+        Log.infof("Agent task %s was due while autonomous work had to wait and was not run", task.id());
     }
 
     private void retire(String id) {
@@ -625,6 +626,12 @@ public class DynamicTaskScheduler {
             run.count("outcome", "queued").finish();
             activityOutcome = "queued";
         } catch (RuntimeException e) {
+            if (!task.oneShot() && SpendLimitReachedException.in(e).isPresent()) {
+                Log.infof("Agent task %s stopped at the spending limit, and runs again at its next time", task.id());
+                run.count("outcome", "skipped").finish();
+                activityOutcome = "skipped";
+                return;
+            }
             String errorType = e.getClass().getSimpleName();
             record(task, runId, Stage.EXECUTION_FAILED, null, errorType);
             run.fail(e);

@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.cognition.SoulEngine;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import dev.omatheusmesmo.qlawkus.usage.SpendLimitReachedException;
 
 /**
  * Thin core wrapper around the declarative {@link QlawkusAgent}. Computes the dynamic soul
@@ -61,7 +62,7 @@ public class AgentRunner {
             return new TurnReply(notice.append(memoryId, agent.chat(memoryId, soul, message)), turn.id());
         } catch (RuntimeException e) {
             failure = FailureSummary.of(e, redactor::redact);
-            if (!ConversationId.isCrew(memoryId)) {
+            if (!ConversationId.isCrew(memoryId) && !refusedWithNobodyWaiting(e)) {
                 Optional<String> reply = ModelProblems.ownerReply(memoryId, e);
                 if (reply.isPresent()) {
                     return TurnReply.notice(reply.get());
@@ -77,5 +78,10 @@ public class AgentRunner {
             ledgers.turnFinished(memoryId, outcome);
             lifecycle.afterTurn(memoryId);
         }
+    }
+
+    /** A refusal for the spending limit is an answer to the owner, and a run that did not happen for anything else. */
+    private boolean refusedWithNobodyWaiting(RuntimeException failure) {
+        return delivery.unattended() && SpendLimitReachedException.in(failure).isPresent();
     }
 }

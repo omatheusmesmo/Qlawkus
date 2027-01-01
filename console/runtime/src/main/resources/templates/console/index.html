@@ -49,6 +49,33 @@
     </div>
     {/if}
 </section>
+{#if inject:consoleSpending.shown}
+<section class="panel" id="spending" aria-labelledby="ov-spending-title">
+    <h2 class="panel-title" id="ov-spending-title">Spending</h2>
+    <div class="panel-body">
+        {#if inject:consoleSpending.chatStopped}
+        <p><span class="pill pill-warn">Stopped</span> The limit is reached, so no model is called until it starts again or you raise it.</p>
+        {#else if inject:consoleSpending.backgroundStopped}
+        <p><span class="pill pill-warn">Background work stopped</span> {#if inject:consoleSpending.complete}The rest of the limit is kept for your messages.{#else}What was spent cannot be read, so only your messages are answered.{/if}</p>
+        {/if}
+        <p>Today: <span class="mono">{inject:consoleSpending.day}</span>. This month: <span class="mono">{inject:consoleSpending.month}</span>.</p>
+        <p class="muted">An estimate from the prices you entered, not your invoice.</p>
+        <form class="host-form" hx-put="/api/admin/usage/limits" hx-target="#spending-result" hx-swap="none"
+              data-refresh-on-success>
+            <label class="field">
+                <span class="field-label">Limit per day ({inject:consoleSpending.currency})</span>
+                <input class="input" type="text" inputmode="decimal" name="perDay" value="{inject:consoleSpending.dayLimit}" placeholder="No limit" autocomplete="off">
+            </label>
+            <label class="field">
+                <span class="field-label">Limit per month ({inject:consoleSpending.currency})</span>
+                <input class="input" type="text" inputmode="decimal" name="perMonth" value="{inject:consoleSpending.monthLimit}" placeholder="No limit" autocomplete="off">
+            </label>
+            <button class="btn btn-secondary" type="submit">Save limits</button>
+        </form>
+        <div id="spending-result" aria-live="polite"></div>
+    </div>
+</section>
+{/if}
 {#if thought && !needsSetup}
 <section class="panel" aria-labelledby="ov-thought-title">
     <h2 class="panel-title" id="ov-thought-title">Thought</h2>

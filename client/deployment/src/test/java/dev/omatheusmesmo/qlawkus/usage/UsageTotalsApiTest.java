@@ -41,6 +41,9 @@ class UsageTotalsApiTest {
     @Inject
     UsageRecorder usage;
 
+    @Inject
+    SpendGate spending;
+
     @Test
     void aBlockingAndAStreamedCallBothReachTheTotals() {
         int chat = inputOf("primary", "chat");
@@ -60,10 +63,10 @@ class UsageTotalsApiTest {
             }
         };
 
-        new TierChatModel("primary", blocking, Redaction.disabled(), usage).chat(REQUEST);
+        new TierChatModel("primary", blocking, Redaction.disabled(), usage, spending).chat(REQUEST);
         List<ChatResponse> streamed = new ArrayList<>();
         WorkloadContext.runAs(WorkloadContext.CREW,
-                () -> new TierStreamingChatModel("secondary", streaming, Redaction.disabled(), usage)
+                () -> new TierStreamingChatModel("secondary", streaming, Redaction.disabled(), usage, spending)
                         .chat(REQUEST, collecting(streamed)));
         arrived.join();
 

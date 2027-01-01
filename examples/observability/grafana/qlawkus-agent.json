@@ -1563,6 +1563,70 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Spending limit",
+      "description": "How much of the limit per day and per month is spent, and the model calls that were refused because of it, by what they were for.",
+      "id": 69,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 122
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byFrameRefID",
+              "options": "A"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (period) (qlawkus_spend_used)",
+          "legendFormat": "spent of the {{period}} limit",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (origin) (increase(qlawkus_spend_refused_total[$__rate_interval]))",
+          "legendFormat": "refused {{origin}}",
+          "refId": "B"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Approvals",
       "id": 36,

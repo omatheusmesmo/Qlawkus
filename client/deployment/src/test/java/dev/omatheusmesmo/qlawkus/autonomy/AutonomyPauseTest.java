@@ -33,6 +33,7 @@ class AutonomyPauseTest {
 
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final List<AutonomyChanged> changes = new ArrayList<>();
+    private boolean spent;
 
     @Test
     void workIsOnUntilTheOwnerPausesIt() {
@@ -113,7 +114,7 @@ class AutonomyPauseTest {
     void aPauseThatCannotBeSavedHoldsAndSaysSoButAResumeDoesNotHappen() throws IOException {
         Path file = Files.writeString(root.resolve("taken"), "").resolve(AutonomyPause.FILE_NAME);
         AutonomyPause pause = new AutonomyPause(file, Clock.fixed(NOON, ZoneOffset.UTC), new AgentMeters(meters),
-                changes::add);
+                changes::add, () -> false);
 
         assertFalse(pause.pause());
         assertTrue(pause.paused());
@@ -173,8 +174,21 @@ class AutonomyPauseTest {
         assertTrue(command.handle("/pause off").startsWith("Autonomous work is on."));
     }
 
+    @Test
+    void theSpendingLimitHoldsTheSameWorkAndIsNotAPauseOfTheOwner() {
+        AutonomyPause pause = at(NOON);
+        spent = true;
+
+        assertTrue(pause.holds(AutonomySource.ROUTINE));
+        assertTrue(pause.closed());
+        assertFalse(pause.paused());
+
+        spent = false;
+        assertFalse(pause.holds(AutonomySource.ROUTINE));
+    }
+
     private AutonomyPause at(Instant now) {
         return new AutonomyPause(root.resolve(AutonomyPause.FILE_NAME), Clock.fixed(now, ZoneOffset.UTC),
-                new AgentMeters(meters), changes::add);
+                new AgentMeters(meters), changes::add, () -> spent);
     }
 }

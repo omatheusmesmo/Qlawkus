@@ -94,8 +94,11 @@ public class SessionMessages {
             throw new NotSent("The message has " + text.length() + " characters and the limit is " + MAX_CHARS + ".");
         }
         if (autonomy.holds(AutonomySource.SESSION_MESSAGE)) {
-            throw new NotSent("The owner paused autonomous work, so no session may start a turn in another one. "
-                    + "Only the owner can end the pause.");
+            throw new NotSent(autonomy.paused()
+                    ? "The owner paused autonomous work, so no session may start a turn in another one. "
+                            + "Only the owner can end the pause."
+                    : "Background work waits for the spending limit, so no session may start a turn in another one. "
+                            + "Only the owner can raise the limit.");
         }
         List<Session> open = mailbox.open();
         Session to = addressed(open, from, target);

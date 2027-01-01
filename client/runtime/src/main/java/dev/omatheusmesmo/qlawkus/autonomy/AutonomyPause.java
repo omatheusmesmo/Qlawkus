@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -18,6 +19,7 @@ import jakarta.inject.Inject;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.store.AtomicFiles;
+import dev.omatheusmesmo.qlawkus.usage.SpendGate;
 import io.quarkus.logging.Log;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -31,7 +33,7 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>
  * The state is a file on every backend, because the pause has to work when the database is the incident. A state that
  * cannot be read counts as paused: work that waits too long can be resumed, work that ran against a pause cannot be
- * taken back.
+ * taken back. {@link #closed()} also covers the spending limit, which ends by itself.
  */
 @ApplicationScoped
 public class AutonomyPause implements AutonomyGate {
@@ -47,19 +49,22 @@ public class AutonomyPause implements AutonomyGate {
     private final Clock clock;
     private final AgentMeters meters;
     private final Consumer<AutonomyChanged> changes;
+    private final BooleanSupplier spent;
     private final Map<AutonomySource, Long> skipped = new ConcurrentHashMap<>();
     private volatile State state;
 
     @Inject
-    public AutonomyPause(AgentConfig agent, AgentMeters meters, Event<AutonomyChanged> changes) {
-        this(Path.of(agent.state().root(), FILE_NAME), Clock.systemUTC(), meters, changes::fire);
+    public AutonomyPause(AgentConfig agent, AgentMeters meters, Event<AutonomyChanged> changes, SpendGate spending) {
+        this(Path.of(agent.state().root(), FILE_NAME), Clock.systemUTC(), meters, changes::fire, spending::holdsBackground);
     }
 
-    AutonomyPause(Path file, Clock clock, AgentMeters meters, Consumer<AutonomyChanged> changes) {
+    AutonomyPause(Path file, Clock clock, AgentMeters meters, Consumer<AutonomyChanged> changes,
+            BooleanSupplier spent) {
         this.file = file;
         this.clock = clock;
         this.meters = meters;
         this.changes = changes;
+        this.spent = spent;
         this.state = load();
         meters.autonomyPaused(this, pause -> pause.paused() ? 1 : 0);
     }
@@ -70,13 +75,18 @@ public class AutonomyPause implements AutonomyGate {
     }
 
     @Override
+    public boolean closed() {
+        return paused() || spent.getAsBoolean();
+    }
+
+    @Override
     public boolean holds(AutonomySource source) {
-        if (!paused()) {
+        if (!closed()) {
             return false;
         }
         skipped.merge(source, 1L, Long::sum);
         meters.autonomySkipped(source.label());
-        Log.debugf("Autonomous work is paused, so a %s did not start", source.label());
+        Log.debugf("A %s did not start, because of the %s", source.label(), paused() ? "pause" : "spending limit");
         return true;
     }
 

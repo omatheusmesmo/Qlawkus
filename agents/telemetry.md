@@ -32,6 +32,11 @@ Where each measurement attaches, and why, is the part worth knowing before addin
   The origin is read in `onRequest`, because a streamed answer arrives on a thread that has neither the turn nor the delivery context.
   The recorder only adds to sums in memory, and one worker writes them through the `UsageLog` SPI (`MarkdownUsageLog`, `PgUsageLog`, `HybridUsageLog`, migration `V19`). Keep database and file access out of `answered`: it runs on the thread that carries the answer.
   The price comes from upstream `CostEstimatorService`, so the totals and `gen_ai_client_estimated_cost_total` use the same estimators.
+- **Spending limit** - `usage.SpendGate` refuses a call in `TierChatModel` and `TierStreamingChatModel`, before the redaction, for the same reason the counting is there: every caller goes through a tier.
+  `SpendLimitReachedException` is a `NonRetriableException`, so it is not retried, does not fall back and does not open a breaker. Both guards name it, and a new guard has to do so too.
+  The gate answers from `UsageRecorder.spent()`, which is memory. The store is read at the start, after a limit is set and once a minute while that failed, never in a model call.
+  Not knowing what was spent closes background work and leaves the chats open. `SpendGate` is the only writer of `spend.json`, and no `@QlawTool` may depend on it (`SpendLimitAccessTest`).
+  When an unattended turn is refused, `AgentRunner` throws instead of answering with the reason, or a scheduled task would send the reason as its result.
 - **Jobs** - `AgentMeters.timeJob` wraps the body of each `@Scheduled` method. The `job` tag reuses the existing `@Scheduled(identity = ...)`, so metric and console schedule page name the same thing.
 - **Fallback** - counted in the guards' fallback handler, which is the exact moment the primary is abandoned, so a switch is recorded even when the breaker never opens.
   Breaker state is a gauge bound to the `@ApplicationScoped` guard, because Micrometer holds only a weak reference to the gauged object.

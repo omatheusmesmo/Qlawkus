@@ -443,8 +443,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void requireAutonomy() {
         if (autonomy.holds(AutonomySource.CREW)) {
-            throw new SpecialistProblem(409, "The owner paused autonomous work, so no crew starts. Only the owner can end "
-                    + "the pause.");
+            throw new SpecialistProblem(409, autonomy.paused()
+                    ? "The owner paused autonomous work, so no crew starts. Only the owner can end the pause."
+                    : "Background work waits for the spending limit, so no crew starts. Only the owner can raise the limit.");
         }
     }
 
@@ -825,7 +826,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         started.addAll(notStarted);
         for (Crew crew : started) {
-            if (!autonomy.paused() && running.size() < settings.maxActive()) {
+            if (!autonomy.closed() && running.size() < settings.maxActive()) {
                 run(crew);
             } else {
                 waiting.put(crew.id(), crew);
@@ -860,7 +861,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void dispatch() {
         Set<String> blocked = new HashSet<>();
-        while (!stopping && !autonomy.paused() && alive.size() < concurrency) {
+        while (!stopping && !autonomy.closed() && alive.size() < concurrency) {
             Crew crew = null;
             CrewWorker next = null;
             for (Crew candidate : running.values()) {
@@ -1189,7 +1190,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void admit() {
         var next = waiting.values().iterator();
-        while (!stopping && !autonomy.paused() && running.size() < settings.maxActive() && next.hasNext()) {
+        while (!stopping && !autonomy.closed() && running.size() < settings.maxActive() && next.hasNext()) {
             Crew crew = next.next();
             next.remove();
             run(crew);

@@ -119,6 +119,9 @@ Every page the sidebar can show has a section here, in sidebar order, with a scr
 
 While messages wait for the xref:messaging.adoc#proactive[quiet hours to end or for the message limit], the same panel says how many there are, where they come from and when the next one goes. *Discard* deletes them without sending them.
 
+[#_spending]
+*Spending* appears once the agent knows your prices. It shows what today and this month cost, against the limits when there are some, and lets you change them: an empty field is no limit. It also says when background work or everything is stopped. See xref:operations.adoc#spend-limits[Spending limits].
+
 [#_first_tasks]
 A new agent also shows *First tasks*: a few things to ask, such as setting a reminder or searching the web. Picking one opens the chat with the message written, and nothing is sent until you send it. The same list is in the empty chat.
 

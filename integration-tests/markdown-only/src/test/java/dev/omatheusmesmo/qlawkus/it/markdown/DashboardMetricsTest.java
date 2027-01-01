@@ -126,6 +126,7 @@ class DashboardMetricsTest {
         meters.heartbeat("observed", took, true);
         meters.autonomySkipped("heartbeat");
         meters.messageHeld("heartbeat", "held");
+        meters.spendRefused("heartbeat");
         meters.fallback(AgentMeters.SURFACE_CHAT, AgentMeters.TIER_SECONDARY);
         meters.fallback(AgentMeters.SURFACE_CHAT, AgentMeters.TIER_FALLBACK);
         meters.tool("dashboard-probe", took, ToolOutcome.OK);

@@ -11,22 +11,27 @@ import dev.langchain4j.model.chat.listener.ChatModelListener;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.omatheusmesmo.qlawkus.usage.SpendGate;
 import dev.omatheusmesmo.qlawkus.usage.UsageListener;
 import dev.omatheusmesmo.qlawkus.usage.UsageRecorder;
 
 /**
  * One tier of the chat model with its answers counted. With redaction on it gets placeholders instead of sensitive values,
  * and its answers carry the real values again. It is called through {@code chat()}, so its own listeners, which feed the
- * telemetry, run and see the placeholders too. The only listener here is the one that counts.
+ * telemetry, run and see the placeholders too. The only listener here is the one that counts. A call that would go over
+ * the spending limit is refused here, because every caller of a model goes through a tier.
  */
-public record TierChatModel(ChatModel tier, Redaction redaction, List<ChatModelListener> listeners) implements ChatModel {
+public record TierChatModel(ChatModel tier, Redaction redaction, SpendGate spending,
+        List<ChatModelListener> listeners) implements ChatModel {
 
-    public TierChatModel(String name, ChatModel tier, Redaction redaction, UsageRecorder usage) {
-        this(tier, redaction, List.of(new UsageListener(name, usage)));
+    public TierChatModel(String name, ChatModel tier, Redaction redaction, UsageRecorder usage,
+            SpendGate spending) {
+        this(tier, redaction, spending, List.of(new UsageListener(name, usage, spending)));
     }
 
     @Override
     public ChatResponse doChat(ChatRequest request) {
+        spending.admit(request);
         if (!redaction.enabled()) {
             return tier.chat(request);
         }
@@ -36,6 +41,7 @@ public record TierChatModel(ChatModel tier, Redaction redaction, List<ChatModelL
 
     @Override
     public CompletableFuture<ChatResponse> doChatAsync(ChatRequest request) {
+        spending.admit(request);
         if (!redaction.enabled()) {
             return tier.chatAsync(request);
         }
