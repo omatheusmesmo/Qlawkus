@@ -12,10 +12,11 @@ public enum ApprovalStatus {
     EXECUTING,
     EXECUTED,
     FAILED,
-    NEEDS_REVIEW;
+    NEEDS_REVIEW,
+    CLOSED;
 
     /** Whether the request is settled and may be dropped by retention. */
     public boolean isTerminal() {
-        return this == DENIED || this == EXPIRED || this == EXECUTED || this == FAILED;
+        return this == DENIED || this == EXPIRED || this == EXECUTED || this == FAILED || this == CLOSED;
     }
 }

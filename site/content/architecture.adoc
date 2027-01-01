@@ -659,7 +659,7 @@ The agent runs as one process, so a restart, an update or a power cut can stop i
 |3
 
 |Approved call that was running
-|Becomes `NEEDS_REVIEW`, and the chat is told. See xref:approvals.adoc#_restarts_and_needs_review[Restarts and NEEDS_REVIEW]
+|Becomes `NEEDS_REVIEW`, and the chat is told. The owner then closes it or runs it again. See xref:approvals.adoc#_restarts_and_needs_review[Restarts and NEEDS_REVIEW]
 |3
 
 |Background job of the shell

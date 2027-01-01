@@ -390,6 +390,105 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void closingANeedsReviewRequestEndsItWithoutRunning() {
+        String id = interrupted();
+
+        ApprovalService.Decision decision = service.close(id, "owner");
+
+        assertTrue(decision.accepted());
+        assertEquals(0, tools.calls.size());
+        ApprovalRequest closed = store.find(id).orElseThrow();
+        assertEquals(ApprovalStatus.CLOSED, closed.status());
+        assertTrue(closed.status().isTerminal());
+        assertEquals("owner", closed.decidedBy());
+        assertEquals(1, notifier.decided.size());
+    }
+
+    @Test
+    void runningANeedsReviewRequestAgainExecutesTheStoredCallOnce() {
+        String id = interrupted();
+
+        ApprovalService.Decision decision = service.runAgain(id, "owner");
+
+        assertTrue(decision.accepted());
+        assertEquals(1, tools.calls.size());
+        assertEquals(ApprovalBinding.canonicalArguments(ARGS), tools.calls.get(0).arguments());
+        assertEquals(ApprovalStatus.EXECUTED, store.find(id).orElseThrow().status());
+        assertEquals("owner", store.find(id).orElseThrow().decidedBy());
+        assertEquals(1, notifier.decided.size());
+    }
+
+    @Test
+    void approvingANeedsReviewRequestDoesNotRunOrCloseIt() {
+        String id = interrupted();
+
+        ApprovalService.Decision decision = service.approve(id, "owner");
+
+        assertFalse(decision.accepted());
+        assertEquals(0, tools.calls.size());
+        assertEquals(ApprovalStatus.NEEDS_REVIEW, store.find(id).orElseThrow().status());
+    }
+
+    @Test
+    void denyingANeedsReviewRequestDoesNotCloseOrRunIt() {
+        String id = interrupted();
+
+        ApprovalService.Decision decision = service.deny(id, "owner");
+
+        assertFalse(decision.accepted());
+        assertEquals(0, tools.calls.size());
+        assertEquals(ApprovalStatus.NEEDS_REVIEW, store.find(id).orElseThrow().status());
+    }
+
+    @Test
+    void runningANeedsReviewRequestAgainASecondTimeDoesNotRunItAgain() {
+        String id = interrupted();
+        service.runAgain(id, "owner");
+
+        ApprovalService.Decision replay = service.runAgain(id, "owner");
+
+        assertFalse(replay.accepted());
+        assertEquals(1, tools.calls.size());
+    }
+
+    @Test
+    void runningANeedsReviewRequestAgainStillChecksTheBinding() {
+        String id = interrupted();
+        ApprovalRequest original = store.find(id).orElseThrow();
+        store.transition(id, ApprovalStatus.NEEDS_REVIEW, request -> new ApprovalRequest(
+                request.id(), request.toolName(), ApprovalBinding.canonicalArguments("{\"to\":\"eve@example.com\"}"),
+                request.bindingHash(), request.preview(), request.memoryId(), request.providerId(), request.chatId(),
+                request.status(), request.createdAt(), request.expiresAt(), request.decidedAt(), request.decidedBy(),
+                request.resultSummary()));
+
+        ApprovalService.Decision decision = service.runAgain(original.id(), "owner");
+
+        assertFalse(decision.accepted());
+        assertEquals(0, tools.calls.size());
+        assertEquals(ApprovalStatus.FAILED, store.find(id).orElseThrow().status());
+    }
+
+    @Test
+    void closeAndRunAgainRefuseAPendingRequest() {
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+        String id = store.list().get(0).id();
+
+        assertFalse(service.close(id, "owner").accepted());
+        assertFalse(service.runAgain(id, "owner").accepted());
+        assertEquals(0, tools.calls.size());
+        assertEquals(ApprovalStatus.PENDING, store.find(id).orElseThrow().status());
+    }
+
+    private String interrupted() {
+        String arguments = ApprovalBinding.canonicalArguments(ARGS);
+        store.create(new ApprovalRequest("cccccccccccccccccccccccccccccccc", "sendEmail", arguments,
+                ApprovalBinding.hash("sendEmail", arguments), "sendEmail {...}", "telegram:42", "telegram", "42",
+                ApprovalStatus.EXECUTING, START, START.plus(Duration.ofHours(24)), START, "owner", null));
+        service = newService(store, new TestConfig(Duration.ofHours(24), 5, 200));
+        return "cccccccccccccccccccccccccccccccc";
+    }
+
+    @Test
     void aPendingRequestSurvivesARestartAndCanStillBeApproved() {
         service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
         String id = store.list().get(0).id();

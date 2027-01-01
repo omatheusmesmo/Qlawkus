@@ -96,7 +96,7 @@ class ApprovalCardLanguageTest {
 
     @ParameterizedTest
     @ValueSource(strings = { "PENDING", "APPROVED", "EXECUTING", "EXECUTED", "DENIED", "FAILED", "EXPIRED",
-            "NEEDS_REVIEW" })
+            "NEEDS_REVIEW", "CLOSED" })
     void everyOutcomeHasAPortugueseSentenceThatDiffersFromTheEnglishOne(String status) {
         ApprovalRequest settledRequest = request(ApprovalStatus.valueOf(status), Duration.ofHours(24));
         MessageCard prompt = ApprovalCards.prompt(request(ApprovalStatus.PENDING, Duration.ofHours(24)),

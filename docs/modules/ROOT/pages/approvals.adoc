@@ -328,6 +328,7 @@ When the model calls a gated tool:
 | `DENIED` | The owner refused it. It can never run.
 | `EXPIRED` | Nobody decided before `qlawkus.approval.expiry`. It can never run.
 | `NEEDS_REVIEW` | A restart found it `APPROVED` or `EXECUTING`. See below.
+| `CLOSED` | The owner closed a `NEEDS_REVIEW` request. The interrupted call is not run again.
 |===
 
 A decision is a compare-and-set from `PENDING` (or `APPROVED` to `EXECUTING`). A duplicate callback, a second click, or a replayed command finds the request already decided and does nothing, so an approved call runs at most once per request.
@@ -339,8 +340,8 @@ Approval recomputes the binding hash from the stored arguments before it runs. A
 Decisions are owner-only and never reachable from the model:
 
 * **Chat commands.** `/approve <id>` and `/deny <id>` in any chat the owner's account is allowlisted for (see xref:messaging.adoc[Messaging]). The command is read before the model runs, and the sender must pass the same allowlist as every other message.
-* **Admin REST.** `GET /api/admin/approvals` lists requests, `GET /api/admin/approvals/{id}` shows one with its exact arguments, and `POST /api/admin/approvals/{id}/approve` or `/deny` decides it. A decision that takes effect answers `204`; a refused one answers `409`, and an unknown id `404`, each with an `error` message. Every endpoint is authenticated with the admin credential.
-* **Console.** The `/console/approvals` page lists the queue and drives the same two decisions over HTMX. The chat page of a session shows the pending requests raised in that session as the same card, with the same two buttons.
+* **Admin REST.** `GET /api/admin/approvals` lists requests, `GET /api/admin/approvals/{id}` shows one with its exact arguments, and `POST /api/admin/approvals/{id}/approve` or `/deny` decides a pending request. A request in `NEEDS_REVIEW` is finished with `POST /api/admin/approvals/{id}/close` or `/rerun`. A decision that takes effect answers `204`; a refused one answers `409`, and an unknown id `404`, each with an `error` message. Every endpoint is authenticated with the admin credential.
+* **Console.** The `/console/approvals` page lists the queue and drives the same decisions over HTMX. The chat page of a session shows the pending requests raised in that session as the same card, with the same two buttons. An interrupted call of that session is shown there too, with Close and Run again.
 
 There is no endpoint that runs a tool directly, so a decision can only release a call the owner already saw recorded.
 
@@ -466,7 +467,9 @@ The resumed turn lists the other gated calls of its conversation, by request id,
 
 Pending requests are stored on disk before the model is told about them, so a restart leaves them decidable. The owner can still approve or deny one after the agent comes back.
 
-A request that was `APPROVED` or `EXECUTING` when the process stopped is different. Whether its external effect happened is unknown, so it is never run again. At boot it becomes `NEEDS_REVIEW`, the owner is told, and it stays in the list with that state. Nothing is replayed automatically. See xref:architecture.adoc#interrupted-work[Work interrupted by a restart] for the reason.
+A request that was `APPROVED` or `EXECUTING` when the process stopped is different. Whether its external effect happened is unknown, so it is never run again on its own. At boot it becomes `NEEDS_REVIEW`, the owner is told, and it stays in the list with that state. Nothing is replayed automatically. See xref:architecture.adoc#interrupted-work[Work interrupted by a restart] for the reason.
+
+The owner finishes that review in the console or through REST: close the request, or run the stored call again. Close ends it as `CLOSED` and runs nothing. Run again asks for confirmation and says that the first try may already have had its effect. It then runs the stored call once, with the same binding and permission checks as the first approval. `/approve` and `/deny`, and the buttons of a card sent before the restart, still accept only `PENDING`, so an old press cannot rerun the call. No tool can close a review or run the call again.
 
 Expired requests are swept every 60 seconds and reported to the chat that asked.
 
@@ -476,7 +479,7 @@ An approved call is executed once, with the request id recorded before the call 
 
 == Storage
 
-The store follows `qlawkus.cognition.backend`, like the other cognition stores. The default (`markdown`) writes one JSON file per request under `qlawkus.agent.state.root`, in `approvals/`. Each write goes to a sibling file and is moved into place, so a crash mid-write keeps the previous version. A corrupt file is skipped with a warning and never stops boot. Only settled requests are pruned, oldest first, once more than 500 accumulate; pending and `NEEDS_REVIEW` requests are never dropped.
+The store follows `qlawkus.cognition.backend`, like the other cognition stores. The default (`markdown`) writes one JSON file per request under `qlawkus.agent.state.root`, in `approvals/`. Each write goes to a sibling file and is moved into place, so a crash mid-write keeps the previous version. A corrupt file is skipped with a warning and never stops boot. Only settled requests are pruned, oldest first, once more than 500 accumulate; pending and `NEEDS_REVIEW` requests are never dropped. A closed review is settled and may be pruned.
 
 With `pgvector` the requests are rows in the `approval_request` table (created by the optional `cognition-pgvector` extension) and a decision is applied under a row lock, so two callbacks racing for one request still produce a single winner. With `hybrid` the files are the source of truth and the table is a mirror: a decision is taken on the file, and a failure to write the mirror is logged and never undoes or blocks it.
 

@@ -52,6 +52,8 @@ final class ApprovalResumePrompt {
                     + "\". Do not run it again on your own; report the failure to the owner.";
             case DENIED -> "DENIED. The owner denied this action, so it did not run. Do not retry it; continue "
                     + "without it or report that it was refused.";
+            case CLOSED -> "CLOSED. The owner closed the review of this interrupted call. Do not run it again; "
+                    + "continue without it or report that the review was closed.";
             default -> request.status().name() + ". The owner has been asked to review this request.";
         };
     }

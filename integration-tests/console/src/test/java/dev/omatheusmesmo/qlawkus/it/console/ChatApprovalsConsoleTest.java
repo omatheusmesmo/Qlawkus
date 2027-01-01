@@ -3,6 +3,8 @@ package dev.omatheusmesmo.qlawkus.it.console;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 
+import java.time.Instant;
+
 import jakarta.inject.Inject;
 
 import org.junit.jupiter.api.Test;
@@ -10,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import io.quarkus.test.junit.QuarkusTest;
 
 /**
@@ -21,6 +25,9 @@ class ChatApprovalsConsoleTest {
 
     @Inject
     ApprovalService approvals;
+
+    @Inject
+    ApprovalStore store;
 
     private String pending(String tool, String argument, String session) {
         approvals.requestApproval(tool, "{\"to\":\"" + argument + "\"}", session,
@@ -49,6 +56,23 @@ class ChatApprovalsConsoleTest {
                 .body(containsString("Request " + id))
                 .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/approve\""))
                 .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/deny\""));
+    }
+
+    @Test
+    void anInterruptedRequestOfTheSessionOffersCloseAndRunAgainInPlaceOfTheDecision() {
+        String id = pending("sendEmail", "chat-review-owner@example.com", "chat-session-review");
+        Instant now = Instant.now();
+        store.transition(id, ApprovalStatus.PENDING, request -> request.decide(ApprovalStatus.APPROVED, now, "test")
+                .settle(ApprovalStatus.NEEDS_REVIEW, "interrupted"));
+
+        ConsoleAuth.session()
+                .when().get("/console/approvals/chat?sessionId=chat-session-review")
+                .then().statusCode(200)
+                .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/close\""))
+                .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/rerun\""))
+                .body(containsString("first try may already have had its effect"))
+                .body(not(containsString("/approve\"")))
+                .body(not(containsString("/deny\"")));
     }
 
     @Test
