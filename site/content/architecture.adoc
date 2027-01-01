@@ -671,7 +671,7 @@ The agent runs as one process, so a restart, an update or a power cut can stop i
 |3
 
 |One-time task that was running
-|Is not repeated. Today it also leaves no record
+|Is listed as interrupted until you cancel it, and its chat is told
 |3
 
 |Turn in a chat

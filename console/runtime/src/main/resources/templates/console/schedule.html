@@ -76,7 +76,7 @@
                         {#if row.active && inject:consoleAutonomy.paused}
                         <span class="pill pill-warn" title="Not run while autonomous work is paused">Held</span>
                         {#else}
-                        <span class="pill {#if row.active}pill-ok{#else}pill-err{/if}"{#if row.paused} title="It failed too many times in a row. Resume it to let it run again."{/if}>{row.statusLabel}</span>
+                        <span class="pill {#if row.active}pill-ok{#else}pill-err{/if}"{#if row.paused} title="It failed too many times in a row. Resume it to let it run again."{#else if row.interrupted} title="It was running when the agent stopped, so it may have partly run. It is not run again."{/if}>{row.statusLabel}</span>
                         {/if}
                     </td>
                     <td data-label="Actions">

@@ -57,6 +57,16 @@ public record ScheduledTask(
                 crewTemplate, crewValues, next);
     }
 
+    /** A one-time task whose run started and has not ended. */
+    public boolean running() {
+        return oneShot && status == TaskStatus.ACTIVE && runs.started() > 0;
+    }
+
+    /** A one-time task whose run a restart cut, so it may have partly run. */
+    public boolean interrupted() {
+        return oneShot && status == TaskStatus.MISSED && runs.started() > 0;
+    }
+
     public boolean isCrewTemplate() {
         return crewTemplate != null && !crewTemplate.isBlank();
     }

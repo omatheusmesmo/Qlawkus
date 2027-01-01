@@ -111,4 +111,15 @@ class WorkflowResultDeliveryListenerCardTest {
         assertEquals("Task daily-report is paused after 3 failed runs in a row (TimeoutException). "
                 + "Resume it on the Schedule page of the console.", card.getValue().lines().get(0).value());
     }
+
+    @Test
+    void theNoticeOfAnInterruptedTaskSaysThatItMayHavePartlyRun() {
+        listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("daily-report", UUID.randomUUID(), DESTINATION,
+                "Interrupted", 0));
+
+        ArgumentCaptor<MessageCard> card = ArgumentCaptor.forClass(MessageCard.class);
+        verify(notifications).sendCardTracked(eq("telegram"), eq("42"), card.capture(), isNull());
+        assertEquals("Task daily-report was running when the agent stopped, so it may have partly run. It is not run again.",
+                card.getValue().lines().get(0).value());
+    }
 }

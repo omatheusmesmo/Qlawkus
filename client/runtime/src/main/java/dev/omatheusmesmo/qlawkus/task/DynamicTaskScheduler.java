@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
+import jakarta.enterprise.event.Observes;
 import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
@@ -45,6 +46,7 @@ import dev.omatheusmesmo.qlawkus.usage.SpendLimitReachedException;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
 import io.quarkus.logging.Log;
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.scheduler.Scheduled;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.scheduler.Trigger;
@@ -64,9 +66,13 @@ import io.quarkus.scheduler.Trigger;
  * <p>
  * A run replays the task into the conversation that scheduled it, through {@link AgentRunner}, with the
  * destination restored as the delivery context, and hands the reply to {@link WorkflowResultReadyEvent}
- * for whichever messaging channel the destination names. A one-time task removes its record before the
- * model is called, so a run that fails still leaves nothing scheduled. Delivery is best effort: a reply
- * that was not sent when the process died is not sent again.
+ * for whichever messaging channel the destination names. Delivery is best effort: a reply that was not
+ * sent when the process died is not sent again.
+ *
+ * <p>
+ * A one-time task runs at most once. Its start is counted in the record before the model is called, and the record goes
+ * when the run ends, well or not. A record with a counted start that {@link #restore()} finds belongs to a run that a
+ * restart cut: it becomes {@link TaskStatus#MISSED}, is never run again, and the owner is told once.
  *
  * <p>
  * While {@link AutonomyGate} is paused a task that comes due does not run. A recurring one waits for its next time, and a
@@ -113,6 +119,7 @@ public class DynamicTaskScheduler {
     private final Map<String, ScheduledTask> tasks = new ConcurrentHashMap<>();
     private final Map<String, String> activeCrewIds = new ConcurrentHashMap<>();
     private final Map<String, LocalDate> limitedOn = new ConcurrentHashMap<>();
+    private volatile boolean stopping;
 
     DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
             AgentDeliveryContext delivery, Event<WorkflowResultReadyEvent> resultEvent,
@@ -251,6 +258,11 @@ public class DynamicTaskScheduler {
         return true;
     }
 
+    /** From here on a run may break only because the agent stops, which the next start tells the owner. */
+    public void onStop(@Observes ShutdownEvent event) {
+        stopping = true;
+    }
+
     public void fire(String id) {
         ScheduledTask task = claim(id);
         if (task != null) {
@@ -260,7 +272,7 @@ public class DynamicTaskScheduler {
 
     private synchronized ScheduledTask claim(String id) {
         ScheduledTask task = tasks.get(id);
-        if (task == null || task.status() != TaskStatus.ACTIVE) {
+        if (task == null || task.status() != TaskStatus.ACTIVE || task.running()) {
             Log.debugf("Agent task %s is not due to run, nothing to do", id);
             return null;
         }
@@ -270,15 +282,26 @@ public class DynamicTaskScheduler {
             }
             return null;
         }
-        if (task.oneShot()) {
-            retire(id);
-            return task;
-        }
-        return claimRecurring(task);
+        return task.oneShot() ? claimOneShot(task) : claimRecurring(task);
+    }
+
+    private ScheduledTask claimOneShot(ScheduledTask task) {
+        unschedule(task.id());
+        return start(task, today());
+    }
+
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(zone));
+    }
+
+    private ScheduledTask start(ScheduledTask task, LocalDate today) {
+        ScheduledTask started = task.withRuns(task.runs().start(today));
+        keep(started);
+        return started;
     }
 
     private ScheduledTask claimRecurring(ScheduledTask task) {
-        LocalDate today = LocalDate.now(clock.withZone(zone));
+        LocalDate today = today();
         int most = limits == null ? 0 : limits.maxRunsPerDay();
         if (most > 0 && task.runs().startedOn(today) >= most) {
             if (!today.equals(limitedOn.put(task.id(), today))) {
@@ -288,9 +311,7 @@ public class DynamicTaskScheduler {
             }
             return null;
         }
-        ScheduledTask started = task.withRuns(task.runs().start(today));
-        keep(started);
-        return started;
+        return start(task, today);
     }
 
     private void keep(ScheduledTask task) {
@@ -377,6 +398,9 @@ public class DynamicTaskScheduler {
                     case MISSED -> {
                         missed++;
                         record(restoredTask, null, Stage.MISSED, null, null);
+                        if (restoredTask.interrupted()) {
+                            tellInterrupted(restoredTask);
+                        }
                     }
                     case INVALID -> {
                         invalid++;
@@ -451,18 +475,26 @@ public class DynamicTaskScheduler {
             Log.warnf("Agent task %s has no destination to deliver to, so it is marked invalid", stored.id());
             return invalid;
         }
-        TaskStatus outcome = reschedule(stored);
+        TaskStatus outcome = stored.running() ? TaskStatus.MISSED : reschedule(stored);
         if (outcome == TaskStatus.ACTIVE) {
             return stored;
         }
         ScheduledTask changed = stored.withStatus(outcome);
         recordStatus(changed);
-        if (outcome == TaskStatus.MISSED) {
+        if (changed.interrupted()) {
+            Log.warnf("Agent task %s was running when the agent stopped and is not run again", stored.id());
+        } else if (outcome == TaskStatus.MISSED) {
             Log.infof("Agent task %s was due while the agent was down and was not run", stored.id());
         } else {
             Log.warnf("Agent task %s has a schedule that cannot run, so it is marked invalid", stored.id());
         }
         return changed;
+    }
+
+    private void tellInterrupted(ScheduledTask task) {
+        if (!TaskDestination.CONVERSATION.equals(task.destination())) {
+            failedEvent.fireAsync(ScheduledTaskFailedEvent.interrupted(task.id(), task.destination()));
+        }
     }
 
     private static ScheduledTask withNoDestination(ScheduledTask task) {
@@ -555,9 +587,11 @@ public class DynamicTaskScheduler {
         Log.infof("Agent task %s was due while autonomous work had to wait and was not run", task.id());
     }
 
-    private void retire(String id) {
-        tasks.remove(id);
-        scheduler.unscheduleJob(id);
+    private synchronized void retire(String id) {
+        if (tasks.remove(id) == null) {
+            return;
+        }
+        activeCrewIds.remove(id);
         try {
             store.delete(id);
         } catch (RuntimeException e) {
@@ -580,6 +614,7 @@ public class DynamicTaskScheduler {
         record(task, runId, Stage.STARTED, null, null);
         long startedNanos = System.nanoTime();
         String activityOutcome = "failed";
+        boolean cut = false;
         try {
             if (task.isCrewTemplate()) {
                 ScheduledCrewStarter starter = requireCrewStarter();
@@ -632,6 +667,13 @@ public class DynamicTaskScheduler {
                 activityOutcome = "skipped";
                 return;
             }
+            if (task.oneShot() && stopping) {
+                Log.infof("Agent task %s was cut because the agent is stopping", task.id());
+                run.fail(e);
+                activityOutcome = "interrupted";
+                cut = true;
+                return;
+            }
             String errorType = e.getClass().getSimpleName();
             record(task, runId, Stage.EXECUTION_FAILED, null, errorType);
             run.fail(e);
@@ -641,6 +683,9 @@ public class DynamicTaskScheduler {
                         new ScheduledTaskFailedEvent(task.id(), runId, destination, errorType, pausedAfter));
             }
         } finally {
+            if (task.oneShot() && !cut) {
+                retire(task.id());
+            }
             long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
             ActivityRecorder.recordSafely(activityLog, new ActivityEntry(Instant.now(),
                     ActivityKind.SCHEDULED_TASK, task.id(), activityOutcome, durationMs,
