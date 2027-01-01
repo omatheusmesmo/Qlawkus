@@ -209,6 +209,12 @@ class ApprovalSummaryCardTest {
                 ORIGIN);
         assertTrue(cards.get(2).lines().get(1).value().startsWith("Asked by a crew worker. Held because"),
                 cards.get(2).lines().get(1).value());
+
+        UnattendedHolds.record(AgentMeters.disabled(), ConversationId.trigger("github-deploy"),
+                AgentMeters.UNATTENDED_REASON_FLOOR);
+        service.requestApproval("sendEmail", "{\"to\":\"d@e.f\"}", ConversationId.trigger("github-deploy"), ORIGIN);
+        assertTrue(cards.get(3).lines().get(1).value().startsWith("Asked by a trigger. Held because"),
+                cards.get(3).lines().get(1).value());
     }
 
     @Test

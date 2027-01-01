@@ -8,5 +8,6 @@ public enum ActivityKind {
     HEARTBEAT,
     ROUTINE,
     CREW,
-    JOB
+    JOB,
+    TRIGGER
 }

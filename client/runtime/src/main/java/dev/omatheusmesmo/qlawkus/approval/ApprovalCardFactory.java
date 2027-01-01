@@ -96,6 +96,7 @@ final class ApprovalCardFactory {
         return switch (UnattendedHolds.sourceOf(memoryId)) {
             case AgentMeters.UNATTENDED_SOURCE_HEARTBEAT -> messages.askedByHeartbeat();
             case AgentMeters.UNATTENDED_SOURCE_CREW -> messages.askedByCrew();
+            case AgentMeters.UNATTENDED_SOURCE_TRIGGER -> messages.askedByTrigger();
             default -> messages.askedInChat();
         };
     }

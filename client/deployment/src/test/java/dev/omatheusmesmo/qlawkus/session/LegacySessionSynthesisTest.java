@@ -48,8 +48,8 @@ class LegacySessionSynthesisTest {
     }
 
     @Test
-    void theSystemAndHeartbeatConversationsAreEphemeralSystemSessions() {
-        for (String id : List.of(ConversationId.SYSTEM, ConversationId.HEARTBEAT)) {
+    void theSystemHeartbeatAndTriggerConversationsAreEphemeralSystemSessions() {
+        for (String id : List.of(ConversationId.SYSTEM, ConversationId.HEARTBEAT, ConversationId.trigger("github-deploy"))) {
             Session session = synthesized(id);
             assertEquals(SessionKind.SYSTEM, session.kind());
             assertEquals(Lifetime.EPHEMERAL, session.lifetime());

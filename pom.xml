@@ -27,6 +27,7 @@
         <module>artifacts</module>
         <module>specialists</module>
         <module>heartbeat</module>
+        <module>triggers</module>
         <module>observability</module>
         <module>observability-langfuse</module>
         <module>tools</module>

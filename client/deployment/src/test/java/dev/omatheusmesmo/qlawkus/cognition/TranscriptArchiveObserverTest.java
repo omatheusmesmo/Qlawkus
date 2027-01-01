@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.UserMessage;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
 import dev.omatheusmesmo.qlawkus.store.FactStore;
@@ -67,6 +68,15 @@ class TranscriptArchiveObserverTest {
         archive(UserMessage.from("Look it up"), AiMessage.from("  "));
 
         assertEquals(List.of("USER: Look it up"), texts);
+    }
+
+    @Test
+    void aTriggerConversationIsNotArchived() {
+        new TranscriptArchiveObserver(facts, config, outside)
+                .onMessagesAppended(new MessagesAppendedEvent(ConversationId.trigger("github-deploy"),
+                        List.of(UserMessage.from("Summarize the event."), AiMessage.from("Done."))));
+
+        assertEquals(List.of(), texts);
     }
 
     private void archive(ChatMessage... messages) {

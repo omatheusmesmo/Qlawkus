@@ -158,6 +158,9 @@ public class AgentMeters {
     /** The {@code source} tag of {@link #APPROVAL_UNATTENDED} for a call a crew worker made. */
     public static final String UNATTENDED_SOURCE_CREW = "crew";
 
+    /** The {@code source} tag of {@link #APPROVAL_UNATTENDED} for a call a webhook trigger made. */
+    public static final String UNATTENDED_SOURCE_TRIGGER = "trigger";
+
     /** The {@code source} tag of {@link #APPROVAL_UNATTENDED} for an unattended conversation of any other kind. */
     public static final String UNATTENDED_SOURCE_OTHER = "other";
 

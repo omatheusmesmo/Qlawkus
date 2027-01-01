@@ -36,6 +36,9 @@ groups:
       - path: scheduler
         file: scheduler.adoc
         title: Scheduler
+      - path: triggers
+        file: triggers.adoc
+        title: Webhook Triggers
       - path: approvals
         file: approvals.adoc
         title: Owner Approvals

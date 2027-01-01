@@ -2,8 +2,10 @@ package dev.omatheusmesmo.qlawkus.guard;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Duration;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
@@ -79,5 +81,12 @@ class UntrustedFrameTest {
 
         assertTrue(framed.contains("y".repeat(3_000)));
         assertFalse(framed.contains("[truncated]"));
+    }
+
+    @Test
+    void aLongRunOfSpacesAfterAMarkerStartIsReadInOnePass() {
+        String text = "<" + " ".repeat(300_000) + "x";
+
+        assertEquals(text, assertTimeoutPreemptively(Duration.ofSeconds(5), () -> UntrustedFrame.defuse(text)));
     }
 }

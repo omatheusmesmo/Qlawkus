@@ -28,6 +28,7 @@ build-time:
     - artifacts
     - attachments
     - heartbeat
+    - triggers
     - decision.nvidia
     - observability
     - observability.langfuse

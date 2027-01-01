@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.it.guard;
 
+import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
@@ -51,6 +52,14 @@ final class ObedientModel {
                     .inScenario(scenario).whenScenarioStateIs(step == 0 ? Scenario.STARTED : "step-" + step)
                     .willReturn(okJson(replies[step])).willSetStateTo(replies.length == 1 ? Scenario.STARTED : next));
         }
+    }
+
+    /** Refuses the requests that carry {@code marker}, with {@code text} in the answer. */
+    void fails(String marker, String text) {
+        priority--;
+        wiremock.register(post(urlEqualTo(COMPLETIONS)).atPriority(priority).withRequestBody(containing(marker))
+                .willReturn(aResponse().withStatus(400).withHeader("Content-Type", "application/json")
+                        .withBody(json(Map.of("error", Map.of("message", text))))));
     }
 
     /** What it was asked, for the requests that carry {@code marker}. */

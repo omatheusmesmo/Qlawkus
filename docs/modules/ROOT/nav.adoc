@@ -21,6 +21,7 @@
 * xref:composition.adoc[Composition]
 * xref:console.adoc[Console]
 * xref:scheduler.adoc[Scheduler]
+* xref:triggers.adoc[Webhook Triggers]
 * xref:approvals.adoc[Owner Approvals]
 * xref:secrets.adoc[Secrets]
 * xref:threat-model.adoc[Threat Model]

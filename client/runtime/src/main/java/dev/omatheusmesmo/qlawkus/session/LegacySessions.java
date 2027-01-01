@@ -12,9 +12,9 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
  * saved, so reading changes nothing. The timestamps are the epoch: any recorded copy is newer.
  *
  * <p>
- * The shared and REST conversations are persistent main sessions. A crew worker, the system reflection and
- * the heartbeat are ephemeral, with no ttl: they are emptied around each run by their own code. An archived
- * transcript and any id this does not know have no session.
+ * The shared and REST conversations are persistent main sessions. A crew worker, the system reflection, the
+ * heartbeat and a webhook trigger are ephemeral, with no ttl: they are emptied around each run by their own
+ * code. An archived transcript and any id this does not know have no session.
  */
 public final class LegacySessions {
 
@@ -31,7 +31,7 @@ public final class LegacySessions {
         if (ConversationId.isCrew(id)) {
             return Optional.of(of(id, SessionKind.CREW, Lifetime.EPHEMERAL));
         }
-        if (ConversationId.SYSTEM.equals(id) || ConversationId.HEARTBEAT.equals(id)) {
+        if (ConversationId.SYSTEM.equals(id) || ConversationId.HEARTBEAT.equals(id) || ConversationId.isTrigger(id)) {
             return Optional.of(of(id, SessionKind.SYSTEM, Lifetime.EPHEMERAL));
         }
         return Optional.empty();

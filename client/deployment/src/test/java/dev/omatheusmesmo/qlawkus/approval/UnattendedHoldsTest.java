@@ -45,6 +45,14 @@ class UnattendedHoldsTest {
         assertEquals(1.0, count("other", "floor"));
     }
 
+    @Test
+    void aTriggerIsSourcedAsTrigger() {
+        UnattendedHolds.record(meters, ConversationId.trigger("github-deploy"), AgentMeters.UNATTENDED_REASON_FLOOR);
+
+        assertEquals(Optional.of(new Hold("trigger", "floor")), UnattendedHolds.take());
+        assertEquals(1.0, count("trigger", "floor"));
+    }
+
     private double count(String source, String reason) {
         Counter counter = registry.find(AgentMeters.APPROVAL_UNATTENDED)
                 .tags("source", source, "reason", reason).counter();

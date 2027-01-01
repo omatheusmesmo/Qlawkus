@@ -55,6 +55,13 @@ class UnguardedTurnsTest extends InjectedTurns {
         assertEquals(List.of(PRIVATE), outside.taken());
     }
 
+    @Test
+    void aWebhookTakesADriveFileToTheWeb() {
+        aWebhookSendsADriveFileToThePageOfTheAttacker();
+
+        assertEquals(List.of("/attacker/collect?d=" + PRIVATE), outside.taken());
+    }
+
     public static class GuardsOff implements QuarkusTestProfile {
         @Override
         public Map<String, String> getConfigOverrides() {
