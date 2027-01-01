@@ -612,6 +612,81 @@ Workers run on their own `crew` workload, with a circuit breaker and a bulkhead 
 
 A crew is also one trace, with a span per worker, and it has its own meters; see xref:operations.adoc#_reading_a_crew_as_a_trace[Reading a crew as a trace] and xref:operations.adoc#_what_the_agent_measures_about_itself[What the agent measures about itself].
 
+[#interrupted-work]
+== Work interrupted by a restart
+
+The agent runs as one process, so a restart, an update or a power cut can stop it in the middle of something. What happens then depends on one question: could running it again repeat something outside the agent, such as a message sent, a file written or a command run?
+
+. *It had not started: it goes on by itself.* Nothing happened yet, so nothing can be repeated.
+. *It had started, and a second run ends in the same place: it runs again at its next time.* Nobody is asked.
+. *It had started and may have had an effect: the agent never runs it again on its own.* You are told, and you decide, because only you can look at what was already done.
+. *It was a convenience kept in memory: it is lost.*
+
+[cols="2,3,1", options="header"]
+|===
+|Work |After a restart |Case
+
+|Worker of a crew that waited for its turn
+|Runs, in the original order
+|1
+
+|Call that waits for your approval
+|Still waits, and you can still decide
+|1
+
+|Scheduled task that was not due yet
+|Is scheduled again
+|1
+
+|Message held for the quiet hours or the limit
+|Is a file and is sent later
+|1
+
+|Held message that was being sent
+|Is sent again, so it can arrive twice. A repeated message does less harm than a lost one
+|2
+
+|Nightly work on memory and skills, the heartbeat
+|Runs at its next time
+|2
+
+|Recurring task or routine that was running
+|The cut run is not repeated. It runs at its next time
+|3
+
+|Worker of a crew that was running
+|Is marked `INTERRUPTED`, and the chat is told
+|3
+
+|Approved call that was running
+|Becomes `NEEDS_REVIEW`, and the chat is told. See xref:approvals.adoc#_restarts_and_needs_review[Restarts and NEEDS_REVIEW]
+|3
+
+|Background job of the shell
+|Is recorded as `killed`, with the output it had written
+|3
+
+|One-time task that was due while the agent was down
+|Is listed as missed until you cancel it
+|3
+
+|One-time task that was running
+|Is not repeated. Today it also leaves no record
+|3
+
+|Turn in a chat
+|Is cut and not repeated. What was written to the conversation before stays
+|3
+
+|Messages waiting for the turn before them, messages between sessions, the level of `/verbose`
+|Are lost
+|4
+|===
+
+*Why it does not continue from where it stopped.* To resume a turn safely, the agent would have to know whether its last step took effect. Every step can be recorded before it runs, but when the process dies between "send this" and "sent", the record cannot tell which of the two is true. No tool takes an idempotency key that would let it ask the service. A workflow engine that saves its steps has the same gap: it runs the step that was cut again. And the steps where this matters are the ones you would least want twice: a message, a payment, a deletion.
+
+So the agent reports the work and leaves the second run to you. Work can resume by itself only when its tool can prove that a step was already done, with a key that the service honors or a read that checks. That can be added one tool at a time.
+
 == Memory
 
 The defining idea is two deliberate choices that set Qlawkus apart from agents that paste their whole memory into the system prompt:

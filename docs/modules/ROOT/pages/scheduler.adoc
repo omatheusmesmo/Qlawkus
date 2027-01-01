@@ -344,13 +344,13 @@ At schedule time:
 
 At fire time:
 
-* A one-time task is removed from the scheduler and the store before the model (or crew) is called. A run that then fails is not repeated.
+* A one-time task is removed from the scheduler and the store before the model (or crew) is called. A run that then fails, or that a restart cuts, is not repeated, and a cut one leaves no record. See xref:architecture.adoc#interrupted-work[Work interrupted by a restart].
 * Prompt tasks run on the interactive workload, so they are not abandoned by the background bulkhead. Overlapping runs of the same task are skipped.
 * Template-backed schedules start their crew directly through `ScheduledCrewStarter` without an intermediate model turn and deliver the crew's closing reply to the scheduled task's destination. With no messaging chat, both the summary and the short notice go to the REST or console conversation that scheduled the template. If the crew started by the previous firing of that schedule is still active or queued, the new firing is skipped and logged.
 * Unattended runs (scheduled tasks, routines, and the heartbeat) cannot call `startCrew`; they may start crews only from confirmed templates (`runCrewTemplate`, which in heartbeat turns also requires the owner to have enabled `unattended` on the template in the console).
 * A reply that is blank delivers nothing.
 * A run that throws logs the failure and tries to send the owner a short notice at the task destination.
-* Delivery is best effort. When a provider rejects all or part of a scheduled reply, Qlawkus makes one best-effort attempt to send a notice to the same destination. When the provider is inactive, the delivery record shows that outcome. The run itself is never repeated automatically. A reply or failure notice queued in memory is lost on restart.
+* Delivery is best effort. When a provider rejects all or part of a scheduled reply, Qlawkus makes one best-effort attempt to send a notice to the same destination. When the provider is inactive, the delivery record shows that outcome. The run itself is never repeated automatically. A message held for the quiet hours or the limit is a file and survives a restart. One that is being sent for the first time when the agent stops can be lost.
 
 Discord retries a connection failure once using the same message nonce. Discord uses that nonce to return an already accepted message without creating a duplicate. The scheduler runs the agent turn once.
 

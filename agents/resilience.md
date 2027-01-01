@@ -216,3 +216,5 @@ The lock is per host, so it does not cover instances on different hosts sharing 
 ## No model call inside a transaction
 
 A transaction that spans a model call holds a connection and its row locks for as long as the provider takes, and the model client's timeout is far longer than the reaper's. The jobs that call a model and then write (`EpisodicConsolidatorJob`, `MemoryReviewJob` through `NearDuplicatePurge`, `AchievementProcessor`) read in one transaction, call outside any, and write in another. Details and the tests that pin it: [cognition-memory.md](cognition-memory.md).
+
+**Work cut by a restart has one rule**, in `site/content/architecture.adoc` ("Work interrupted by a restart"): what may have had an effect outside is never run again by the program. A new kind of work picks one of the four cases there and adds its row to the table.
