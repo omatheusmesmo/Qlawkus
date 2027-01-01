@@ -19,6 +19,7 @@ public final class UnattendedHolds {
 
     static final String REASON_OUTSIDE_CONTENT = "outside_content";
     static final String REASON_AGENT_DOUBT = "agent_doubt";
+    static final String REASON_SESSION_PAIR = "session_pair";
 
     private static final ThreadLocal<Hold> CURRENT = new ThreadLocal<>();
 
@@ -63,6 +64,18 @@ public final class UnattendedHolds {
     public static void recordDoubt(String note) {
         Hold existing = CURRENT.get();
         CURRENT.set(existing != null ? existing.withNote(note) : new Hold(null, REASON_AGENT_DOUBT, null, note));
+    }
+
+    /** Records that the call waits for a session pair grant, unless another hold already explained why. */
+    public static void recordSessionPair() {
+        if (CURRENT.get() == null) {
+            CURRENT.set(new Hold(null, REASON_SESSION_PAIR));
+        }
+    }
+
+    /** Whether a hold reason was already recorded for the current call on this thread. */
+    public static boolean hasCurrent() {
+        return CURRENT.get() != null;
     }
 
     static Optional<Hold> take() {

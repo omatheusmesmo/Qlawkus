@@ -23,6 +23,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalReasons;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.ApprovedExecution;
 import dev.omatheusmesmo.qlawkus.approval.OwnerAction;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
@@ -463,6 +464,88 @@ public class PermissionService {
     /** Every recorded call that ran under a grant, newest first. */
     public List<PermissionAuditEntry> grantUses() {
         return grants.uses();
+    }
+
+    /** Whether the two sessions have an active grant to message each other in either direction. */
+    public boolean allowsSessionPair(String first, String second) {
+        if (first == null || first.isBlank() || second == null || second.isBlank() || first.strip().equals(second.strip())) {
+            return false;
+        }
+        return policy.runtime().sessionPairs().contains(SessionPair.of(first, second));
+    }
+
+    /** Every granted session pair, sorted. */
+    public List<SessionPair> sessionPairs() {
+        return List.copyOf(policy.runtime().sessionPairs());
+    }
+
+    /**
+     * Records a bidirectional grant between two sessions. Only allowed while running an owner-approved call.
+     */
+    public synchronized void grantSessionPair(String first, String second, String actor, String channel) {
+        if (!ApprovedExecution.active()) {
+            throw new IllegalStateException("A session pair may only be granted inside an approved execution.");
+        }
+        SessionPair pair = SessionPair.of(first, second);
+        PermissionState current = policy.runtime();
+        if (current.sessionPairs().contains(pair)) {
+            return;
+        }
+        PermissionState next = current.withSessionPair(pair);
+        file.save(next);
+        policy.install(next);
+        recordSessionPairAudit(actor, channel, pair, "none", "granted");
+    }
+
+    /** Revokes a session pair grant, so the next message between the pair asks again. */
+    public synchronized Outcome revokeSessionPair(String first, String second, Actor actor) {
+        if (!actor.mayGrant()) {
+            return rejected("only the owner deciding a request, or the admin API, can revoke a session pair");
+        }
+        SessionPair pair;
+        try {
+            pair = SessionPair.of(first, second);
+        } catch (IllegalArgumentException e) {
+            return rejected(e.getMessage());
+        }
+        PermissionState current = policy.runtime();
+        if (!current.sessionPairs().contains(pair)) {
+            return rejected("no session pair grant exists for those sessions");
+        }
+        PermissionState next = current.withoutSessionPair(pair);
+        file.save(next);
+        policy.install(next);
+        recordSessionPairAudit(actor.name(), actor.channel(), pair, "granted", "revoked");
+        return new Outcome(Status.APPLIED,
+                "Future messages between " + pair.first() + " and " + pair.second() + " ask again.", null);
+    }
+
+    /** Removes every session pair grant involving a closed or expired session. */
+    public synchronized void closeSession(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        PermissionState current = policy.runtime();
+        List<SessionPair> removed = current.sessionPairs().stream()
+                .filter(pair -> pair.involves(sessionId))
+                .toList();
+        if (removed.isEmpty()) {
+            return;
+        }
+        PermissionState next = current.withoutSessionPairsInvolving(sessionId);
+        file.save(next);
+        policy.install(next);
+        removed.forEach(pair -> recordSessionPairAudit("system", "session", pair, "granted", "closed"));
+    }
+
+    private void recordSessionPairAudit(String actor, String channel, SessionPair pair, String before, String after) {
+        String target = "session-pair:" + pair.first() + " <-> " + pair.second();
+        try {
+            grants.audit().append(new PermissionAuditEntry(clock.instant(), actor, channel, target, before, after,
+                    null, null));
+        } catch (RuntimeException e) {
+            Log.errorf(e, "The session pair change %s was applied but could not be written to the audit log", target);
+        }
     }
 
     private Optional<String> refusal(String tool, String conversation) {

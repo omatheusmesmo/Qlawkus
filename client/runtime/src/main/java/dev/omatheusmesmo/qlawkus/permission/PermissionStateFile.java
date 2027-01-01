@@ -11,11 +11,14 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 import dev.omatheusmesmo.qlawkus.store.markdown.WriteProbe;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -66,7 +69,8 @@ public final class PermissionStateFile {
         Map<String, PermissionLevel> tools = new LinkedHashMap<>();
         root.path("tools").properties().forEach(tool -> tools.put(tool.getKey(), level(tool.getValue())));
         String preset = root.path("preset").isString() ? root.path("preset").asString("") : null;
-        return new PermissionState(preset, defaults, groups, tools, root.path("revision").asLong(0));
+        Set<SessionPair> sessionPairs = readPairs(root.path("sessionPairs"));
+        return new PermissionState(preset, defaults, groups, tools, root.path("revision").asLong(0), sessionPairs);
     }
 
     static ObjectNode tree(PermissionState state) {
@@ -81,6 +85,12 @@ public final class PermissionStateFile {
         state.groups().forEach((group, cells) -> write(groups.putObject(group), cells));
         ObjectNode tools = root.putObject("tools");
         state.tools().forEach((tool, level) -> tools.put(tool, level.label()));
+        if (!state.sessionPairs().isEmpty()) {
+            ArrayNode pairs = root.putArray("sessionPairs");
+            state.sessionPairs().forEach(pair -> pairs.addObject()
+                    .put("first", pair.first())
+                    .put("second", pair.second()));
+        }
         return root;
     }
 
@@ -128,5 +138,18 @@ public final class PermissionStateFile {
     private static PermissionLevel level(JsonNode node) {
         return PermissionLevel.parse(node.asString(""))
                 .orElseThrow(() -> new IllegalArgumentException("unknown level " + node.asString("")));
+    }
+
+    private static Set<SessionPair> readPairs(JsonNode node) {
+        if (!node.isArray()) {
+            return Set.of();
+        }
+        Set<SessionPair> pairs = new TreeSet<>();
+        for (JsonNode entry : node) {
+            String first = entry.path("first").asString("");
+            String second = entry.path("second").asString("");
+            pairs.add(SessionPair.of(first, second));
+        }
+        return pairs;
     }
 }

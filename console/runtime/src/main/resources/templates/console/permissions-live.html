@@ -158,6 +158,34 @@
     </ul>
 </section>
 
+<section class="panel" aria-labelledby="permission-session-pairs-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Between sessions</p>
+            <h2 id="permission-session-pairs-title">Session pairs</h2>
+        </div>
+        <span class="pill">{sessionPairs.size} allowed</span>
+    </div>
+    <p class="muted">An approved message lets the two sessions write to each other in both directions until either session closes. It does not lift the loop hold after reading a message from another session.</p>
+    <ul class="host-list">
+        {#for pair in sessionPairs}
+        <li class="host-item">
+            <div class="host-name">
+                <span class="mono">{pair.first} &harr; {pair.second}</span>
+            </div>
+            <form hx-delete="/api/admin/permissions/session-pairs/{pair.first}/{pair.second}" hx-target="#permission-result" hx-swap="none"
+                  data-confirm-action="Revoke the session pair" data-confirm-target="{pair.first} and {pair.second}"
+                  data-confirm="The next message between these sessions asks again." data-refresh-target="#permissions-live">
+                <button class="btn btn-secondary btn-sm" type="submit" aria-label="Revoke the session pair for {pair.first} and {pair.second}"
+                        data-ok="The pair asks again.">Revoke</button>
+            </form>
+        </li>
+        {#else}
+        <li class="host-item muted">No session pairs are allowed yet.</li>
+        {/for}
+    </ul>
+</section>
+
 <section class="panel" id="hosts" aria-labelledby="permission-hosts-title">
     <div class="section-heading">
         <div>

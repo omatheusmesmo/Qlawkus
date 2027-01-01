@@ -26,9 +26,16 @@ public class SessionMailbox implements BoundaryNotes {
     private record Letter(String text, int hops) {
     }
 
+    private record DirectedPair(String sender, String receiver) {
+    }
+
+    private record Expectation(Runnable cancel) {
+    }
+
     private final SessionStore sessions;
     private final Map<String, Deque<Letter>> waiting = new HashMap<>();
     private final Map<String, Integer> hops = new HashMap<>();
+    private final Map<DirectedPair, Expectation> expectations = new HashMap<>();
     private volatile boolean several;
 
     @Inject
@@ -87,6 +94,73 @@ public class SessionMailbox implements BoundaryNotes {
         }
         letters.forEach(letter -> hops.merge(conversation, letter.hops(), Math::max));
         return letters.stream().map(letter -> new Note(Author.SESSION, letter.text())).toList();
+    }
+
+    /** The single open session matching {@code target} (by id or case-insensitive title), excluding {@code from}. */
+    Optional<Session> resolve(String from, String target) {
+        String wanted = target == null ? "" : target.strip();
+        List<Session> found = open().stream()
+                .filter(session -> !session.id().equals(from))
+                .filter(session -> session.id().equals(wanted) || SessionMessages.name(session).equalsIgnoreCase(wanted))
+                .toList();
+        return found.size() == 1 ? Optional.of(found.getFirst()) : Optional.empty();
+    }
+
+    /** Whether {@code sender} is currently waiting for one reply from {@code receiver}. */
+    synchronized boolean expectsReply(String sender, String receiver) {
+        return sender != null && receiver != null && expectations.containsKey(new DirectedPair(sender, receiver));
+    }
+
+    /** Whether any session is currently waiting for one reply from {@code receiver}. */
+    synchronized boolean hasAnyReplyExemption(String receiver) {
+        return receiver != null && expectations.keySet().stream().anyMatch(pair -> pair.receiver().equals(receiver));
+    }
+
+    /** Records a one-time reply expectation, replacing and cancelling any previous one for the same direction. */
+    synchronized Object expectReply(String sender, String receiver, Runnable cancel) {
+        DirectedPair key = new DirectedPair(sender, receiver);
+        Expectation created = new Expectation(cancel);
+        Expectation previous = expectations.put(key, created);
+        if (previous != null) {
+            previous.cancel().run();
+        }
+        return created;
+    }
+
+    /** Consumes and cancels the reply expectation from {@code sender} to {@code receiver}, if present. */
+    synchronized boolean consumeExpectation(String sender, String receiver) {
+        Expectation removed = expectations.remove(new DirectedPair(sender, receiver));
+        if (removed == null) {
+            return false;
+        }
+        removed.cancel().run();
+        return true;
+    }
+
+    /** Expires the reply expectation only if it is still the exact instance identified by {@code token}. */
+    synchronized boolean expireExpectation(String sender, String receiver, Object token) {
+        DirectedPair key = new DirectedPair(sender, receiver);
+        if (expectations.get(key) != token) {
+            return false;
+        }
+        expectations.remove(key);
+        return true;
+    }
+
+    /** Cancels and removes all reply expectations involving a closed or expired session. */
+    public synchronized void closeSession(String sessionId) {
+        if (sessionId == null || sessionId.isBlank()) {
+            return;
+        }
+        List<DirectedPair> removed = expectations.keySet().stream()
+                .filter(pair -> pair.sender().equals(sessionId) || pair.receiver().equals(sessionId))
+                .toList();
+        for (DirectedPair key : removed) {
+            Expectation expectation = expectations.remove(key);
+            if (expectation != null) {
+                expectation.cancel().run();
+            }
+        }
     }
 
     private synchronized void forgetHops(String conversation) {

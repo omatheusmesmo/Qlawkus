@@ -72,7 +72,7 @@ class SessionLifecycleTest {
         };
         lifecycle = new SessionLifecycle(config, transcript, sessions,
                 (previous, history) -> summarizer.summarize(previous, history), mock(TaskLedgers.class),
-                mock(PermissionService.class), background::add);
+                mock(PermissionService.class), new SessionMailbox(sessions), background::add);
     }
 
     private void finishSummaries() {
@@ -166,7 +166,7 @@ class SessionLifecycleTest {
     void anExecutorThatRefusesTheSummaryDoesNotStopTheTurn() {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
         SessionLifecycle refusing = new SessionLifecycle(config, transcript, sessions, summarizer,
-                mock(TaskLedgers.class), mock(PermissionService.class), task -> {
+                mock(TaskLedgers.class), mock(PermissionService.class), new SessionMailbox(sessions), task -> {
                     throw new RejectedExecutionException("shutting down");
                 });
 
@@ -403,7 +403,8 @@ class SessionLifecycleTest {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
         AtomicInteger asked = new AtomicInteger();
         SessionLifecycle shared = new SessionLifecycle(config, transcript, sessions, summarizer,
-                mock(TaskLedgers.class), mock(PermissionService.class), task -> asked.incrementAndGet());
+                mock(TaskLedgers.class), mock(PermissionService.class), new SessionMailbox(sessions),
+                task -> asked.incrementAndGet());
         CountDownLatch go = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {

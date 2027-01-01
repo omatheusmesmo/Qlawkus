@@ -23,6 +23,7 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessage;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.OwnerSessions;
 import dev.omatheusmesmo.qlawkus.session.Session;
@@ -66,6 +67,9 @@ class SessionMessageTurnTest {
     @Inject
     ApprovalService approvals;
 
+    @Inject
+    PermissionService permissions;
+
     RequestLog model;
 
     @BeforeEach
@@ -74,6 +78,7 @@ class SessionMessageTurnTest {
         model.clear();
         memory.purgeAll();
         waiting().forEach(request -> approvals.deny(request.id(), "test"));
+        permissions.closeSession(CODE);
         open(CODE, "Code");
         open(REVIEW, "Review");
     }
@@ -119,7 +124,10 @@ class SessionMessageTurnTest {
         model.willSay("I asked the other session.");
         lifecycle.beforeTurn(CODE);
         assertEquals("I asked the other session.", say(CODE, "Ask the review session to look at the tests."));
-        assertEquals(List.of(), waiting(), "the owner asked for it");
+        ApprovalRequest first = waiting().getFirst();
+        assertEquals("sendToSession", first.toolName(), "the first message of a pair waits for the owner");
+        approvals.approve(first.id(), "test");
+        await().atMost(Duration.ofSeconds(20)).until(() -> permissions.allowsSessionPair(CODE, REVIEW));
     }
 
     private String say(String session, String text) {

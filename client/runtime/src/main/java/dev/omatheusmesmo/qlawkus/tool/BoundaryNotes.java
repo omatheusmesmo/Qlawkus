@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.tool;
 
 import java.util.List;
+import java.util.Optional;
 
 import dev.omatheusmesmo.qlawkus.guard.UntrustedFrame;
 
@@ -41,10 +42,22 @@ public interface BoundaryNotes {
 
         /** The notes of a text that holds a block of this author, without the block, or the text as it is. */
         public String withoutBlock(String text) {
+            return extractBlock(text).orElse(text);
+        }
+
+        /** The body of a block of this author inside {@code text}, or empty when {@code text} holds none. */
+        public Optional<String> extractBlock(String text) {
+            if (text == null || text.isEmpty()) {
+                return Optional.empty();
+            }
             String open = "<" + element + ">\n" + introduction + '\n';
             int start = text.indexOf(open);
-            int end = text.indexOf("</" + element + ">");
-            return start < 0 || end < start ? text : text.substring(start + open.length(), end).strip();
+            if (start < 0) {
+                return Optional.empty();
+            }
+            int contentStart = start + open.length();
+            int end = text.indexOf("</" + element + ">", contentStart);
+            return end < 0 ? Optional.empty() : Optional.of(text.substring(contentStart, end).strip());
         }
     }
 

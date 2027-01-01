@@ -116,6 +116,11 @@ final class ApprovalMessages {
                 : "Held because the agent asked to check with you first.";
     }
 
+    String heldForSessionPair() {
+        return portuguese ? "Retido porque essas duas sessões ainda não têm permissão para conversar."
+                : "Held because these two sessions do not have a grant to message each other yet.";
+    }
+
     String agentReason(String reason) {
         return (portuguese ? "Motivo do agente: " : "Agent's reason: ") + reason;
     }

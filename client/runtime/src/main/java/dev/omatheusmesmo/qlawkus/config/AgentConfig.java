@@ -346,6 +346,14 @@ public interface AgentConfig {
          */
         @WithDefault("30")
         int closedRetentionDays();
+
+        /**
+         * How long a session waits for a reply after sending a message with {@code expectReply=true}.
+         * When the time runs out without a reply, one note is left in the sender's mailbox and one line
+         * is sent to the owner's chat.
+         */
+        @WithDefault("15m")
+        Duration replyTimeout();
     }
 
     interface SharedContext {

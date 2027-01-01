@@ -15,6 +15,7 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.Content;
 import dev.langchain4j.data.message.TextContent;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 import dev.omatheusmesmo.qlawkus.agent.TurnId;
@@ -23,8 +24,10 @@ import dev.omatheusmesmo.qlawkus.dto.FeedbackView;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessage;
 import dev.omatheusmesmo.qlawkus.dto.SessionMessagesPage;
 import dev.omatheusmesmo.qlawkus.feedback.ReplyFeedback;
+import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.store.FeedbackStore;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.tool.BoundaryNotes.Author;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.logging.Log;
 
@@ -87,6 +90,11 @@ public class SessionTranscript {
                 if (!owner.isEmpty()) {
                     visible.add(written(owner));
                 }
+            } else if (message instanceof ToolExecutionResultMessage toolResult) {
+                Author.SESSION.extractBlock(toolResult.text())
+                        .map(OutsideMarks::withoutHandover)
+                        .filter(body -> !body.isBlank())
+                        .ifPresent(body -> visible.add(new SessionMessage("session", redactor.redact(body))));
             } else if (saysSomething(message)) {
                 visible.add(new SessionMessage("assistant", redactor.redact(((AiMessage) message).text())));
             }

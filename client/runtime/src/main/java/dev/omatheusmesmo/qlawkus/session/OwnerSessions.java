@@ -39,6 +39,7 @@ public class OwnerSessions {
     private final TaskLedgers ledgers;
     private final PermissionService permissions;
     private final SessionTranscript transcript;
+    private final SessionMailbox mailbox;
     private final int ownerContextWindow;
 
     @Inject
@@ -50,6 +51,7 @@ public class OwnerSessions {
             TaskLedgers ledgers,
             PermissionService permissions,
             SessionTranscript transcript,
+            SessionMailbox mailbox,
             @ConfigProperty(name = "quarkus.langchain4j.compaction.profiles.\"owner\".budget.context-window", defaultValue = "32000") int ownerContextWindow) {
         this.store = store;
         this.config = config;
@@ -58,6 +60,7 @@ public class OwnerSessions {
         this.ledgers = ledgers;
         this.permissions = permissions;
         this.transcript = transcript;
+        this.mailbox = mailbox;
         this.ownerContextWindow = ownerContextWindow;
     }
 
@@ -116,6 +119,8 @@ public class OwnerSessions {
         transcripts.archiveMessages(session.id());
         ledgers.clear(session.id());
         permissions.endConversation(session.id());
+        permissions.closeSession(session.id());
+        mailbox.closeSession(session.id());
         store.save(session.closed("owner", now));
     }
 

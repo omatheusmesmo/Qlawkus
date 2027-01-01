@@ -229,6 +229,10 @@ public class ApprovalService implements ApprovalGate {
             Log.infof("Call held because the agent asked tool=%s request=%s reused=%s", toolName, requestId, reused);
             return;
         }
+        if (hold.filter(held -> UnattendedHolds.REASON_SESSION_PAIR.equals(held.reason())).isPresent()) {
+            Log.infof("Call held for session pair approval tool=%s request=%s reused=%s", toolName, requestId, reused);
+            return;
+        }
         hold.ifPresent(held -> Log.infof("Unattended call held source=%s reason=%s tool=%s request=%s reused=%s",
                 held.source(), held.reason(), toolName, requestId, reused));
     }

@@ -42,7 +42,7 @@ class ConversationLifecycleTest {
         when(settings.mainLifetime()).thenReturn(Lifetime.EPHEMERAL);
         lifecycle = new ConversationLifecycle(store,
                 new SessionLifecycle(config, store, mock(SessionStore.class), (previous, history) -> "unused",
-                        ledgers, mock(PermissionService.class)),
+                        ledgers, mock(PermissionService.class), new SessionMailbox(mock(SessionStore.class))),
                 ledgers, new SessionMailbox(mock(SessionStore.class)), mock(PermissionService.class));
     }
 

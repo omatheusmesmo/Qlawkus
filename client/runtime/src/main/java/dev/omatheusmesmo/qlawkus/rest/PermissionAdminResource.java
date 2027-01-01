@@ -26,6 +26,7 @@ import dev.omatheusmesmo.qlawkus.dto.PermissionChangeView;
 import dev.omatheusmesmo.qlawkus.dto.PermissionExplanationView;
 import dev.omatheusmesmo.qlawkus.dto.PermissionLevelRequest;
 import dev.omatheusmesmo.qlawkus.dto.PermissionMatrixView;
+import dev.omatheusmesmo.qlawkus.dto.SessionPairView;
 import dev.omatheusmesmo.qlawkus.dto.TemporaryGrantView;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import io.quarkus.security.Authenticated;
@@ -118,6 +119,25 @@ public class PermissionAdminResource {
     @Path("grants/{id}")
     public Response revokeGrant(@PathParam("id") String id, @Context SecurityContext security) {
         PermissionService.Outcome outcome = permissions.revoke(id, actor(security));
+        if (outcome.status() == PermissionService.Status.REJECTED) {
+            return Response.status(Response.Status.NOT_FOUND).entity(Map.of("error", outcome.message())).build();
+        }
+        return Response.noContent().build();
+    }
+
+    /** The session pairs allowed to message each other in either direction. */
+    @GET
+    @Path("session-pairs")
+    public List<SessionPairView> sessionPairs() {
+        return permissions.sessionPairs().stream().map(SessionPairView::of).toList();
+    }
+
+    /** Revokes one session pair grant, so the next message between them asks again. */
+    @DELETE
+    @Path("session-pairs/{first}/{second}")
+    public Response revokeSessionPair(@PathParam("first") String first, @PathParam("second") String second,
+            @Context SecurityContext security) {
+        PermissionService.Outcome outcome = permissions.revokeSessionPair(first, second, actor(security));
         if (outcome.status() == PermissionService.Status.REJECTED) {
             return Response.status(Response.Status.NOT_FOUND).entity(Map.of("error", outcome.message())).build();
         }

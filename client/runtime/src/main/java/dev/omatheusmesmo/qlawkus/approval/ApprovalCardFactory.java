@@ -125,6 +125,7 @@ final class ApprovalCardFactory {
                 case AgentMeters.UNATTENDED_REASON_UNCLASSIFIED -> messages.heldUnclassified();
                 case UnattendedHolds.REASON_OUTSIDE_CONTENT -> messages.heldAfterReading(hold.get().readWith());
                 case UnattendedHolds.REASON_AGENT_DOUBT -> messages.heldBecauseAgentAsked();
+                case UnattendedHolds.REASON_SESSION_PAIR -> messages.heldForSessionPair();
                 default -> messages.heldUnattended();
             };
         }
