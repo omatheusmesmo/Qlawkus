@@ -27,6 +27,11 @@ Where each measurement attaches, and why, is the part worth knowing before addin
   `ClientProcessor.meterCognitionStores` adds `@Metered` at build time to every implementor of the six store SPIs, which covers the `cognition-pgvector` backends without that extension knowing telemetry exists.
   Annotating by hand would mean a new backend silently reporting nothing.
   `StoreMeterInterceptor` derives the `backend` tag from the implementation's name prefix, reporting `Pg*` as `pgvector` to match `qlawkus.cognition.backend`.
+- **Usage totals** - `redaction.ModelTiers` wraps every tier in `TierChatModel` or `TierStreamingChatModel`, whose only listener (`usage.UsageListener`) feeds `UsageRecorder`.
+  It is done there and not in `FallbackChatModel`, because compaction summaries and specialists with a fixed tier call a tier directly. `ClientProcessor.requireModelTiers` refuses a bean that goes around `ModelTiers`, so a new caller is counted too.
+  The origin is read in `onRequest`, because a streamed answer arrives on a thread that has neither the turn nor the delivery context.
+  The recorder only adds to sums in memory, and one worker writes them through the `UsageLog` SPI (`MarkdownUsageLog`, `PgUsageLog`, `HybridUsageLog`, migration `V19`). Keep database and file access out of `answered`: it runs on the thread that carries the answer.
+  The price comes from upstream `CostEstimatorService`, so the totals and `gen_ai_client_estimated_cost_total` use the same estimators.
 - **Jobs** - `AgentMeters.timeJob` wraps the body of each `@Scheduled` method. The `job` tag reuses the existing `@Scheduled(identity = ...)`, so metric and console schedule page name the same thing.
 - **Fallback** - counted in the guards' fallback handler, which is the exact moment the primary is abandoned, so a switch is recorded even when the breaker never opens.
   Breaker state is a gauge bound to the `@ApplicationScoped` guard, because Micrometer holds only a weak reference to the gauged object.

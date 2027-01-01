@@ -8,66 +8,64 @@ import jakarta.inject.Singleton;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
 import dev.omatheusmesmo.qlawkus.model.ModelTier;
+import dev.omatheusmesmo.qlawkus.usage.UsageRecorder;
 import io.quarkiverse.langchain4j.ModelName;
 
-/** The tiers of the chat model as the rest of the agent uses them. With redaction off they are the bare provider beans. */
+/**
+ * The tiers of the chat model as the rest of the agent uses them: every answer is counted, and with redaction on the
+ * provider gets placeholders. The build refuses a bean that goes around them, so no call is missed.
+ */
 @ApplicationScoped
 public class ModelTiers {
 
     private final Redaction redaction;
+    private final UsageRecorder usage;
 
     @Inject
-    public ModelTiers(Redaction redaction) {
+    public ModelTiers(Redaction redaction, UsageRecorder usage) {
         this.redaction = redaction;
+        this.usage = usage;
     }
 
     @Produces
     @Singleton
     @ModelTier("primary")
     ChatModel primary(@ModelName("primary") ChatModel tier) {
-        return redacting(tier);
+        return new TierChatModel("primary", tier, redaction, usage);
     }
 
     @Produces
     @Singleton
     @ModelTier("secondary")
     ChatModel secondary(@ModelName("secondary") ChatModel tier) {
-        return redacting(tier);
+        return new TierChatModel("secondary", tier, redaction, usage);
     }
 
     @Produces
     @Singleton
     @ModelTier("fallback")
     ChatModel fallback(@ModelName("fallback") ChatModel tier) {
-        return redacting(tier);
+        return new TierChatModel("fallback", tier, redaction, usage);
     }
 
     @Produces
     @Singleton
     @ModelTier("primary")
     StreamingChatModel streamingPrimary(@ModelName("primary") StreamingChatModel tier) {
-        return redacting(tier);
+        return new TierStreamingChatModel("primary", tier, redaction, usage);
     }
 
     @Produces
     @Singleton
     @ModelTier("secondary")
     StreamingChatModel streamingSecondary(@ModelName("secondary") StreamingChatModel tier) {
-        return redacting(tier);
+        return new TierStreamingChatModel("secondary", tier, redaction, usage);
     }
 
     @Produces
     @Singleton
     @ModelTier("fallback")
     StreamingChatModel streamingFallback(@ModelName("fallback") StreamingChatModel tier) {
-        return redacting(tier);
-    }
-
-    private ChatModel redacting(ChatModel tier) {
-        return redaction.enabled() ? new RedactingChatModel(tier, redaction) : tier;
-    }
-
-    private StreamingChatModel redacting(StreamingChatModel tier) {
-        return redaction.enabled() ? new RedactingStreamingChatModel(tier, redaction) : tier;
+        return new TierStreamingChatModel("fallback", tier, redaction, usage);
     }
 }
