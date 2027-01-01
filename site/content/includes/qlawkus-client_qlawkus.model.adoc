@@ -154,6 +154,27 @@ endif::add-copy-button-to-env-var[]
 |boolean
 |`+++false+++`
 
+a| [[qlawkus-client_qlawkus-model-chat-tiers]] [.property-path]##link:#qlawkus-client_qlawkus-model-chat-tiers[`+++qlawkus.model.chat-tiers+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.model.chat-tiers+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Model tiers a chat request may name. `primary`, `secondary` and `fallback` pin that model for the turn. A name that is not in this list is refused. The default chain is used when the request names none.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MODEL_CHAT_TIERS+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MODEL_CHAT_TIERS+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|`+++primary+++`, `+++secondary+++`, `+++fallback+++`
+
 a| [[qlawkus-client_qlawkus-model-permanent-failure-threshold]] [.property-path]##link:#qlawkus-client_qlawkus-model-permanent-failure-threshold[`+++qlawkus.model.permanent-failure.threshold+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.model.permanent-failure.threshold+++[]

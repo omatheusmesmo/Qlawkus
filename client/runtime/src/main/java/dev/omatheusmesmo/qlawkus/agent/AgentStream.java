@@ -23,6 +23,7 @@ import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
 import dev.omatheusmesmo.qlawkus.model.CachedInputTokens;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
+import dev.omatheusmesmo.qlawkus.model.TierPin;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
 import io.quarkus.logging.Log;
@@ -91,15 +92,15 @@ public class AgentStream {
 
     /** Applies presentation instructions to this turn's system prompt, never to the user's message. */
     public Multi<AgentEvent> stream(String conversationId, String message, AgentReplyStyle replyStyle) {
-        return Multi.createFrom().deferred(() -> open(conversationId, message,
-                () -> languages.resolve(conversationId, message, replyStyle),
+        return Multi.createFrom().deferred(() -> open(conversationId,
+                new Prompt(message, () -> languages.resolve(conversationId, message, replyStyle), Optional.empty()),
                 TurnId.next(), delivery.snapshot()));
     }
 
     /** A channel that already resolved the turn policy uses this path, even for an unknown language. */
     public Multi<AgentEvent> streamPrepared(String conversationId, String message, AgentReplyStyle replyStyle) {
-        return Multi.createFrom().deferred(() -> open(conversationId, message, () -> replyStyle,
-                TurnId.next(), delivery.snapshot()));
+        return Multi.createFrom().deferred(() -> open(conversationId,
+                new Prompt(message, () -> replyStyle, Optional.empty()), TurnId.next(), delivery.snapshot()));
     }
 
     /**
@@ -118,12 +119,22 @@ public class AgentStream {
      */
     public Multi<AgentEvent> stream(String conversationId, String message, AgentDeliveryContext.Snapshot origin,
             String turnId) {
-        return Multi.createFrom().deferred(() -> open(conversationId, message,
-                () -> languages.resolve(conversationId, message, AgentReplyStyle.DEFAULT), turnId, origin));
+        return stream(conversationId, message, origin, turnId, Optional.empty());
     }
 
-    private Multi<AgentEvent> open(String conversationId, String message, Supplier<AgentReplyStyle> replyStyle,
-            String turnId, AgentDeliveryContext.Snapshot ambient) {
+    /** The same turn with every model call it makes kept on {@code tier}, when the request named one. */
+    public Multi<AgentEvent> stream(String conversationId, String message, AgentDeliveryContext.Snapshot origin,
+            String turnId, Optional<String> tier) {
+        return Multi.createFrom().deferred(() -> open(conversationId,
+                new Prompt(message, () -> languages.resolve(conversationId, message, AgentReplyStyle.DEFAULT), tier),
+                turnId, origin));
+    }
+
+    private record Prompt(String message, Supplier<AgentReplyStyle> replyStyle, Optional<String> tier) {
+    }
+
+    private Multi<AgentEvent> open(String conversationId, Prompt prompt, String turnId,
+            AgentDeliveryContext.Snapshot ambient) {
         TurnRegistry.Handle handle = turns.open(turnId);
         return gate.acquire(conversationId, () -> {
         }, handle.cancellation())
@@ -132,26 +143,25 @@ public class AgentStream {
                         return Multi.createFrom().<AgentEvent> item(new AgentEvent.Cancelled(0));
                     }
                     Multi<AgentEvent> turn = Multi.createFrom()
-                            .deferred(() -> startTurn(conversationId, message, replyStyle, turnId, handle, permit, ambient));
+                            .deferred(() -> startTurn(conversationId, prompt, turnId, handle, permit, ambient));
                     return (permit.queued() ? turn.runSubscriptionOn(Infrastructure.getDefaultWorkerPool()) : turn)
                             .onTermination().invoke(permit::release);
                 }).onTermination().invoke(() -> turns.close(turnId));
     }
 
-    private Multi<AgentEvent> startTurn(String conversationId, String message, Supplier<AgentReplyStyle> replyStyle,
-            String turnId, TurnRegistry.Handle handle, ConversationTurnGate.Permit permit,
-            AgentDeliveryContext.Snapshot ambient) {
+    private Multi<AgentEvent> startTurn(String conversationId, Prompt prompt, String turnId,
+            TurnRegistry.Handle handle, ConversationTurnGate.Permit permit, AgentDeliveryContext.Snapshot ambient) {
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(ambient);
         try {
             if (handle.cancelled()) {
                 return Multi.createFrom().item(new AgentEvent.Cancelled(0));
             }
-            AgentReplyStyle resolved = replyStyle.get();
+            AgentReplyStyle resolved = prompt.replyStyle().get();
             if (handle.cancelled()) {
                 return Multi.createFrom().item(new AgentEvent.Cancelled(0));
             }
-            return openNow(conversationId, message, resolved, turnId, handle, permit);
+            return openNow(conversationId, prompt, resolved, turnId, handle, permit);
         } catch (RuntimeException e) {
             permit.release();
             throw e;
@@ -160,8 +170,9 @@ public class AgentStream {
         }
     }
 
-    private Multi<AgentEvent> openNow(String conversationId, String message, AgentReplyStyle replyStyle,
+    private Multi<AgentEvent> openNow(String conversationId, Prompt prompt, AgentReplyStyle replyStyle,
             String turnId, TurnRegistry.Handle handle, ConversationTurnGate.Permit permit) {
+        String message = prompt.message();
         AgentTurn logged = AgentTurn
                 .open(turnId, conversationId, AgentTurn.channelOf(conversationId, delivery), true, replyStyle)
                 .request(message);
@@ -171,7 +182,9 @@ public class AgentStream {
         streamedTools.capture(conversationId);
         Multi<ChatEvent> events;
         try (AgentTurn.Binding ignored = logged.bind()) {
-            events = agent.chatEvents(conversationId, message);
+            events = prompt.tier()
+                    .map(tier -> agent.chatEvents(conversationId, message, TierPin.to(tier)))
+                    .orElseGet(() -> agent.chatEvents(conversationId, message));
         } catch (RuntimeException e) {
             logged.close("error", FailureSummary.of(e, redactor::redact));
             ledgers.turnFinished(conversationId, "error");

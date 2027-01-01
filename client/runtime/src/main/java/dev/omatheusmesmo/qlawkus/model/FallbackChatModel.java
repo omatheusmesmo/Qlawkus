@@ -84,6 +84,10 @@ public class FallbackChatModel implements ChatModel {
 
     private ChatResponse answer(ChatRequest request) {
         ModelScope.admit();
+        Optional<String> chosen = TierPin.of(request);
+        if (chosen.isPresent()) {
+            return pinnedCall(TierPin.removed(request, defaultRequestParameters()), chosen.get());
+        }
         Optional<String> pinned = ModelScope.pinnedTier();
         if (pinned.isPresent()) {
             return pinnedCall(request, pinned.get());

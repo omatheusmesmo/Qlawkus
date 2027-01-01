@@ -7,15 +7,21 @@ import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 /**
  * A chat message. {@code toolProgress} is optional: it picks how much tool activity the streamed
  * reply carries ({@code off}, {@code status}, {@code preview} or {@code verbose}), and defaults to
- * {@code preview}.
+ * {@code preview}. {@code tier} is optional: {@code primary}, {@code secondary} or {@code fallback}
+ * pins that model for this turn when the owner permits it.
  */
 public record ChatRequest(
         @NotBlank String message,
         ToolProgress toolProgress,
-        String sessionId) {
+        String sessionId,
+        String tier) {
 
     public ChatRequest(String message) {
-        this(message, null, null);
+        this(message, null, null, null);
+    }
+
+    public ChatRequest(String message, ToolProgress toolProgress, String sessionId) {
+        this(message, toolProgress, sessionId, null);
     }
 
     public ToolProgress effectiveToolProgress() {

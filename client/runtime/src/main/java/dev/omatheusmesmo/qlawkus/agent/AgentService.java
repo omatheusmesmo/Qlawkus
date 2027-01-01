@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.agent;
 
 import jakarta.enterprise.context.ApplicationScoped;
 
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.service.MemoryId;
 import dev.langchain4j.service.UserMessage;
 import dev.omatheusmesmo.qlawkus.cognition.ActiveMemoryAugmentor;
@@ -40,5 +41,12 @@ public interface AgentService {
 
     Multi<ChatEvent> chatEvents(@MemoryId String conversationId, @UserMessage String message);
 
+    /** The same turn with {@code parameters} on every model call it makes. */
+    Multi<ChatEvent> chatEvents(@MemoryId String conversationId, @UserMessage String message,
+            ChatRequestParameters parameters);
+
     String chatSync(@MemoryId String conversationId, @UserMessage String message);
+
+    /** The same turn with {@code parameters} on every model call it makes. */
+    String chatSync(@MemoryId String conversationId, @UserMessage String message, ChatRequestParameters parameters);
 }

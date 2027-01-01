@@ -34,6 +34,10 @@
                 {/for}
             </select>
         </label>
+        <label class="session-pick" hidden>
+            <span class="session-label">Model</span>
+            <select class="select chat-session" id="chat-tier" aria-label="Model tier"></select>
+        </label>
         <div class="chat-gauge" id="chat-context-gauge">
             <span class="chat-gauge-text">Context window <strong>{contextPercent}%</strong> used{#if lastCompaction != 'never'}. Last compaction at {lastCompaction}{#else}. No compaction yet{/if}.</span>
             <span class="gauge-track" role="img" aria-label="Context window {contextPercent} percent used"><span class="gauge-fill" style="width: {contextPercent}%"></span></span>

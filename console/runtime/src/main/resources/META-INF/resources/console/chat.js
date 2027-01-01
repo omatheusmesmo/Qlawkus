@@ -21,10 +21,67 @@
   var sessionId = form.getAttribute('data-session-id') || '';
   var sessionSelect = document.getElementById('chat-session');
   var sessionForm = document.getElementById('chat-session-form');
+  var tierSelect = document.getElementById('chat-tier');
+  var tierKey = 'qlawkus-chat-tier';
   if (sessionSelect && sessionForm) {
     sessionSelect.addEventListener('change', function () {
       sessionForm.requestSubmit();
     });
+  }
+  function storedTier() {
+    try {
+      return window.localStorage.getItem(tierKey) || '';
+    } catch (ignored) {
+      return '';
+    }
+  }
+  function rememberTier(value) {
+    try {
+      if (value) {
+        window.localStorage.setItem(tierKey, value);
+      } else {
+        window.localStorage.removeItem(tierKey);
+      }
+    } catch (ignored) {
+    }
+  }
+  function fillTiers(names) {
+    if (!tierSelect) {
+      return;
+    }
+    while (tierSelect.firstChild) {
+      tierSelect.removeChild(tierSelect.firstChild);
+    }
+    tierSelect.parentNode.hidden = !names || names.length < 2;
+    var fallback = document.createElement('option');
+    fallback.value = '';
+    fallback.textContent = 'Default';
+    tierSelect.appendChild(fallback);
+    (names || []).forEach(function (name) {
+      var option = document.createElement('option');
+      option.value = name;
+      option.textContent = name;
+      tierSelect.appendChild(option);
+    });
+    var chosen = storedTier();
+    if (chosen && names && names.indexOf(chosen) >= 0) {
+      tierSelect.value = chosen;
+    } else {
+      tierSelect.value = '';
+      if (chosen && names) {
+        rememberTier('');
+      }
+    }
+  }
+  if (tierSelect) {
+    fillTiers(null);
+    tierSelect.addEventListener('change', function () {
+      rememberTier(tierSelect.value);
+    });
+    fetch('/api/chat/tiers', { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (response) { return response.ok ? response.json() : { tiers: null }; })
+      .then(function (body) { fillTiers(body && body.tiers); })
+      .catch(function () { fillTiers(null); });
   }
   var streaming = false;
   var controller = null;
@@ -838,6 +895,9 @@
       var payload = { message: message, toolProgress: mode };
       if (sessionId) {
         payload.sessionId = sessionId;
+      }
+      if (tierSelect && tierSelect.value) {
+        payload.tier = tierSelect.value;
       }
       body = JSON.stringify(payload);
     }

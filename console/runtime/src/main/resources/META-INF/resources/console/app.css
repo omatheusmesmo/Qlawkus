@@ -1271,6 +1271,7 @@ p.ov-label { margin: 0 0 8px; }
   margin: 0; padding: 12px 20px; border-bottom: 1px solid var(--border);
   background: linear-gradient(180deg, var(--surface), color-mix(in srgb, var(--surface) 92%, var(--bg)));
 }
+.session-pick[hidden] { display: none; }
 .session-pick { position: relative; display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0; }
 .session-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); white-space: nowrap; }
 .session-pick::after {

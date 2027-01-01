@@ -103,4 +103,32 @@ class ChatConsoleTest {
         assertTrue(script.contains("is-stopped"), "the partial reply is marked as stopped");
         assertTrue(script.contains("AbortController"), "a turn stopped before its id arrives is aborted locally");
     }
+
+    @Test
+    void page_listsThePermittedModelTiers() {
+        ConsoleAuth.session()
+                .when().get("/console/chat")
+                .then().statusCode(200)
+                .body(containsString("id=\"chat-tier\""))
+                .body(containsString("class=\"select"));
+    }
+
+    @Test
+    void script_remembersTheTierAndSendsItWithTheNextMessage() {
+        String script = given().when().get("/console/chat.js")
+                .then().statusCode(200)
+                .extract().asString();
+        assertTrue(script.contains("/api/chat/tiers"), "the selector reads the permitted tiers");
+        assertTrue(script.contains("qlawkus-chat-tier"), "the choice is kept in the browser");
+        assertTrue(script.contains("localStorage"), "the choice survives a reload");
+        assertTrue(script.contains("payload.tier"), "the next message carries the selected tier");
+    }
+
+    @Test
+    void tiersEndpoint_listsThePermittedNames() {
+        ConsoleAuth.session()
+                .when().get("/api/chat/tiers")
+                .then().statusCode(200)
+                .body(containsString("primary"));
+    }
 }
