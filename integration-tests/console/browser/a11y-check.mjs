@@ -26,7 +26,7 @@ if (!axePath) {
 const axeSource = readFileSync(axePath, "utf8");
 
 const PAGES = ["/console", "/console/chat", "/console/activity", "/console/memory", "/console/conversations", "/console/skills", "/console/cognition", "/console/config", "/console/network", "/console/usage",
-    "/console/specialists", "/console/schedule", "/console/mcp", "/console/skills/install", "/console/setup"];
+    "/console/specialists", "/console/schedule", "/console/mcp", "/console/skills/install", "/console/setup", "/console/waiting"];
 const failures = [];
 const check = (condition, message) => {
     if (!condition) failures.push(message);

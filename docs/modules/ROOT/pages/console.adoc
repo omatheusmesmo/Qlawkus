@@ -2,7 +2,7 @@
 :page-nav-group: Platform
 :page-nav-order: 210
 :page-title: Console
-:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, config, network, MCP connections and schedule, each with a screenshot.
+:page-description: The optional server-rendered admin UI - first-run setup, chat, voice, waiting, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, config, network, MCP connections and schedule, each with a screenshot.
 
 The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, network, usage and cost, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
 
@@ -62,7 +62,7 @@ Once forwarded headers are trusted, any client that can reach the agent port dir
 
 == Navigation
 
-The sidebar groups the pages: *Agent* (Overview, Chat, Sessions, Approvals, Permissions, Crews, Activity), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, Diagnostics, Network, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
+The sidebar groups the pages: *Agent* (Overview, Chat, Sessions, Waiting, Approvals, Permissions, Crews, Activity), *Knowledge* (Specialists, Artifacts, Memory, Skills, Cognition) and *System* (Config, Diagnostics, Network, MCP connections, Schedule). An entry that belongs to an optional capability appears only when that capability is composed in, so a slimmed distribution shows a shorter menu, never a dead link.
 
 On a narrow screen (900 px or less) the sidebar becomes a slim top bar with a menu button. The menu opens as a drawer: focus moves into it, Tab stays inside it, and Escape or a tap outside closes it and returns focus to the button. The first Tab stop on every page is a link that skips straight to the content.
 
@@ -208,6 +208,24 @@ The page sends the mode with each message, so the endpoint itself leaves out wha
 
 `/console/sessions` lists recorded sessions (active and suspended) as cards: title, kind, status, lifetime, idle time, channel bindings, and a meter of how full the model window is. *New session* creates a persistent or ephemeral task session through the same rules as the `/new` messaging command. *Resume* opens chat with that session selected. *Close* archives the transcript and ends the session through `POST /api/sessions/{id}/close`; the main session cannot be closed.
 
+
+=== Waiting
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/waiting-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/waiting-light.png" alt="The Waiting page listing what waits for the owner, newest first" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/waiting` answers "is anything waiting for me" in one place: pending approvals and owner actions, questions a running crew worker asked, crews that stopped on a failure or were interrupted by a restart, scheduled tasks that are paused or were missed, and the spending limit while it stops background work. Newest first, one line each: the kind, what it is about in the words of the card or row it already has (never the raw arguments of a call), and since when. For a scheduled task that is the day it was created, because nothing records when it was paused or missed. The list refreshes every 10 seconds while the tab is visible and not while a confirmation dialog is open.
+
+The buttons are the ones the item's own page already offers: *Deny* for a request, *Resume* and *Cancel* for a task. *Review* takes you to the request on the Approvals page, the one place to approve it, because a line is not enough to judge a call and that page shows its arguments. *Open* takes you to a crew, whose answer needs a text field and whose retry takes a note. They call the same `/api/admin/*` endpoints, so nothing is decided here that could not be decided there.
+
+*Dismiss* is the one thing this page adds. A failed crew, an interrupted one and a request a restart left for review never change state again, so they would stay in the list until the board forgets them. Dismissing hides such an item from this list and changes nothing on the crew, the request or the task. An item that waits for a decision cannot be dismissed, and a worker that is retried and fails again shows again.
+
+`GET /api/admin/waiting` returns the same list as JSON: `total` (the real count), `incomplete` (a source that could not be read) and at most 100 `items` with `kind`, `id`, `key`, `since`, `ageSeconds`, `summary`, `href`, `dismissible` and `actions`. `DELETE /api/admin/waiting/{key}` dismisses an item and answers `409` for one that waits for a decision. The two crew actions are listed there as well, but they live under `/console`, which accepts only the console session and not HTTP Basic, so a script cannot call them.
 
 === Approvals
 
@@ -494,7 +512,7 @@ Every text color is checked against its background for at least 4.5:1 contrast i
 
 == Health cards
 
-The Overview answers "is the agent all right?" without opening another page. Seven cards sit under the status panel, and each one reads its own endpoint, so a slow source never holds the others back. Polling pauses while the browser tab is hidden and resumes when it is shown again.
+The Overview answers "is the agent all right?" without opening another page. Eight cards sit under the status panel, and each one reads its own endpoint, so a slow source never holds the others back. Polling pauses while the browser tab is hidden and resumes when it is shown again.
 
 [cols="1,3"]
 |===
@@ -503,6 +521,7 @@ The Overview answers "is the agent all right?" without opening another page. Sev
 |*Upcoming* |The next three runs across the five background jobs and the tasks the agent scheduled, soonest first, read from the live scheduler. Linked to the Schedule page. Refreshes every 30 seconds.
 |*Last redeploy* |Outcome, the phase that failed, total time, and the last success of the most recent run the redeploy loop reported, linking to the phase timings on the Schedule page. Refreshes every minute.
 |*Memory* |How many journals the agent holds, the newest day, the number of skills in use, how many proposals wait for you, and the sources its facts came from, linking to the Memory and Skills pages. Refreshes every minute.
+|*Waiting* |How many things wait for you across every board: approvals and owner actions, questions and stopped crews, paused or missed tasks, and the spending limit while it stops background work. It links to the Waiting page, and a source that cannot be read is named on the card while the others still count. Refreshes every 10 seconds.
 |*Approvals* |How many tool calls wait for the owner's decision, and the names of the tools the approval gate covers (`qlawkus.approval.tools`). With no tool named it says every tool runs without asking. It shows counts and names only, never the arguments of a waiting request, and links to the Approvals page. Refreshes every 10 seconds.
 |*Security* |The risky settings the instance runs with, each with what can go wrong and what to set. *This is on purpose* asks for a reason and stops the warning; the finding stays on the card with the reason. Loaded with the page and not refreshed, so it never takes away what you are typing. See xref:operations.adoc#_risky_settings[Risky settings].
 |===

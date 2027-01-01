@@ -1,0 +1,42 @@
+{#if incomplete}
+<p class="muted">Could not read: {#for name in incomplete}{name}{#if name_hasNext}, {/if}{/for}.</p>
+{/if}
+<ul class="waiting-list">
+{#for row in rows}
+    <li class="waiting-item" data-kind="{row.kind}" data-id="{row.id}">
+        <p><span class="pill">{row.kindLabel}</span> {row.summary}</p>
+        <p class="muted">{#include console/time t=row.since /}</p>
+        <div class="row-actions">
+            {#if row.href}
+            <a class="btn btn-secondary btn-sm" href="{row.href}">{#if row.denyPath}Review{#else}Open{/if}</a>
+            {/if}
+            {#if row.denyPath}
+            <button class="btn btn-danger btn-sm" type="button" hx-post="{row.denyPath}"
+                    hx-target="#waiting-result" hx-swap="innerHTML"
+                    data-refresh-target="#waiting-live" data-ok="Denied.">Deny</button>
+            {/if}
+            {#if row.resumePath}
+            <button class="btn btn-secondary btn-sm" type="button" hx-post="{row.resumePath}"
+                    hx-target="#waiting-result" hx-swap="innerHTML"
+                    data-refresh-target="#waiting-live" data-ok="Resumed.">Resume</button>
+            {/if}
+            {#if row.cancelPath}
+            <button class="btn btn-danger btn-sm" type="button" hx-delete="{row.cancelPath}"
+                    hx-target="#waiting-result" hx-swap="innerHTML"
+                    data-confirm-action="Cancel task" data-confirm-target="{row.summary}"
+                    data-confirm="The task stops and its record is removed. It will not run again."
+                    data-refresh-target="#waiting-live" data-ok="Cancelled.">Cancel</button>
+            {/if}
+            {#if row.dismissible}
+            <button class="btn btn-secondary btn-sm" type="button" hx-delete="/api/admin/waiting/{row.key}"
+                    hx-target="#waiting-result" hx-swap="innerHTML"
+                    data-confirm-action="Dismiss" data-confirm-target="{row.summary}"
+                    data-confirm="The item leaves this list. It stays on its own page."
+                    data-refresh-target="#waiting-live" data-ok="Dismissed.">Dismiss</button>
+            {/if}
+        </div>
+    </li>
+{#else}
+    <li class="waiting-empty"><p class="muted">Nothing is waiting for you.</p></li>
+{/for}
+</ul>

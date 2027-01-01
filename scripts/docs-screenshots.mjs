@@ -47,6 +47,7 @@ const PAGES = [
     ["first-tasks", "/console/chat"],
     ["chat", "/console/chat"],
     ["sessions", "/console/sessions"],
+    ["waiting", "/console/waiting"],
     ["approvals", "/console/approvals"],
     ["permissions", "/console/permissions"],
     ["crews", "/console/crews"],
