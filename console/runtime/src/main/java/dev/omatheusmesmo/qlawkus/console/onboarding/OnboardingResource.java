@@ -110,6 +110,7 @@ public class OnboardingResource {
                 .data("backends", backendNames())
                 .data("currentBackend", state.currentBackend())
                 .data("providers", providerNames())
+                .data("withoutEmbeddings", String.join(", ", providersWithoutEmbeddings()))
                 .data("capabilities", caps)
                 .data("phaseB", phaseB)
                 .data("staged", isStaged());
@@ -250,6 +251,11 @@ public class OnboardingResource {
 
     private static List<String> providerNames() {
         return Arrays.stream(ProviderKind.values()).map(kind -> kind.name().toLowerCase(Locale.ROOT)).toList();
+    }
+
+    private static List<String> providersWithoutEmbeddings() {
+        return Arrays.stream(ProviderKind.values()).filter(kind -> !kind.hasEmbeddings())
+                .map(kind -> kind.name().toLowerCase(Locale.ROOT)).toList();
     }
 
     private boolean isStaged() {

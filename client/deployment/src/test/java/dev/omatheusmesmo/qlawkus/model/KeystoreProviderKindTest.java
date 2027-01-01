@@ -56,6 +56,27 @@ class KeystoreProviderKindTest {
         assertEquals(NVIDIA_BASE_URL, config.getConfigValue(EMBEDDING_BASE_URL).getValue());
     }
 
+    /** What the setup wizard writes for a provider with no embeddings, which kept the application from starting. */
+    @Test
+    void aStoredKindWithoutEmbeddingsStillResolves() {
+        Path keystore = directory.resolve("secrets.p12");
+        KeystoreSecretWriter writer = new KeystoreSecretWriter(secretsConfig(keystore));
+        writer.setSecret("qlawkus.openai.kind", "groq");
+        writer.setSecret(PRIMARY_API_KEY, "stored-provider-key");
+
+        SmallRyeConfig config = new SmallRyeConfigBuilder()
+                .withSources(new KeystoreSecretConfigSourceFactory())
+                .withSources(new LlmKindConfigSourceFactory())
+                .withSources(new PropertiesConfigSource(Map.of(
+                        "qlawkus.secrets.keystore-path", keystore.toString(),
+                        "qlawkus.secrets.keystore-password", PASSWORD), "application", 250))
+                .build();
+
+        assertEquals("stored-provider-key", config.getConfigValue(PRIMARY_API_KEY).getValue());
+        assertEquals("no-key", config.getConfigValue(EMBEDDING_API_KEY).getValue());
+        assertEquals("http://localhost:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+    }
+
     private SecretsConfig secretsConfig(Path keystore) {
         return new SecretsConfig() {
             @Override

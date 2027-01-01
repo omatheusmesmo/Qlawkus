@@ -116,6 +116,14 @@ class OnboardingWizardTest {
     }
 
     @Test
+    void setupPage_namesTheProvidersWithoutEmbeddings() {
+        ConsoleAuth.session()
+                .when().get("/console/setup")
+                .then().statusCode(200)
+                .body(containsString("uses the local Ollama: groq, xai, openrouter."));
+    }
+
+    @Test
     void setupPage_rendersPhaseAAndPhaseB() {
         ConsoleAuth.session()
                 .when().get("/console/setup")

@@ -34,15 +34,16 @@ public interface QlawkusOpenAiConfig {
 
     /**
      * Embedding provider profile. Defaults to {@link #kind()}, but can target a different
-     * OpenAI-compatible provider — e.g. chat on a chat-only provider (groq, xai, openrouter) with
-     * embeddings on openai. Env alias: {@code LLM_EMBEDDING_KIND}.
+     * OpenAI-compatible provider, such as chat on a provider with no embeddings (groq, xai, openrouter)
+     * and embeddings on openai. Env alias: {@code LLM_EMBEDDING_KIND}.
      */
     Embedding embedding();
 
     interface Embedding {
 
         /**
-         * OpenAI-compatible provider profile for embeddings. When unset, follows {@code qlawkus.openai.kind}.
+         * OpenAI-compatible provider profile for embeddings. When unset, follows {@code qlawkus.openai.kind}, and a
+         * provider with no embeddings (groq, xai, openrouter) uses the local Ollama of the fallback tier.
          */
         Optional<String> kind();
     }

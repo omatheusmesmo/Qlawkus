@@ -41,6 +41,7 @@
         <section class="step">
             <h2 class="step-title">1. Language model {#if llmConfigured}<span class="pill pill-ok">configured</span>{/if}</h2>
             <p class="muted">The provider and key the agent talks to, for chat and for memory embeddings. Saved to the keystore; applies on the next restart.</p>
+            <p class="muted">These providers have no embeddings, so memory search then uses the local Ollama: {withoutEmbeddings}. Without an Ollama the agent still answers, and recalls less.</p>
             <form class="form" hx-post="/console/setup/llm" hx-target="#llm-result" hx-swap="innerHTML">
                 <label class="field"><span class="field-label">Provider</span>
                     <select class="select" name="provider">
