@@ -1,0 +1,16 @@
+{#include console/base}
+{#title}Qlawkus Console - Waiting{/title}
+<header class="content-head">
+    <h1>Waiting</h1>
+    <p class="lede">Everything that waits for a decision or a look from you, newest first.</p>
+</header>
+<section class="panel" aria-labelledby="waiting-title">
+    <h2 class="panel-title" id="waiting-title">Waiting for you</h2>
+    <div class="panel-body" id="waiting-live" hx-get="/console/waiting/rows"
+         hx-trigger="load, qk-refresh, every 10s [document.visibilityState=='visible' && !document.querySelector('dialog[open]')]"
+         hx-swap="innerHTML">
+        {#include console/waiting-rows /}
+    </div>
+    <div id="waiting-result" class="result"></div>
+</section>
+{/include}

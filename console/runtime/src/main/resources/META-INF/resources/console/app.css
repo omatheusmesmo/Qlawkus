@@ -814,6 +814,12 @@ p.ov-label { margin: 0 0 8px; }
   .approval-history-item summary::after { transition: none; }
 }
 
+/* ---------- Waiting list ---------- */
+.waiting-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.waiting-item { display: grid; gap: 8px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-left: 4px solid var(--accent); border-radius: 12px; background: var(--bg); }
+.waiting-item p { margin: 0; overflow-wrap: anywhere; }
+.waiting-empty { padding: 22px; border: 1px dashed var(--border-strong); border-radius: 12px; color: var(--muted); text-align: center; }
+
 /* Shared pieces of the knowledge pages (memory, cognition, specialists, artifacts, skills, install). */
 .stat-strip { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
 .stat { display: grid; gap: 2px; min-width: 0; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-1); }

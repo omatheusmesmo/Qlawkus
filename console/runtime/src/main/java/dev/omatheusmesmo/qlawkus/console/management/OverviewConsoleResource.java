@@ -30,6 +30,8 @@ import dev.omatheusmesmo.qlawkus.store.FactStore;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
+import dev.omatheusmesmo.qlawkus.waiting.WaitingList;
+import dev.omatheusmesmo.qlawkus.waiting.WaitingSnapshot;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateInstance;
@@ -54,6 +56,7 @@ public class OverviewConsoleResource {
     private final Template memory;
     private final Template model;
     private final Template approvals;
+    private final Template waiting;
     private final Template thought;
     private final Template security;
     private final Template failed;
@@ -70,6 +73,7 @@ public class OverviewConsoleResource {
     private final SecretRedactor redactor;
     private final StartupThought startupThought;
     private final SecurityReport securityReport;
+    private final WaitingList waitingList;
 
     public OverviewConsoleResource(@Location("console/overview/health.html") Template health,
             @Location("console/overview/upcoming.html") Template upcoming,
@@ -77,19 +81,21 @@ public class OverviewConsoleResource {
             @Location("console/overview/memory.html") Template memory,
             @Location("console/overview/model.html") Template model,
             @Location("console/overview/approvals.html") Template approvals,
+            @Location("console/overview/waiting.html") Template waiting,
             @Location("console/overview/thought.html") Template thought,
             @Location("console/overview/security.html") Template security,
             @Location("console/overview/error.html") Template failed,
             Instance<ReadinessSource> readiness, Scheduler scheduler, DynamicTaskScheduler tasks,
             RedeployHistoryService redeploys, FactStore facts, EpisodicStore journals, SkillStore skills,
             ModelChainStatus chain, ApprovalGate gate, ApprovalConfig approvalConfig, SecretRedactor redactor,
-            StartupThought startupThought, SecurityReport securityReport) {
+            StartupThought startupThought, SecurityReport securityReport, WaitingList waitingList) {
         this.health = health;
         this.upcoming = upcoming;
         this.redeploy = redeploy;
         this.memory = memory;
         this.model = model;
         this.approvals = approvals;
+        this.waiting = waiting;
         this.thought = thought;
         this.security = security;
         this.failed = failed;
@@ -106,6 +112,7 @@ public class OverviewConsoleResource {
         this.redactor = redactor;
         this.startupThought = startupThought;
         this.securityReport = securityReport;
+        this.waitingList = waitingList;
     }
 
     @GET
@@ -181,6 +188,17 @@ public class OverviewConsoleResource {
     @Path("/approvals")
     public TemplateInstance approvals() {
         return card("Approvals", this::approvalsCard);
+    }
+
+    @GET
+    @Path("/waiting")
+    public TemplateInstance waiting() {
+        return card("Waiting", this::waitingCard);
+    }
+
+    private TemplateInstance waitingCard() {
+        WaitingSnapshot snapshot = waitingList.snapshot();
+        return waiting.data("total", snapshot.total()).data("incomplete", snapshot.incomplete());
     }
 
     /** Counts and tool names only: the arguments of a waiting request stay in the queue page. */

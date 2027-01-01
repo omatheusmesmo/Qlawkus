@@ -46,6 +46,7 @@ Behavior and configuration are documented for users in `site/content/architectur
 - `CrewCompactionConfigSourceFactory` forwards `qlawkus.specialists.crew.context-tokens` (default `32000`) to `quarkus.langchain4j.compaction.profiles."crew".budget.context-window` at ordinal `90`, keeping `client` compile-decoupled from `specialists`.
 - `AgentCrewWorkerTurn.forget` calls `chatMemories.get(conversation).clear()` before `WorkingMemoryStore.deleteMessages(conversation)` so raw store history, `CompactingChatMemory` conversation state, `CompactionInspector` snapshot, and `ToolOutputArchive` entries are all released when a worker exits.
 - A pause of autonomous work (`AutonomyGate`, see `agents/scheduler.md`) is checked at every door: `start` and `retryWorker` refuse, `dispatch`, `admit` and `resume` start nothing. The `AutonomyChanged` event of a resume calls `admit`, or a crew with only queued workers would wait for ever. Deadlines keep running.
+- `CrewWaiting` is the only place `specialists` meets the owner's waiting list (`client`'s `WaitingSource` SPI, collected by `WaitingList` for `/api/admin/waiting` and `/console/waiting`): one entry per crew, `interrupted` winning over `crew-stopped`, and a `PENDING` question only while its worker is `RUNNING`, because a question left on an interrupted worker is stale. It reads `CrewService.list()` and never a brief, result or error, and `client` names no specialists type.
 
 ## Traps
 

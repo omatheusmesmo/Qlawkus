@@ -33,6 +33,7 @@ import dev.omatheusmesmo.qlawkus.console.management.ScheduleConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.SessionsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.SkillsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.SpecialistsConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.management.WaitingConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.FirstRunRedirect;
 import dev.omatheusmesmo.qlawkus.console.onboarding.FirstRunResource;
 import dev.omatheusmesmo.qlawkus.console.onboarding.OnboardingResource;
@@ -101,7 +102,8 @@ class ConsoleProcessor {
                         ChatConsoleResource.class, SessionsConsoleResource.class, ConsoleNavigation.class,
                         ConsoleAutonomy.class, ConsoleFeatures.class, McpConsoleResource.class,
                         ArtifactsConsoleResource.class, SpecialistsConsoleResource.class,
-                        OverviewConsoleResource.class, FirstTasks.class, FirstTasksConsoleResource.class)
+                        OverviewConsoleResource.class, FirstTasks.class, FirstTasksConsoleResource.class,
+                        WaitingConsoleResource.class)
                 .setUnremovable()
                 .build();
     }

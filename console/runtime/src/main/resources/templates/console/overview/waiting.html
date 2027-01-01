@@ -1,0 +1,11 @@
+<div class="waiting-card" data-waiting="{total}">
+    {#if total > 0}
+    <p class="ov-big is-alert"><span class="ov-big-num">{total}</span> <span class="ov-big-text">{#if total == 1}item{#else}items{/if} waiting for you</span></p>
+    {#else}
+    <p class="ov-big"><span class="ov-big-text">Nothing is waiting for you.</span></p>
+    {/if}
+    {#if incomplete}
+    <p class="muted">Could not read: {#for name in incomplete}{name}{#if name_hasNext}, {/if}{/for}.</p>
+    {/if}
+    <p class="ov-foot"><a class="btn btn-secondary btn-sm" href="/console/waiting">Open waiting</a></p>
+</div>

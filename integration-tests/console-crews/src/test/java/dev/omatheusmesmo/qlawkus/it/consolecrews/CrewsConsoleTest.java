@@ -199,6 +199,29 @@ class CrewsConsoleTest {
     }
 
     @Test
+    void aFailedCrewWaitsOnTheWaitingPageWithALinkToItsOwnPage() throws IOException {
+        String id = "0123456789abcde3";
+        Path board = Path.of(BOARD);
+        Files.createDirectories(board);
+        Files.writeString(board.resolve(id + ".json"), """
+                {"id":"%s","title":"waiting check","principal":"owner","createdAt":"2020-01-01T10:00:00Z",
+                 "origin":{"memoryId":"qlawkus-rest","providerId":null,"chatId":null},"notified":true,
+                 "workers":[{"name":"notes","brief":"Read the waiting notes.",
+                   "grant":{"access":"READ","tools":[]},"state":"FAILED",
+                   "queuedAt":"2020-01-01T10:00:00Z","startedAt":"2020-01-01T10:00:01Z",
+                   "finishedAt":"2020-01-01T10:00:05Z","result":null,"error":"IllegalStateException",
+                   "approvals":[]}]}
+                """.formatted(id));
+
+        console().get("/console/waiting").then().statusCode(200)
+                .body(containsString("data-id=\"" + id + "\""))
+                .body(containsString("data-kind=\"crew-stopped\""))
+                .body(containsString("waiting check"))
+                .body(containsString("href=\"/console/crews/" + id + "\""))
+                .body(not(containsString("Read the waiting notes.")));
+    }
+
+    @Test
     void workerQuestionBoxEscapesHtmlShowsWarningAndHandlesOptionsFreeTextAndSecretRefusal() throws Exception {
         wiremock.register(post(urlEqualTo(PRIMARY)).atPriority(5).willReturn(toolCall("owner-start", "startCrew",
                 "{\\\"title\\\":\\\"question refusal\\\",\\\"tasks\\\":[{\\\"name\\\":\\\"ask\\\",\\\"brief\\\":\\\"Ask first.\\\"}]}")));

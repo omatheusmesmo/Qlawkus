@@ -28,9 +28,14 @@ class OverviewMinimalDistributionTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "upcoming", "redeploy", "memory", "model" })
+    @ValueSource(strings = { "upcoming", "redeploy", "memory", "model", "waiting" })
     void everyCardThatDoesNotNeedAnOptionalCapabilityAnswers(String card) {
         assertThat(get("/console/overview/" + card), not(containsString("data-card-error")));
+    }
+
+    @Test
+    void theWaitingPageIsServedWithoutSpecialists() {
+        assertThat(get("/console/waiting"), containsString("Waiting for you"));
     }
 
     @Test
