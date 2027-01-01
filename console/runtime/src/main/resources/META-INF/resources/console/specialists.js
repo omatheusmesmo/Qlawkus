@@ -227,6 +227,7 @@
         item.append(element("span", task.name, "mono spec-task-name"));
         const access = String(task.access || "read").toLowerCase();
         item.append(element("span", access, "chip spec-access spec-access-" + access));
+        if (task.specialist) item.append(element("span", "role " + task.specialist, "chip mono"));
         if (task.tools && task.tools.length) item.append(element("span", "only " + task.tools.join(", "), "chip"));
         if (task.after && task.after.length) item.append(element("span", "after " + task.after.join(", "), "chip"));
         if (task.requiresSuccess) item.append(element("span", "requires success", "chip"));

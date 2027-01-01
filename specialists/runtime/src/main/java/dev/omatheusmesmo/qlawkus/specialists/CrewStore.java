@@ -120,7 +120,8 @@ class CrewStore {
                         text(worker, "error"), approvals(worker.path("approvals")),
                         worker.path("tokens").asLong(0), questions(worker.path("questions")),
                         notes(worker.path("notes")), worker.path("retries").asInt(0),
-                        worker.path("readOutside").asBoolean(false), worktree(worker.path("worktree"))));
+                        worker.path("readOutside").asBoolean(false), worktree(worker.path("worktree")),
+                        text(worker, "specialist")));
             }
             JsonNode origin = node.path("origin");
             String principal = text(node, "principal");
@@ -183,6 +184,9 @@ class CrewStore {
                         .put("repository", worker.worktree().repository())
                         .put("path", worker.worktree().path())
                         .put("branch", worker.worktree().branch());
+            }
+            if (worker.specialist() != null) {
+                entry.put("specialist", worker.specialist());
             }
             var approvals = entry.putArray("approvals");
             for (CrewApproval approval : worker.approvals()) {

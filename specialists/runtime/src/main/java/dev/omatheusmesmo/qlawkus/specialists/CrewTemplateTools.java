@@ -169,6 +169,9 @@ public class CrewTemplateTools implements FollowUpTools {
             text.append(", only ").append(String.join(", ", task.tools()));
         }
         text.append(", model ").append(task.model().word());
+        if (task.specialist() != null) {
+            text.append(", role ").append(task.specialist());
+        }
         if (!task.after().isEmpty()) {
             text.append(", after ").append(String.join(", ", task.after()));
         }

@@ -38,6 +38,7 @@ public class CrewTemplateService {
 
     private final CrewTemplateStore store;
     private final CrewService crews;
+    private final SpecialistCatalog catalog;
     private final SpecialistsConfig config;
     private final SecretRedactor redactor;
     private final ApprovalGate approvals;
@@ -45,15 +46,21 @@ public class CrewTemplateService {
     private final ObjectMapper json = JsonMapper.builder().build();
 
     @Inject
-    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistsConfig config, SecretRedactor redactor,
-            ApprovalGate approvals) {
-        this(store, crews, config, redactor, approvals, Clock.systemUTC());
+    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
+            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals) {
+        this(store, crews, catalog, config, redactor, approvals, Clock.systemUTC());
     }
 
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistsConfig config, SecretRedactor redactor,
             ApprovalGate approvals, Clock clock) {
+        this(store, crews, null, config, redactor, approvals, clock);
+    }
+
+    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
+            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, Clock clock) {
         this.store = store;
         this.crews = crews;
+        this.catalog = catalog;
         this.config = config;
         this.redactor = redactor;
         this.approvals = approvals;
@@ -142,7 +149,7 @@ public class CrewTemplateService {
                 : tasks.stream()
                         .map(task -> task == null ? null
                                 : new TaskInput(task.name(), task.brief(), task.access(), task.tools(), task.model(),
-                                        task.after(), task.requiresSuccess(), task.worktree()))
+                                        task.after(), task.requiresSuccess(), task.worktree(), task.specialist()))
                         .toList();
         CrewTemplate draft = validateAndBuild(new TemplateInput(id, title, taskInputs, placeholders, false, false),
                 false, false, null);
@@ -291,16 +298,18 @@ public class CrewTemplateService {
                 : input.tasks().stream()
                         .map(task -> task == null ? null
                                 : new CrewTask(task.name(), task.brief(), task.access(), task.tools(), task.model(),
-                                        task.after(), task.requiresSuccess(), null, task.worktree()))
+                                        task.after(), task.requiresSuccess(), null, task.worktree(), task.specialist()))
                         .toList();
         List<SpecialistsConfig.Tier> permitted = models();
         CrewService.validatePlan(input.title(), crewTasks, config.crew(), permitted, redactor::redact);
         List<String> placeholders = validatePlaceholders(input.placeholders());
         List<CrewTemplateTask> storedTasks = crewTasks.stream()
                 .map(task -> {
+                    CrewService.ResolvedRole resolved = CrewService.resolveTaskRole(task, catalog, permitted);
                     CrewGrant grant = CrewService.grantOf(task);
                     return new CrewTemplateTask(task.name(), task.brief().strip(), grant.access(), grant.tools(),
-                            CrewService.modelOf(task), CrewService.afterOf(task), task.requiresSuccess(), task.worktree());
+                            resolved.model(), CrewService.afterOf(task), task.requiresSuccess(), task.worktree(),
+                            resolved.specialist());
                 })
                 .toList();
         Instant now = clock.instant();
@@ -358,11 +367,16 @@ public class CrewTemplateService {
     }
 
     public record TaskInput(String name, String brief, String access, List<String> tools, String model,
-            List<String> after, boolean requiresSuccess, String worktree) {
+            List<String> after, boolean requiresSuccess, String worktree, String specialist) {
+
+        public TaskInput(String name, String brief, String access, List<String> tools, String model,
+                List<String> after, boolean requiresSuccess, String worktree) {
+            this(name, brief, access, tools, model, after, requiresSuccess, worktree, null);
+        }
 
         public TaskInput(String name, String brief, String access, List<String> tools, String model,
                 List<String> after, boolean requiresSuccess) {
-            this(name, brief, access, tools, model, after, requiresSuccess, null);
+            this(name, brief, access, tools, model, after, requiresSuccess, null, null);
         }
     }
 }

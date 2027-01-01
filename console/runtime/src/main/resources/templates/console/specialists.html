@@ -3,7 +3,7 @@
 {#head}<script src="/console/specialists.js" defer></script>{/head}
 <header class="content-head">
     <h1>Specialists</h1>
-    <p class="lede">Give the agent reusable roles for read-only analysis and approved crew templates.</p>
+    <p class="lede">Give the agent reusable roles for read-only analysis and crew tasks, and approved crew templates.</p>
 </header>
 
 <div class="spec-layout">
@@ -97,7 +97,7 @@
                     <label class="field-label" for="crew-template-tasks">Tasks (JSON array)</label>
                     <textarea class="textarea textarea-mono" id="crew-template-tasks" rows="6" required spellcheck="false"
                               placeholder='[&#123;"name":"gather","brief":"Summarize recent commits for the repository in Inputs.","access":"read","tools":["readFile"]&#125;]'></textarea>
-                    <p class="field-hint">Each task sets name, brief, access (read, write, execute), optional tools, model, after, and requiresSuccess.</p>
+                    <p class="field-hint">Each task sets name, brief, access (read, write, execute), optional specialist, tools, model, after, and requiresSuccess.</p>
                 </div>
                 <label class="field-check"><input id="crew-template-confirmed" type="checkbox" checked> Confirmed</label>
                 <label class="field-check"><input id="crew-template-unattended" type="checkbox"> Allow unattended runs (heartbeat)</label>

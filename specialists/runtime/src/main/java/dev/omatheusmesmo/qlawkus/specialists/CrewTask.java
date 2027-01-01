@@ -28,7 +28,13 @@ public record CrewTask(
         @Description("Cancel this task if one in after did not succeed. Default false.") @JsonProperty(required = false) @JsonAlias("requires-success") boolean requiresSuccess,
         @Description("Owner memory the worker may see, only if the task needs it: profile, facts (searchMemories) "
                 + "or transcripts (searchTranscripts).") @JsonProperty(required = false) List<String> memory,
-        @Description("Workspace repository folder to give the worker its own git worktree of, to change code.") @JsonProperty(required = false) String worktree) {
+        @Description("Workspace repository folder to give the worker its own git worktree of, to change code.") @JsonProperty(required = false) String worktree,
+        @Description("Optional role id from listSpecialists.") @JsonProperty(required = false) String specialist) {
+
+    public CrewTask(String name, String brief, String access, List<String> tools, String model, List<String> after,
+            boolean requiresSuccess, List<String> memory, String worktree) {
+        this(name, brief, access, tools, model, after, requiresSuccess, memory, worktree, null);
+    }
 
     public CrewTask(String name, String brief, String access, List<String> tools, String model, List<String> after,
             boolean requiresSuccess, List<String> memory) {

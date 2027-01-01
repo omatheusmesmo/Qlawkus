@@ -140,13 +140,22 @@ class SpecialistCatalog {
     synchronized List<SpecialistDefinition> resolve(List<String> ids) {
         var definitions = merged(load());
         return ids.stream().map(id -> {
-            var definition = definitions.get(id);
-            if (definition == null || !definition.enabled()) {
-                throw new SpecialistProblem(409, "Choose specialists that exist and are enabled.");
-            }
+            var definition = requireEnabled(definitions, id);
             requireAllowed(definition.model());
             return definition;
         }).toList();
+    }
+
+    synchronized SpecialistDefinition resolveEnabled(String id) {
+        return requireEnabled(merged(load()), id);
+    }
+
+    private static SpecialistDefinition requireEnabled(Map<String, SpecialistDefinition> definitions, String id) {
+        var definition = definitions.get(id);
+        if (definition == null || !definition.enabled()) {
+            throw new SpecialistProblem(409, "Choose specialists that exist and are enabled.");
+        }
+        return definition;
     }
 
     private Optional<ShippedSpecialist> offered(String id) {

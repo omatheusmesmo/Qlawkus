@@ -27,7 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 @TestProfile(EveryToolPromptSizeTest.PublishedWithoutToolkits.class)
 class EveryToolPromptSizeTest {
 
-    private static final int MAX_ALL_TOOLS = 43_000;
+    private static final int MAX_ALL_TOOLS = 43_500;
 
     @Inject
     AgentService agent;

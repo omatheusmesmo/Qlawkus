@@ -73,6 +73,9 @@ public record CrewTemplate(
             if (task.worktree() != null) {
                 entry.put("worktree", task.worktree());
             }
+            if (task.specialist() != null) {
+                entry.put("specialist", task.specialist());
+            }
         }
         try {
             byte[] encoded = CANONICAL_JSON.writeValueAsBytes(root);
