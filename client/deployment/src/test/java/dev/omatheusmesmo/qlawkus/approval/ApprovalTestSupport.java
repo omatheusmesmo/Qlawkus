@@ -45,6 +45,16 @@ public final class ApprovalTestSupport {
         }
 
         @Override
+        public Duration grantDuration() {
+            return Duration.ofHours(1);
+        }
+
+        @Override
+        public Duration grantMax() {
+            return Duration.ofHours(8);
+        }
+
+        @Override
         public Optional<List<String>> tools() {
             return Optional.of(List.of("sendEmail"));
         }
