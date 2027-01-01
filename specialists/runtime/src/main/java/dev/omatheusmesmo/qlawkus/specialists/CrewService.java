@@ -72,6 +72,9 @@ import dev.omatheusmesmo.qlawkus.session.CrewSessionId;
 import dev.omatheusmesmo.qlawkus.tool.ToolCallVeto;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
+import dev.omatheusmesmo.qlawkus.tool.worktree.GitWorktrees;
+import dev.omatheusmesmo.qlawkus.tool.worktree.Worktree;
+import dev.omatheusmesmo.qlawkus.tool.worktree.WorktreeException;
 import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.context.Scope;
 import io.quarkus.logging.Log;
@@ -120,6 +123,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     };
     private static final Consumer<CrewQuestionSettledEvent> NO_QUESTION_SETTLED = event -> {
     };
+    private static final String HOLDER_PREFIX = "crew ";
+    private static final String WORKTREE_PROMPT = """
+
+            Your own git worktree is %s, on the new branch %s. Work only there and not in the workspace root: give it as
+            the workdir of shell tools and start every file path with it.
+            """;
     static final String STOPPED = "Not run: this crew worker was cancelled or ran out of time. Stop calling tools "
             + "and end your reply now.";
     private static final String PROMPT = """
@@ -158,6 +167,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final CrewOriginDelivery originDelivery;
     private final ActivityLog activityLog;
     private final AutonomyGate autonomy;
+    private final GitWorktrees worktrees;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private final Map<String, Crew> running = new LinkedHashMap<>();
@@ -180,14 +190,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies,
             Event<CrewQuestionPromptEvent> questionPrompts, Event<CrewQuestionSettledEvent> questionSettled,
             WorkloadGuards workloads, AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery,
-            ActivityLog activityLog, AutonomyGate autonomy) {
+            ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, liveCards::fireAsync, replies::fireAsync, questionPrompts::fireAsync,
                 questionSettled::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
-                CrewTracing.of(tracer), originDelivery, activityLog, autonomy);
+                CrewTracing.of(tracer), originDelivery, activityLog, autonomy, worktrees);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -328,7 +338,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             UnaryOperator<String> redactor, Clock clock, int bulkhead) {
         this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, questionPrompts,
                 questionSettled, redactor, clock, bulkhead, newTimers(), AgentMeters.disabled(), DEFAULT_PERMITTED,
-                CrewTracing.disabled(), null, ActivityLog.NOOP, AutonomyGate.OPEN);
+                CrewTracing.disabled(), null, ActivityLog.NOOP, AutonomyGate.OPEN, null);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
@@ -339,7 +349,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             CrewOriginDelivery originDelivery, ActivityLog activityLog) {
         this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, NO_QUESTION_PROMPTS,
                 NO_QUESTION_SETTLED, redactor, clock, bulkhead, timers, meters, permitted, tracing, originDelivery,
-                activityLog, AutonomyGate.OPEN);
+                activityLog, AutonomyGate.OPEN, null);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
@@ -348,7 +358,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Consumer<CrewQuestionPromptEvent> questionPrompts, Consumer<CrewQuestionSettledEvent> questionSettled,
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
-            CrewOriginDelivery originDelivery, ActivityLog activityLog, AutonomyGate autonomy) {
+            CrewOriginDelivery originDelivery, ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees) {
+        this.worktrees = worktrees;
         this.autonomy = autonomy;
         this.workspace = workspace;
         this.synthesis = synthesis;
@@ -415,6 +426,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         requireAutonomy();
         validate(title, tasks);
+        requireRepositories(tasks);
         boolean starts = running.size() < settings.maxActive();
         if (!starts && waiting.size() >= settings.maxQueued()) {
             throw new SpecialistProblem(409, "Too many crews: " + running.size() + " running and " + waiting.size()
@@ -424,7 +436,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         String suffix = inputsFrame == null || inputsFrame.isEmpty() ? "" : "\n\n" + inputsFrame;
         Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
                 tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief() + suffix, grantOf(task),
-                        modelOf(task), afterOf(task), task.requiresSuccess(), now)).toList(),
+                        modelOf(task), afterOf(task), task.requiresSuccess(), now).withWorktree(worktreeOf(task)))
+                        .toList(),
                 0, request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
         store.save(crew);
         if (starts) {
@@ -439,6 +452,26 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         publishLive(crew, CrewLiveCardEvent.Phase.STARTED, CardState.WAITING,
                 Optional.of("Crew queued. Updates appear here when it starts running."));
         return crew;
+    }
+
+    private void requireRepositories(List<CrewTask> tasks) {
+        for (CrewTask task : tasks) {
+            CrewWorktree asked = worktreeOf(task);
+            if (asked == null) {
+                continue;
+            }
+            if (worktrees == null || !worktrees.available()) {
+                throw SpecialistProblem.invalid("There is no git here, so a task cannot have a worktree.");
+            }
+            if (!worktrees.inWorkspace(asked.repository())) {
+                throw SpecialistProblem.invalid("The repository of task '" + task.name()
+                        + "' must be a folder in the workspace.");
+            }
+        }
+    }
+
+    private static CrewWorktree worktreeOf(CrewTask task) {
+        return task.worktree() == null || task.worktree().isBlank() ? null : CrewWorktree.asked(task.worktree().strip());
     }
 
     private void requireAutonomy() {
@@ -695,6 +728,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 throw SpecialistProblem.invalid("Worker '" + workerName + "' cannot be retried from state "
                         + target.state() + "; only FAILED or TIMEOUT workers can be retried.");
             }
+            if (target.worktree() != null && alive.stream()
+                    .anyMatch(job -> job.crewId.equals(crewId) && job.name.equals(workerName))) {
+                throw new SpecialistProblem(409, "Worker '" + workerName
+                        + "' is still stopping in its worktree. Retry it in a moment.");
+            }
             int totalRuns = totalRuns(crew);
             if (totalRuns >= settings.maxWorkers()) {
                 throw SpecialistProblem.invalid("Worker retry limit reached (" + totalRuns + " of "
@@ -761,6 +799,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
      */
     void recover() {
         List<Crew> recovered = new ArrayList<>();
+        releaseLeftWorktrees();
         synchronized (this) {
             List<Crew> unfinished = new ArrayList<>();
             for (Crew crew : store.list()) {
@@ -882,7 +921,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             var now = clock.instant();
             CrewTracing.Run trace = traceOf(crew.id());
             String prompt = CrewResultFrame.workerPrompt(workerPromptPrefix(), crew, next);
-            Job job = new Job(crew.id(), next.name(), prompt, crew.origin(), now, next.model(), trace);
+            Job job = new Job(crew.id(), next.name(), prompt, crew.origin(), now, next.model(), trace,
+                    next.worktree());
             long timeoutMillis = settings.workerTimeout().toMillis();
             job.remainingTimeoutMillis = timeoutMillis;
             Crew updated = crew.update(next.name(), worker -> worker.started(now));
@@ -915,7 +955,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         boolean readOutside = false;
         try {
             if (job.attach()) {
-                output = runTurn(job);
+                output = runTurn(job, prepared(job));
                 readOutside = readOutside(ConversationId.crew(job.crewId, job.name));
             }
         } catch (RuntimeException | Error caught) {
@@ -925,11 +965,19 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             CrewWorker worker = null;
             Crew board = null;
             boolean lateReturn;
+            boolean release;
             synchronized (this) {
                 lateReturn = failure != null && alreadyEnded(job);
                 job.thread = null;
                 clearCancellationInterrupt();
                 job.cancelDeadline();
+                release = job.holds && !stopping;
+            }
+            CrewWorktree left = release ? released(job.crewId, job.name, job.worktree.repository()) : null;
+            synchronized (this) {
+                if (left != null) {
+                    record(job.crewId, job.name, left);
+                }
                 if (failure == null) {
                     if (readOutside && !job.settled) {
                         running.computeIfPresent(job.crewId,
@@ -939,6 +987,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 } else if (job.halted
                         || FailureChain.first(failure, ModelScope.BudgetExhausted.class).isPresent()) {
                     finished = settle(job, WorkerState.CANCELLED, null, null);
+                } else if (failure instanceof WorktreeException refused) {
+                    finished = settle(job, WorkerState.FAILED, null, "no worktree: " + refused.getMessage());
                 } else {
                     finished = settle(job, WorkerState.FAILED, null, ModelProblems.summarize(failure));
                 }
@@ -977,11 +1027,90 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
     }
 
-    private String runTurn(Job job) {
+    /** The prompt of the worker, with the worktree its task asked for made first and named in it. */
+    private String prepared(Job job) {
+        if (job.worktree == null) {
+            return job.prompt;
+        }
+        if (worktrees == null) {
+            throw new WorktreeException("There is no git here.");
+        }
+        String branch = "crew/" + job.crewId + "-" + job.name;
+        Worktree held = worktrees.hold(holder(job.crewId, job.name), job.worktree.repository(), branch);
+        synchronized (this) {
+            job.holds = true;
+            record(job.crewId, job.name,
+                    new CrewWorktree(job.worktree.repository(), held.path(), held.branch()));
+        }
+        return job.prompt + WORKTREE_PROMPT.formatted(held.path(), held.branch());
+    }
+
+    private static String holder(String crewId, String name) {
+        return HOLDER_PREFIX + crewId + "/" + name;
+    }
+
+    /** Applies the rule to the worktree of a worker that ended; {@code null} when that could not be done. */
+    private CrewWorktree released(String crewId, String name, String repository) {
+        try {
+            return worktrees.release(holder(crewId, name))
+                    .map(kept -> new CrewWorktree(repository, kept.path(), kept.branch()))
+                    .orElseGet(() -> CrewWorktree.asked(repository));
+        } catch (RuntimeException failure) {
+            Log.warnf("The worktree of crew %s worker %s was left as it is (%s)", crewId, name,
+                    failure.getClass().getSimpleName());
+            return null;
+        }
+    }
+
+    private synchronized void record(String crewId, String name, CrewWorktree worktree) {
+        Crew live = running.getOrDefault(crewId, waiting.get(crewId));
+        Crew crew = live != null ? live : store.find(crewId).orElse(null);
+        if (crew == null) {
+            return;
+        }
+        Crew updated = crew.update(name, worker -> worker.withWorktree(worktree));
+        if (running.containsKey(crewId)) {
+            running.put(crewId, updated);
+        } else if (waiting.containsKey(crewId)) {
+            waiting.put(crewId, updated);
+        }
+        saveQuietly(updated);
+    }
+
+    /**
+     * Applies the rule to the worktrees a previous process left marked in use. Called before any worker starts, so
+     * none of them is being worked in.
+     */
+    private void releaseLeftWorktrees() {
+        if (worktrees == null) {
+            return;
+        }
+        try {
+            for (String holder : worktrees.activeHolders()) {
+                int slash = holder.indexOf('/');
+                if (!holder.startsWith(HOLDER_PREFIX) || slash < 0) {
+                    continue;
+                }
+                String crewId = holder.substring(HOLDER_PREFIX.length(), slash);
+                String name = holder.substring(slash + 1);
+                String repository = store.find(crewId).flatMap(crew -> crew.workers().stream()
+                        .filter(worker -> worker.name().equals(name) && worker.worktree() != null).findFirst())
+                        .map(worker -> worker.worktree().repository()).orElse(null);
+                CrewWorktree left = released(crewId, name, repository);
+                if (left != null) {
+                    record(crewId, name, left);
+                }
+            }
+        } catch (RuntimeException failure) {
+            Log.warnf("Worktrees left by crews could not be checked (%s)", failure.getClass().getSimpleName());
+        }
+    }
+
+    private String runTurn(Job job, String prompt) {
         MDC.put(CREW_MDC, job.crewId);
         try (Scope ignored = job.trace.enter(job.name)) {
             return ModelScope.callAs(servedName(job.model), job,
-                    () -> turn.run(ConversationId.crew(job.crewId, job.name), job.prompt, job.origin));
+                    () -> turn.run(ConversationId.crew(job.crewId, job.name), prompt, job.origin));
         } finally {
             MDC.remove(CREW_MDC);
         }
@@ -1627,6 +1756,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private final Instant startedAt;
         private final SpecialistsConfig.Tier model;
         private final CrewTracing.Run trace;
+        private final CrewWorktree worktree;
+        private boolean holds;
         private boolean settled;
         private boolean halted;
         private int toolCalls;
@@ -1636,7 +1767,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private Instant deadlineArmedAt;
 
         private Job(String crewId, String name, String prompt, CrewOrigin origin, Instant startedAt,
-                SpecialistsConfig.Tier model, CrewTracing.Run trace) {
+                SpecialistsConfig.Tier model, CrewTracing.Run trace, CrewWorktree worktree) {
+            this.worktree = worktree;
             this.crewId = crewId;
             this.name = name;
             this.prompt = prompt;

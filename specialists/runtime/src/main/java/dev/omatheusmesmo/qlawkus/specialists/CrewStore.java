@@ -120,7 +120,7 @@ class CrewStore {
                         text(worker, "error"), approvals(worker.path("approvals")),
                         worker.path("tokens").asLong(0), questions(worker.path("questions")),
                         notes(worker.path("notes")), worker.path("retries").asInt(0),
-                        worker.path("readOutside").asBoolean(false)));
+                        worker.path("readOutside").asBoolean(false), worktree(worker.path("worktree"))));
             }
             JsonNode origin = node.path("origin");
             String principal = text(node, "principal");
@@ -176,6 +176,12 @@ class CrewStore {
             entry.put("tokens", worker.tokens());
             entry.put("retries", worker.retries());
             entry.put("readOutside", worker.readOutside());
+            if (worker.worktree() != null) {
+                entry.putObject("worktree")
+                        .put("repository", worker.worktree().repository())
+                        .put("path", worker.worktree().path())
+                        .put("branch", worker.worktree().branch());
+            }
             var approvals = entry.putArray("approvals");
             for (CrewApproval approval : worker.approvals()) {
                 ObjectNode decided = approvals.addObject();
@@ -225,6 +231,12 @@ class CrewStore {
             }
         }
         return SpecialistsConfig.Tier.DEFAULT;
+    }
+
+    private static CrewWorktree worktree(JsonNode node) {
+        return node.isObject()
+                ? new CrewWorktree(text(node, "repository"), text(node, "path"), text(node, "branch"))
+                : null;
     }
 
     private static List<String> after(JsonNode node) {

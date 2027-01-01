@@ -17,17 +17,23 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 @RegisterForReflection
 public record CrewTask(
         @Description("Unique short name: a lowercase letter, then up to 31 lowercase letters, digits or hyphens.") String name,
-        @Description("Everything the worker needs: the goal, the source to use and the shape of the result, up to "
-                + "2000 characters, without credentials. The worker sees nothing else of this conversation.") String brief,
-        @Description("The most the worker may do, within what the owner allows: read (the default), write (also "
-                + "create and update) or execute (also run commands). Sending or deleting always waits for the owner.") String access,
-        @Description("Optional names of the only tools the worker may use. Leave out for all the access covers.") List<String> tools,
-        @Description("Leave out, for the default model chain. Name a tier (fallback, primary or secondary) only when "
-                + "the owner asked for it: a smaller tier fails on long pages or many tools.") String model,
-        @Description("Optional names of the tasks in this crew that must finish before this one starts.") @JsonProperty(required = false) List<String> after,
-        @Description("When true, this task is cancelled if any task in after did not succeed. Default false.") @JsonProperty(required = false) @JsonAlias("requires-success") boolean requiresSuccess,
-        @Description("Optional parts of the owner's memory this worker may see, only when the task cannot be done "
-                + "without them: profile, facts (searchMemories) or transcripts (searchTranscripts).") @JsonProperty(required = false) List<String> memory) {
+        @Description("All the worker needs: goal, source and shape of the result, up to 2000 characters, no "
+                + "credentials. It sees nothing else of this conversation.") String brief,
+        @Description("The most the worker may do, within the owner's limit: read (default), write (create, update) "
+                + "or execute (commands). Sending or deleting waits for the owner.") String access,
+        @Description("Optional: the only tools the worker may use.") List<String> tools,
+        @Description("Leave out for the default model chain. Name fallback, primary or secondary only when the owner asked"
+                + ": small tiers fail on long pages or many tools.") String model,
+        @Description("Optional tasks of this crew that must finish first.") @JsonProperty(required = false) List<String> after,
+        @Description("Cancel this task if one in after did not succeed. Default false.") @JsonProperty(required = false) @JsonAlias("requires-success") boolean requiresSuccess,
+        @Description("Owner memory the worker may see, only if the task needs it: profile, facts (searchMemories) "
+                + "or transcripts (searchTranscripts).") @JsonProperty(required = false) List<String> memory,
+        @Description("Workspace repository folder to give the worker its own git worktree of, to change code.") @JsonProperty(required = false) String worktree) {
+
+    public CrewTask(String name, String brief, String access, List<String> tools, String model, List<String> after,
+            boolean requiresSuccess, List<String> memory) {
+        this(name, brief, access, tools, model, after, requiresSuccess, memory, null);
+    }
 
     public CrewTask(String name, String brief, String access, List<String> tools, String model, List<String> after,
             boolean requiresSuccess) {

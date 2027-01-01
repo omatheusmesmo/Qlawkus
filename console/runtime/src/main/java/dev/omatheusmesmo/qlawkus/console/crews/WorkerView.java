@@ -29,7 +29,7 @@ import dev.omatheusmesmo.qlawkus.console.management.TimeLabel;
 public record WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
         TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals,
         long tokens, QuestionView openQuestion, List<QuestionView> pastQuestions, List<NoteView> notes,
-        boolean cancellable, boolean retryable) {
+        boolean cancellable, boolean retryable, String worktree) {
 
     public WorkerView {
         approvals = List.copyOf(approvals);
@@ -41,12 +41,12 @@ public record WorkerView(String name, String brief, String state, String tone, S
             TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals,
             long tokens) {
         this(name, brief, state, tone, grant, started, finished, duration, result, error, approvals, tokens,
-                null, List.of(), List.of(), false, false);
+                null, List.of(), List.of(), false, false, null);
     }
 
     public WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
             TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals) {
         this(name, brief, state, tone, grant, started, finished, duration, result, error, approvals, 0L,
-                null, List.of(), List.of(), false, false);
+                null, List.of(), List.of(), false, false, null);
     }
 }

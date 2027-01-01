@@ -232,6 +232,9 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
                 text.append("\n  note [").append(note.status().word()).append(", ").append(attribution)
                         .append("]: ").append(note.text());
             }
+            if (worker.worktree() != null && worker.worktree().exists()) {
+                text.append("\n  worktree: ").append(worker.worktree().describe());
+            }
             if (worker.result() != null) {
                 text.append("\n  result: ").append(worker.result());
             }

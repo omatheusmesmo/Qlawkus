@@ -16,16 +16,23 @@ public record CrewTemplateTask(
         List<String> tools,
         SpecialistsConfig.Tier model,
         List<String> after,
-        boolean requiresSuccess) {
+        boolean requiresSuccess,
+        String worktree) {
 
     public CrewTemplateTask {
         access = access == null ? CrewAccess.READ : access;
         tools = tools == null ? List.of() : List.copyOf(tools);
         model = model == null ? SpecialistsConfig.Tier.DEFAULT : model;
         after = after == null ? List.of() : List.copyOf(after);
+        worktree = worktree == null || worktree.isBlank() ? null : worktree.strip();
+    }
+
+    public CrewTemplateTask(String name, String brief, CrewAccess access, List<String> tools,
+            SpecialistsConfig.Tier model, List<String> after, boolean requiresSuccess) {
+        this(name, brief, access, tools, model, after, requiresSuccess, null);
     }
 
     CrewTask toCrewTask() {
-        return new CrewTask(name, brief, access.word(), tools, model.word(), after, requiresSuccess);
+        return new CrewTask(name, brief, access.word(), tools, model.word(), after, requiresSuccess, null, worktree);
     }
 }

@@ -47,6 +47,7 @@ import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService.TaskInput;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateService.TemplateInput;
 import dev.omatheusmesmo.qlawkus.testing.scenario.ScriptedModel;
 import dev.omatheusmesmo.qlawkus.tool.access.ViewOf;
+import dev.omatheusmesmo.qlawkus.tool.worktree.GitWorktrees;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpConnection;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpRegistry;
 import dev.omatheusmesmo.qlawkus.tools.mcp.McpTransport;
@@ -117,6 +118,9 @@ class ViewsChangeNothingTest {
     @Inject
     HttpSkillHub hub;
 
+    @Inject
+    GitWorktrees worktrees;
+
     @ConfigProperty(name = "qlawkus.agent.state.root")
     Path state;
 
@@ -130,6 +134,7 @@ class ViewsChangeNothingTest {
 
     @AfterEach
     void leave() {
+        worktrees.list().forEach(worktree -> worktrees.remove(worktree.path()));
         delivery.clear();
     }
 
@@ -168,6 +173,7 @@ class ViewsChangeNothingTest {
                 Map.of(), null));
         call("scheduleTask", """
                 {"task":"Water the example plant","cron":"0 0 9 ? * MON *"}""");
+        call("createWorktree", "{\"repository\":\"" + repository() + "\",\"branch\":\"example-task\"}");
         String job = JsonMapper.shared().readTree(call("startJob", """
                 {"command":"echo example-output","label":"example"}""")).path("id").asString();
         String terminal = call("startSession", """
@@ -196,9 +202,26 @@ class ViewsChangeNothingTest {
                 entry("viewRoutines", List.of(new Look("{}", "weekly report | off"))),
                 entry("heartbeatStatus", List.of(new Look("{}", "Checklist:"))),
                 entry("readFile", List.of(new Look("{\"path\":\"pom.xml\"}", "qlawkus-app"))),
+                entry("listWorktrees", List.of(new Look("{}", "example-task"))),
                 entry("jobOutput", List.of(new Look(jobId, "example-output"))),
                 entry("readSession", List.of(new Look(terminalId, "example-terminal"))),
                 entry("crewStatus", List.of(new Look(crewId, "Scripted reply")))));
+    }
+
+    /** A repository with one commit inside the workspace, which is the folder of this module. */
+    private static Path repository() throws IOException {
+        Path repository = Files.createTempDirectory(Path.of("target").toAbsolutePath(), "example-repository");
+        git(repository, "init", "-q");
+        git(repository, "-c", "user.name=Example", "-c", "user.email=example@example.com", "-c", "commit.gpgsign=false",
+                "-c", "core.hooksPath=/dev/null", "commit", "-q", "--allow-empty", "-m", "Example");
+        return repository;
+    }
+
+    private static void git(Path directory, String... arguments) throws IOException {
+        List<String> command = new ArrayList<>(List.of("git", "-C", directory.toString()));
+        command.addAll(List.of(arguments));
+        Process process = new ProcessBuilder(command).inheritIO().start();
+        assertEquals(0, process.onExit().join().exitValue(), "git " + String.join(" ", arguments));
     }
 
     /** Waits on this thread, because the tools find the owner and the conversation in it. */

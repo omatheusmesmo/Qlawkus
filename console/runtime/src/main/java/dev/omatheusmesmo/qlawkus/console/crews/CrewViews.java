@@ -115,7 +115,8 @@ final class CrewViews {
         return new WorkerView(worker.name(), worker.brief(), label(worker.state()), tone(worker.state()),
                 grant(worker.grant()), TimeLabel.of(worker.startedAt(), zone), TimeLabel.of(worker.finishedAt(), zone),
                 workerDuration(worker, now), orEmpty(worker.result()), worker.error(), approvals,
-                worker.tokens(), openQuestion, pastQuestions, notes, cancellable, retryable);
+                worker.tokens(), openQuestion, pastQuestions, notes, cancellable, retryable,
+                worker.worktree() == null ? null : worker.worktree().describe());
     }
 
     private static List<NoteView> crewNotes(Crew crew, ZoneId zone) {

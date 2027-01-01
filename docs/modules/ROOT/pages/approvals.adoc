@@ -205,7 +205,7 @@ With nothing configured every cell is `allow`: the extension keeps its behaviour
 
 === Groups
 
-A tool's group comes from where its bean lives. It is the first package segment after `dev.omatheusmesmo.qlawkus` once a leading `tool` or `tools` and a following `google` are dropped: `calendar`, `drive`, `gmail`, `sheets`, `storage` and `auth` for the Google tools, `shell` for the shell, file and patch tools, `skillhub`, `mcp`, `task`, `heartbeat`, `brag` and so on. A tool that has no build-time class, such as one a remote MCP server supplies, is in the `external` group. It is treated as `execute` unless something classifies it while the agent runs, as the MCP client does (see <<Remote MCP tools>>). `/permissions explain <tool>` shows the group and class of every tool.
+A tool's group comes from where its bean lives. It is the first package segment after `dev.omatheusmesmo.qlawkus` once a leading `tool` or `tools` and a following `google` are dropped: `calendar`, `drive`, `gmail`, `sheets`, `storage` and `auth` for the Google tools, `shell` for the shell, file and patch tools, `worktree` for the git worktrees, `skillhub`, `mcp`, `task`, `heartbeat`, `brag` and so on. A tool that has no build-time class, such as one a remote MCP server supplies, is in the `external` group. It is treated as `execute` unless something classifies it while the agent runs, as the MCP client does (see <<Remote MCP tools>>). `/permissions explain <tool>` shows the group and class of every tool.
 
 === Remote MCP tools
 

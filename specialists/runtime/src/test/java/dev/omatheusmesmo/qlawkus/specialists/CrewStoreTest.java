@@ -163,4 +163,21 @@ class CrewStoreTest {
         assertEquals(Principals.OWNER, notes.get(1).actor());
         assertEquals(Principals.AGENT, notes.get(2).actor());
     }
+
+    @Test
+    void theWorktreeOfAWorkerSurvivesARestartAndABoardWithoutOneStillLoads() throws IOException {
+        CrewStore store = new CrewStore(state);
+        CrewWorker plain = CrewWorker.queued("plain", "Read docs", CrewGrant.READ_ONLY, SpecialistsConfig.Tier.DEFAULT,
+                T0);
+        CrewWorker coding = CrewWorker.queued("code", "Change code", CrewGrant.READ_ONLY, SpecialistsConfig.Tier.DEFAULT,
+                T0).withWorktree(new CrewWorktree("project", "/w/.worktrees/a", "crew/a-code"));
+        store.save(new Crew("0123456789abcdfa", "code", Principals.OWNER, T0,
+                new CrewOrigin("telegram:42", "telegram", "42"), false, List.of(plain, coding), 0, null, null));
+
+        List<CrewWorker> loaded = store.find("0123456789abcdfa").orElseThrow().workers();
+
+        assertEquals(null, loaded.get(0).worktree());
+        assertEquals(new CrewWorktree("project", "/w/.worktrees/a", "crew/a-code"), loaded.get(1).worktree());
+        assertFalse(Files.readString(state.resolve("0123456789abcdfa.json")).contains("\"worktree\":null"));
+    }
 }

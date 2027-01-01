@@ -141,4 +141,25 @@ class CrewTemplateStoreTest {
         assertTrue(loaded.confirmed());
         assertFalse(loaded.unattended());
     }
+
+    @Test
+    void aTemplateKeepsTheWorktreeOfATaskAndAPlanWithoutOneKeepsItsDigest() throws IOException {
+        Path file = state.resolve("crew-templates.json");
+        CrewTemplateStore store = new CrewTemplateStore(file, JsonMapper.builder().build());
+        CrewTemplateTask plain = new CrewTemplateTask("audit", "Audit logs.", CrewAccess.READ, List.of(),
+                SpecialistsConfig.Tier.DEFAULT, List.of(), false);
+        CrewTemplateTask coding = new CrewTemplateTask("fix", "Fix it.", CrewAccess.EXECUTE, List.of(),
+                SpecialistsConfig.Tier.DEFAULT, List.of(), false, "project");
+        store.saveAll(List.of(new CrewTemplate("code", "Code", List.of(plain, coding), List.of(), false, T0, T0, null)));
+
+        CrewTemplate loaded = store.find("code").orElseThrow();
+
+        assertNull(loaded.tasks().get(0).worktree());
+        assertEquals("project", loaded.tasks().get(1).worktree());
+        assertEquals("project", loaded.tasks().get(1).toCrewTask().worktree());
+        CrewTemplate without = new CrewTemplate("code", "Code", List.of(plain), List.of(), false, T0, T0, null);
+        assertEquals("6475d92d116bde555d316776aa6a3ce8715bacb0b0d142068998c75545874e40",
+                without.digest());
+    }
+
 }

@@ -87,6 +87,7 @@
             </div>
         </form>
         {/if}
+        {#if worker.worktree}<p class="muted">Worktree: <span class="mono">{worker.worktree}</span></p>{/if}
         <p class="muted">Brief</p>
         <pre class="crew-result">{worker.brief}</pre>
         {#if worker.result}

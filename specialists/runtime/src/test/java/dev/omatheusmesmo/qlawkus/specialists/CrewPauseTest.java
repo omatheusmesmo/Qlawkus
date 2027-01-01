@@ -113,7 +113,7 @@ class CrewPauseTest {
                 }, prompt -> {
                 }, settled -> {
                 }, text -> text, Clock.systemUTC(), 0, new ScheduledThreadPoolExecutor(1), AgentMeters.disabled(),
-                List.of(SpecialistsConfig.Tier.DEFAULT), CrewTracing.disabled(), null, ActivityLog.NOOP, paused::get);
+                List.of(SpecialistsConfig.Tier.DEFAULT), CrewTracing.disabled(), null, ActivityLog.NOOP, paused::get, null);
     }
 
     private String work(String conversation) {

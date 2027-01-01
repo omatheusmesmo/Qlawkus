@@ -175,6 +175,9 @@ public class CrewTemplateTools implements FollowUpTools {
         if (task.requiresSuccess()) {
             text.append(", requires-success");
         }
+        if (task.worktree() != null) {
+            text.append(", worktree of ").append(task.worktree());
+        }
         return text.toString();
     }
 
