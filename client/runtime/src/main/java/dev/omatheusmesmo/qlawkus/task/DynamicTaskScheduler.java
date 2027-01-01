@@ -12,6 +12,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -95,6 +96,7 @@ public class DynamicTaskScheduler {
 
     // Relative delays persist a UTC date in the existing schedule field. Unmarked records keep their local zone.
     private static final String UTC_PREFIX = "UTC ";
+    private static final String MANUAL_PREFIX = "manual-";
     private static final ZoneId UTC = ZoneId.of("UTC");
     private static final String REST = "rest";
     private static final Pattern LITERAL_FIELD = Pattern.compile("\\d+");
@@ -119,6 +121,7 @@ public class DynamicTaskScheduler {
     private final Map<String, ScheduledTask> tasks = new ConcurrentHashMap<>();
     private final Map<String, String> activeCrewIds = new ConcurrentHashMap<>();
     private final Map<String, LocalDate> limitedOn = new ConcurrentHashMap<>();
+    private final Set<String> runningIds = ConcurrentHashMap.newKeySet();
     private volatile boolean stopping;
 
     DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
@@ -266,13 +269,37 @@ public class DynamicTaskScheduler {
     public void fire(String id) {
         ScheduledTask task = claim(id);
         if (task != null) {
-            run(task);
+            run(task, false);
         }
+    }
+
+    /**
+     * Runs a task once now without moving its schedule, retiring a one-time task, counting toward
+     * the daily limit, changing the failure count, or asking {@link AutonomyGate}.
+     */
+    public TaskRunResult runNow(String id) {
+        ScheduledTask task;
+        synchronized (this) {
+            task = id == null ? null : tasks.get(id);
+            if (task == null) {
+                return TaskRunResult.of(TaskRunResult.Outcome.NOT_FOUND);
+            }
+            if (task.status() == TaskStatus.MISSED) {
+                return TaskRunResult.of(TaskRunResult.Outcome.MISSED);
+            }
+            if (task.status() == TaskStatus.INVALID) {
+                return TaskRunResult.of(TaskRunResult.Outcome.INVALID);
+            }
+            if (task.running() || !runningIds.add(id)) {
+                return TaskRunResult.of(TaskRunResult.Outcome.ALREADY_RUNNING);
+            }
+        }
+        return run(task, true);
     }
 
     private synchronized ScheduledTask claim(String id) {
         ScheduledTask task = tasks.get(id);
-        if (task == null || task.status() != TaskStatus.ACTIVE || task.running()) {
+        if (task == null || task.status() != TaskStatus.ACTIVE || task.running() || overlaps(task)) {
             Log.debugf("Agent task %s is not due to run, nothing to do", id);
             return null;
         }
@@ -282,7 +309,19 @@ public class DynamicTaskScheduler {
             }
             return null;
         }
-        return task.oneShot() ? claimOneShot(task) : claimRecurring(task);
+        ScheduledTask claimed = task.oneShot() ? claimOneShot(task) : claimRecurring(task);
+        if (claimed != null) {
+            runningIds.add(id);
+        }
+        return claimed;
+    }
+
+    /**
+     * Whether a run asked for by the owner makes this firing redundant. Never for a one-time task: its only firing would
+     * be lost, so it runs after the other one.
+     */
+    private boolean overlaps(ScheduledTask task) {
+        return !task.oneShot() && runningIds.contains(task.id());
     }
 
     private ScheduledTask claimOneShot(ScheduledTask task) {
@@ -599,23 +638,25 @@ public class DynamicTaskScheduler {
         }
     }
 
-    private void run(ScheduledTask task) {
+    private TaskRunResult run(ScheduledTask task, boolean manual) {
         UUID runId = UUID.randomUUID();
         TaskDestination destination = task.destination();
         ManagedContext requests = Arc.container().requestContext();
-        boolean activated = !requests.isActive();
-        if (activated) {
-            requests.activate();
-        }
+        boolean activated = false;
         boolean stays = TaskDestination.CONVERSATION.equals(destination);
-        delivery.set(task.memoryId(), stays ? REST : destination.providerId(),
-                stays ? null : destination.chatId(), destination.threadId(), true);
-        JobLog.Run run = JobLog.start(task.id()).count("destination", destination.providerId());
-        record(task, runId, Stage.STARTED, null, null);
+        JobLog.Run run = null;
         long startedNanos = System.nanoTime();
         String activityOutcome = "failed";
         boolean cut = false;
         try {
+            activated = !requests.isActive();
+            if (activated) {
+                requests.activate();
+            }
+            delivery.set(task.memoryId(), stays ? REST : destination.providerId(),
+                    stays ? null : destination.chatId(), destination.threadId(), true);
+            run = JobLog.start(task.id()).count("destination", destination.providerId());
+            record(task, runId, Stage.STARTED, null, null, manual);
             if (task.isCrewTemplate()) {
                 ScheduledCrewStarter starter = requireCrewStarter();
                 String previousCrewId = activeCrewIds.get(task.id());
@@ -634,16 +675,18 @@ public class DynamicTaskScheduler {
                             task.id(), previousCrewId);
                     run.count("outcome", "skipped").finish();
                     activityOutcome = "skipped";
-                    return;
+                    return TaskRunResult.of(TaskRunResult.Outcome.SKIPPED);
                 }
                 String crewId = TaskAudit.callAs(runId, () -> starter.start(
                         task.crewTemplate(), task.crewValues(), task.memoryId(), destination, task.id()));
                 activeCrewIds.put(task.id(), crewId);
-                succeeded(task.id());
-                record(task, runId, Stage.QUEUED, null, null);
+                if (!manual) {
+                    succeeded(task.id());
+                }
+                record(task, runId, Stage.QUEUED, null, null, manual);
                 run.count("outcome", "queued").finish();
                 activityOutcome = "queued";
-                return;
+                return TaskRunResult.of(TaskRunResult.Outcome.QUEUED);
             }
             String response = gate.exclusively(task.memoryId(), () -> {
                 lifecycle.beforeBackgroundTurn(task.memoryId());
@@ -651,54 +694,67 @@ public class DynamicTaskScheduler {
                         () -> agentRunner.chat(task.memoryId(),
                                 ScheduledTaskPrompt.render(task.id(), task.task(), ZonedDateTime.now(zone)))));
             });
-            succeeded(task.id());
+            if (!manual) {
+                succeeded(task.id());
+            }
             if (response == null || response.isBlank()) {
-                record(task, runId, Stage.NO_REPLY, null, null);
+                record(task, runId, Stage.NO_REPLY, null, null, manual);
                 run.count("outcome", "no-reply").finish();
                 activityOutcome = "no-reply";
-                return;
+                return TaskRunResult.of(TaskRunResult.Outcome.NO_REPLY);
             }
             if (stays) {
-                record(task, runId, Stage.KEPT, null, null);
+                record(task, runId, Stage.KEPT, null, null, manual);
                 run.count("outcome", "kept").finish();
                 activityOutcome = "kept";
-                return;
+                return TaskRunResult.of(TaskRunResult.Outcome.KEPT);
             }
-            record(task, runId, Stage.QUEUED, null, null);
+            record(task, runId, Stage.QUEUED, null, null, manual);
             resultEvent.fireAsync(
                     new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, destination.providerId(), destination.chatId(),
                             destination.threadId(), response, task.id(), runId));
             run.count("outcome", "queued").finish();
             activityOutcome = "queued";
+            return TaskRunResult.of(TaskRunResult.Outcome.QUEUED);
         } catch (RuntimeException e) {
-            if (!task.oneShot() && SpendLimitReachedException.in(e).isPresent()) {
+            Optional<SpendLimitReachedException> refusal = SpendLimitReachedException.in(e);
+            if ((manual || !task.oneShot()) && refusal.isPresent()) {
                 Log.infof("Agent task %s stopped at the spending limit, and runs again at its next time", task.id());
-                run.count("outcome", "skipped").finish();
+                if (run != null) {
+                    run.count("outcome", "skipped").finish();
+                }
                 activityOutcome = "skipped";
-                return;
+                return TaskRunResult.of(TaskRunResult.Outcome.SPEND_LIMIT, refusal.get().getMessage());
             }
-            if (task.oneShot() && stopping) {
+            if (!manual && task.oneShot() && stopping) {
                 Log.infof("Agent task %s was cut because the agent is stopping", task.id());
-                run.fail(e);
+                if (run != null) {
+                    run.fail(e);
+                }
                 activityOutcome = "interrupted";
                 cut = true;
-                return;
+                return TaskRunResult.of(TaskRunResult.Outcome.FAILED, e.getClass().getSimpleName());
             }
             String errorType = e.getClass().getSimpleName();
-            record(task, runId, Stage.EXECUTION_FAILED, null, errorType);
-            run.fail(e);
-            int pausedAfter = failed(task.id(), runId, errorType);
+            record(task, runId, Stage.EXECUTION_FAILED, null, errorType, manual);
+            if (run != null) {
+                run.fail(e);
+            }
+            int pausedAfter = manual ? 0 : failed(task.id(), runId, errorType);
             if (!stays) {
                 failedEvent.fireAsync(
                         new ScheduledTaskFailedEvent(task.id(), runId, destination, errorType, pausedAfter));
             }
+            return TaskRunResult.of(TaskRunResult.Outcome.FAILED, errorType);
         } finally {
-            if (task.oneShot() && !cut) {
+            runningIds.remove(task.id());
+            if (!manual && task.oneShot() && !cut) {
                 retire(task.id());
             }
             long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
+            String loggedOutcome = manual ? MANUAL_PREFIX + activityOutcome : activityOutcome;
             ActivityRecorder.recordSafely(activityLog, new ActivityEntry(Instant.now(),
-                    ActivityKind.SCHEDULED_TASK, task.id(), activityOutcome, durationMs,
+                    ActivityKind.SCHEDULED_TASK, task.id(), loggedOutcome, durationMs,
                     destination.providerId(), task.memoryId()));
             delivery.clear();
             if (activated) {
@@ -730,7 +786,11 @@ public class DynamicTaskScheduler {
     }
 
     private void record(ScheduledTask task, UUID runId, Stage stage, Instant nextFire, String errorType) {
+        record(task, runId, stage, nextFire, errorType, false);
+    }
+
+    private void record(ScheduledTask task, UUID runId, Stage stage, Instant nextFire, String errorType, boolean manual) {
         audit.record(new TaskAuditEvent(task.id(), runId, task.destination().providerId(), stage,
-                nextFire, errorType, null, null, null));
+                nextFire, errorType, null, null, null, manual));
     }
 }

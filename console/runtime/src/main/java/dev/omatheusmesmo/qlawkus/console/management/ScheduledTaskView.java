@@ -29,4 +29,8 @@ public record ScheduledTaskView(String id, String description, String cron, Stri
     public boolean active() {
         return status == TaskStatus.ACTIVE;
     }
+
+    public boolean runnable() {
+        return status == TaskStatus.ACTIVE || status == TaskStatus.PAUSED;
+    }
 }

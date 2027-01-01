@@ -122,6 +122,8 @@ class ScheduleConsoleTest {
                     .body(containsString("0 0 6 * * ? *"))
                     .body(containsString("fixture-chat"))
                     .body(containsString(tasks.zone().getId()))
+                    .body(containsString("hx-post=\"" + path + "/run\""))
+                    .body(containsString("data-confirm-action=\"Run task now\""))
                     .body(containsString("hx-delete=\"" + path + "\""));
 
             given().when().delete(path).then().statusCode(401);
@@ -150,6 +152,7 @@ class ScheduleConsoleTest {
             ConsoleAuth.session().when().get("/console/schedule").then()
                     .statusCode(200)
                     .body(containsString(">Paused</span>"))
+                    .body(containsString("hx-post=\"/api/admin/scheduled-tasks/" + paused.id() + "/run\""))
                     .body(containsString("hx-post=\"" + path + "\""));
 
             given().when().post(path).then().statusCode(401);
@@ -175,7 +178,8 @@ class ScheduleConsoleTest {
             ConsoleAuth.session().when().get("/console/schedule").then()
                     .statusCode(200)
                     .body(containsString("it may have partly run"))
-                    .body(containsString(">Interrupted</span>"));
+                    .body(containsString(">Interrupted</span>"))
+                    .body(not(containsString("hx-post=\"/api/admin/scheduled-tasks/" + cut.id() + "/run\"")));
         } finally {
             tasks.cancel(cut.id());
         }

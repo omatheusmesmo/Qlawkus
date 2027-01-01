@@ -68,6 +68,22 @@ class ActivityViewsTest {
         assertNull(waitingOnly.get(1).crewHref());
     }
 
+    @Test
+    void manualTaskOutcomesKeepTheirTone() {
+        ActivityEntry queued = new ActivityEntry(T0, ActivityKind.SCHEDULED_TASK, "qlawkus-task-1",
+                "manual-queued", 50, "telegram", "telegram:42");
+        ActivityEntry failed = new ActivityEntry(T0.plusSeconds(1), ActivityKind.SCHEDULED_TASK, "qlawkus-task-2",
+                "manual-failed", 50, "telegram", "telegram:42");
+        ActivityEntry skipped = new ActivityEntry(T0.plusSeconds(2), ActivityKind.SCHEDULED_TASK, "qlawkus-task-3",
+                "manual-skipped", 50, "telegram", "telegram:42");
+
+        List<ActivityRow> rows = ActivityViews.rows(List.of(queued, failed, skipped), List.of(), ZONE, false, false);
+
+        assertEquals("ok", rows.get(0).outcomeTone());
+        assertEquals("err", rows.get(1).outcomeTone());
+        assertEquals("", rows.get(2).outcomeTone());
+    }
+
     private static ApprovalRequest approval(String id, String memoryId, ApprovalStatus status, Instant createdAt) {
         return new ApprovalRequest(id, "sendEmail", "{}", "hash", "sendEmail {...}", memoryId, "telegram", "42",
                 status, createdAt, createdAt.plusSeconds(3600), null, null, null);

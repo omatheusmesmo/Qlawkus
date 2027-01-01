@@ -80,6 +80,12 @@
                         {/if}
                     </td>
                     <td data-label="Actions">
+                        {#if row.runnable}
+                        <button class="btn btn-secondary btn-sm" hx-post="/api/admin/scheduled-tasks/{row.id}/run"
+                                data-confirm-action="Run task now" data-confirm-target="{row.description}"
+                                data-confirm="The task runs for real and its reply goes where it always goes. Its schedule stays as it is."
+                                hx-target="#agent-tasks-result" hx-swap="none" data-refresh-target="#agent-tasks-result">Run now</button>
+                        {/if}
                         {#if row.paused}
                         <button class="btn btn-secondary btn-sm" hx-post="/api/admin/scheduled-tasks/{row.id}/resume"
                                 hx-target="#agent-tasks-result" data-refresh-on-success>Resume</button>
