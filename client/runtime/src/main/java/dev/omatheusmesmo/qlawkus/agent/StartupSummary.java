@@ -12,6 +12,7 @@ import jakarta.inject.Inject;
 import org.eclipse.microprofile.config.Config;
 import org.eclipse.microprofile.config.ConfigProvider;
 
+import dev.omatheusmesmo.qlawkus.model.ActiveModel;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.StartupEvent;
@@ -37,10 +38,11 @@ public class StartupSummary {
 
     void onStart(@Observes StartupEvent event) {
         Config config = ConfigProvider.getConfig();
+        ActiveModel active = ActiveModel.of(config);
         Settings settings = new Settings(
-                optional(config, "qlawkus.openai.kind").orElse(null),
-                optional(config, "quarkus.langchain4j.openai.\"primary\".chat-model.model-name").orElse(null),
-                optional(config, "quarkus.langchain4j.openai.\"secondary\".chat-model.model-name").orElse(null),
+                active.configuredKind().orElse(null),
+                active.model("primary").orElse(null),
+                active.model("secondary").orElse(null),
                 optional(config, "quarkus.langchain4j.ollama.\"fallback\".chat-model.model-name").orElse(null),
                 optional(config, "qlawkus.embedding.model-name").orElse(null),
                 optional(config, "qlawkus.embedding.dimensions").orElse(null),

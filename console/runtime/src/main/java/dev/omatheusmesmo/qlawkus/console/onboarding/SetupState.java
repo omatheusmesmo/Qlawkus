@@ -11,6 +11,7 @@ import org.eclipse.microprofile.config.ConfigProvider;
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifest;
 import dev.omatheusmesmo.qlawkus.composition.CompositionManifestParser;
 import dev.omatheusmesmo.qlawkus.composition.CompositionPaths;
+import dev.omatheusmesmo.qlawkus.model.ActiveModel;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 
 /**
@@ -22,8 +23,6 @@ import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 @ApplicationScoped
 public class SetupState {
 
-    static final String LLM_API_KEY = "quarkus.langchain4j.openai.\"primary\".api-key";
-    static final String LLM_BASE_URL = "quarkus.langchain4j.openai.\"primary\".base-url";
     // thrillhousebot:allow-secret the name of the config key that holds the token, not a token
     private static final Set<String> PLACEHOLDERS = Set.of("", "dummy", "test-key", "changeme", "your-key");
 
@@ -45,10 +44,7 @@ public class SetupState {
      * a fresh install or a test fixture leaves in place.
      */
     public boolean llmConfigured() {
-        String key = ConfigProvider.getConfig()
-                .getOptionalValue(LLM_API_KEY, String.class)
-                .orElse("")
-                .trim();
+        String key = ActiveModel.current().key().orElse("");
         if (!PLACEHOLDERS.contains(key.toLowerCase(Locale.ROOT))) {
             return true;
         }
@@ -62,9 +58,7 @@ public class SetupState {
      * nagged by the first-run banner to configure a key it does not need.
      */
     private boolean localEndpoint() {
-        return isLocalEndpoint(ConfigProvider.getConfig()
-                .getOptionalValue(LLM_BASE_URL, String.class)
-                .orElse(""));
+        return isLocalEndpoint(ActiveModel.current().baseUrl().orElse(""));
     }
 
     /** Whether {@code baseUrl} points at a loopback or self-hosted (Ollama) endpoint. */

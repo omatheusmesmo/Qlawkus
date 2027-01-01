@@ -14,7 +14,7 @@ import jakarta.inject.Qualifier;
 /**
  * One tier of the chat model: {@code primary}, {@code secondary} or {@code fallback}. Inject a tier with this and not with
  * {@code @ModelName}, which gives the bare provider: it gets the real values even while {@code qlawkus.redaction} is on.
- * The build refuses the bare one outside {@link dev.omatheusmesmo.qlawkus.redaction.ModelTiers}.
+ * The build refuses the bare one outside the beans declared by {@code BareModelBuildItem}.
  */
 @Qualifier
 @Retention(RUNTIME)
