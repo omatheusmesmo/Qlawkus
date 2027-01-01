@@ -137,6 +137,32 @@ class ScheduleConsoleTest {
     }
 
     @Test
+    void onlyTheOwnerResumesAPausedTask() {
+        var paused = new ScheduledTask(DynamicTaskScheduler.ID_PREFIX + "paused-fixture", "schedule-console",
+                new TaskDestination("discord", "fixture-chat"), "Send the summary", "0 0 6 * * ? *", false, Instant.now(),
+                TaskStatus.PAUSED);
+        String path = "/api/admin/scheduled-tasks/" + paused.id() + "/resume";
+        store.save(paused);
+        tasks.restore();
+        try {
+            ConsoleAuth.session().when().get("/console/schedule").then()
+                    .statusCode(200)
+                    .body(containsString(">Paused</span>"))
+                    .body(containsString("hx-post=\"" + path + "\""));
+
+            given().when().post(path).then().statusCode(401);
+            ConsoleAuth.session().when().post(path).then().statusCode(204);
+            ConsoleAuth.session().when().post(path).then().statusCode(404);
+
+            ConsoleAuth.session().when().get("/console/schedule").then()
+                    .statusCode(200)
+                    .body(not(containsString("hx-post=\"" + path + "\"")));
+        } finally {
+            tasks.cancel(paused.id());
+        }
+    }
+
+    @Test
     void page_requiresAuthentication() {
         ConsoleAuth.assertRequiresLogin("/console/schedule");
     }

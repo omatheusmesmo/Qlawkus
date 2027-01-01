@@ -18,7 +18,12 @@ public record ScheduledTaskView(String id, String description, String cron, Stri
             case ACTIVE -> "Active";
             case MISSED -> "Missed";
             case INVALID -> "Invalid";
+            case PAUSED -> "Paused";
         };
+    }
+
+    public boolean paused() {
+        return status == TaskStatus.PAUSED;
     }
 
     public boolean active() {

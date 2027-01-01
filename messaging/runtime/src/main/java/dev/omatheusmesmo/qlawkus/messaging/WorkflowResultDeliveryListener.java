@@ -105,7 +105,13 @@ public class WorkflowResultDeliveryListener {
     }
 
     void onScheduledTaskFailed(@ObservesAsync ScheduledTaskFailedEvent event) {
-        sendFailureNotice(event.taskId(), event.runId(), event.destination(), "failed while running");
+        sendFailureNotice(event.taskId(), event.runId(), event.destination(), reason(event));
+    }
+
+    private static String reason(ScheduledTaskFailedEvent event) {
+        return event.pausedAfter() == 0 ? "failed while running"
+                : "is paused after " + event.pausedAfter() + " failed runs in a row (" + event.errorType()
+                        + "). Resume it on the Schedule page of the console";
     }
 
     private void sendFailureNotice(String taskId, UUID runId, TaskDestination destination, String reason) {

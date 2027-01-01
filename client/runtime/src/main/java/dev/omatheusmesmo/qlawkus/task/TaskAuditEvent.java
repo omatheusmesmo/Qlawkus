@@ -13,6 +13,8 @@ public record TaskAuditEvent(String taskId, UUID runId, String provider, Stage s
         MISSED,
         INVALID,
         CANCELLED,
+        PAUSED,
+        RESUMED,
         STARTED,
         NO_REPLY,
         QUEUED,

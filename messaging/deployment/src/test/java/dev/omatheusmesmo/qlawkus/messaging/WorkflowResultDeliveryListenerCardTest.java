@@ -86,7 +86,8 @@ class WorkflowResultDeliveryListenerCardTest {
 
     @Test
     void aFailedScheduledTaskIsNoticedAsATaskFailureCardAtItsDestination() {
-        listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("daily-report", UUID.randomUUID(), DESTINATION));
+        listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("daily-report", UUID.randomUUID(), DESTINATION,
+                "TimeoutException", 0));
 
         ArgumentCaptor<MessageCard> card = ArgumentCaptor.forClass(MessageCard.class);
         verify(notifications).sendCardTracked(eq("telegram"), eq("42"), card.capture(), isNull());
@@ -94,5 +95,16 @@ class WorkflowResultDeliveryListenerCardTest {
         assertEquals(CardState.FAILED, card.getValue().state());
         assertEquals("Scheduled task failed", card.getValue().title());
         assertEquals("Task daily-report failed while running.", card.getValue().lines().get(0).value());
+    }
+
+    @Test
+    void theNoticeOfAPausedTaskSaysWhyAndHowToResumeIt() {
+        listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("daily-report", UUID.randomUUID(), DESTINATION,
+                "TimeoutException", 3));
+
+        ArgumentCaptor<MessageCard> card = ArgumentCaptor.forClass(MessageCard.class);
+        verify(notifications).sendCardTracked(eq("telegram"), eq("42"), card.capture(), isNull());
+        assertEquals("Task daily-report is paused after 3 failed runs in a row (TimeoutException). "
+                + "Resume it on the Schedule page of the console.", card.getValue().lines().get(0).value());
     }
 }

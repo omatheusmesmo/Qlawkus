@@ -141,7 +141,7 @@ Five tools, all available to the model in every conversation:
 |Lists every task the agent holds: id, next run, schedule, state, where the reply goes, and the task text. A schedule that starts a crew shows the template and the values it was given instead, and `viewCrewTemplate` shows what that template runs.
 
 |`cancelScheduledTask`
-|Cancels a task by its id, as printed by `scheduleTask` or `listScheduledTasks`. It also removes a task marked missed or invalid.
+|Cancels a task by its id, as printed by `scheduleTask` or `listScheduledTasks`. It also removes a task marked missed, invalid or paused.
 
 |`viewRoutines`
 |Shows the <<_weekly_report_and_monday_briefing,weekly report and the Monday briefing>> without running them: whether each is on, when it is due, its cron and time zone, where it goes, and the whole prompt it would run now. It cannot change them, because they are configuration.
@@ -294,6 +294,37 @@ Restored agent tasks: 2 registered, 1 missed, 0 invalid, 0 held by the cap
 
 and published as the counter `qlawkus.task.restored` with an `outcome` tag: `restored`, `missed`, `invalid` or `held`. Every series exists from boot, zero included, so a step at a restart shows what that boot restored. The reference dashboard charts it under Scheduled tasks.
 
+[#limits]
+=== Limits of a recurring task
+
+A recurring task that is wrong would run and spend tokens until you notice. Two limits stop it:
+
+[cols="2,1,3",options="header"]
+|===
+|Property |Default |What it does
+
+|`qlawkus.tasks.max-runs-per-day`
+|`24`
+|A firing past this number on one day is skipped, not queued. The first skipped one of the day is logged and shown on the activity page. The count starts again at midnight in `qlawkus.agent.timezone`. Raise it for a task that runs more often than once an hour.
+
+|`qlawkus.tasks.pause-after-failures`
+|`3`
+|After this many failed runs in a row the task is marked `paused` and does not run. Instead of the usual failure notice you get one that says so, with the type of the last error and never its message. A run that works sets the count back to zero.
+|===
+
+`0` turns a limit off. Both counts are stored with the task, so a restart does not reset them.
+
+A paused task stays listed until you resume or cancel it. Resume it with the button on the Schedule page of the console, or over REST:
+
+[source,shell]
+----
+curl -u qlawkus:PASSWORD -X POST localhost:8742/api/admin/scheduled-tasks/<task-id>/resume
+----
+
+The agent can tell you that a task is paused, but it has no tool to resume it. A task that starts a crew counts as failed only when the crew could not be started: how the crew ends is on its own page. A task whose replies stay in the conversation, because no chat is known, has no chat for the notice either.
+
+One-time tasks run at most once, and the heartbeat and the routines have settings of their own, so these limits do not apply to them.
+
 === Readiness
 
 `/q/health/ready` includes the scheduled-task store in its write probe, through the same check as the other cognition stores. When the store cannot be written, the instance stays UP and the response lists `scheduledTasks` under `degraded`: the tasks already registered still run, but a task scheduled now would not survive a restart.
@@ -304,7 +335,7 @@ At schedule time:
 
 * A task whose cron is invalid, or never fires again, is refused and not stored.
 * A task that cannot be saved is not scheduled, and the reply says so. The registration is undone.
-* At most 20 tasks exist at once, counting missed and invalid ones until they are cancelled. A new task over the cap is refused with the cap in the message.
+* At most 20 tasks exist at once, counting missed, invalid and paused ones until they are cancelled. A new task over the cap is refused with the cap in the message.
 * A task text longer than 500 characters, or a blank one, is refused.
 
 At fire time:
@@ -349,7 +380,7 @@ The run itself also writes an `Agent turn` line, with `channel` set to the provi
 |===
 |Limit |Value
 
-|Tasks held by the agent, including missed and invalid ones
+|Tasks held by the agent, including missed, invalid and paused ones
 |20
 
 |Task text
@@ -368,12 +399,12 @@ The run itself also writes an `Agent turn` line, with `channel` set to the provi
 |100
 |===
 
-These limits are fixed in code. The only configuration for agent-created tasks is `qlawkus.agent.timezone` (default `America/Sao_Paulo`), plus the state root and cognition backend described above. The routines above have their own `qlawkus.routines.*` settings.
+These limits are fixed in code. Agent-created tasks are configured with the two <<limits,limits of a recurring task>> and `qlawkus.agent.timezone` (default `America/Sao_Paulo`), plus the state root and cognition backend described above. The routines above have their own `qlawkus.routines.*` settings.
 
 == Troubleshooting
 
 Task did not fire::
-Run `listScheduledTasks`. A `missed` task was due while the agent was down or <<pause,paused>> and was not run: cancel it and schedule it again. An `invalid` task has a schedule the scheduler cannot run. For an `active` task, look for its `Job ... started` line at the fire time. If there is none, send `/pause status` to see whether autonomous work is paused, check that the agent was running at that time and that the boot log shows `Restored agent tasks` with the task registered. Check the zone in the schedule reply, because a time that is correct in your zone may not be correct in `qlawkus.agent.timezone`.
+Run `listScheduledTasks`. A `missed` task was due while the agent was down or <<pause,paused>> and was not run: cancel it and schedule it again. An `invalid` task has a schedule the scheduler cannot run. A `paused` task failed too many times in a row: see <<limits>>. A task that stopped in the middle of the day may have used its runs of the day. For an `active` task, look for its `Job ... started` line at the fire time. If there is none, send `/pause status` to see whether autonomous work is paused, check that the agent was running at that time and that the boot log shows `Restored agent tasks` with the task registered. Check the zone in the schedule reply, because a time that is correct in your zone may not be correct in `qlawkus.agent.timezone`.
 
 Delivered nowhere::
 A `finished ... outcome=no-reply` line means the run produced a blank reply, which delivers nothing. A `failed` line means the run threw. A `finished ... outcome=kept` line means the reply is in the conversation that scheduled the task, because no chat was known then. A `finished ... outcome=queued` line means the agent handed the reply to the messaging layer. Look for `Reply delivered` or `Reply delivery failed` to see what the provider accepted. If the PostgreSQL debug history is enabled, look up the task ID and then its run ID to follow the entire execution through delivery. See xref:operations.adoc#_postgresql_debug_history[PostgreSQL debug history]. Also confirm the owner's sender is on the messaging allowlist, because only accepted messages record the owner's chat. A task that names a provider with no recorded chat is refused at schedule time, so it cannot be scheduled to go nowhere.

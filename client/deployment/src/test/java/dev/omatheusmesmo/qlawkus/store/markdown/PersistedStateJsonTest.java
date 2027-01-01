@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.RecordComponent;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskRuns;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 
 /**
@@ -37,7 +39,8 @@ class PersistedStateJsonTest {
     void aTemplateBackedScheduledTaskSurvivesTheRoundTrip() {
         ScheduledTask task = new ScheduledTask("task-2", "memory-2", new TaskDestination("telegram", "99"),
                 null, "0 0 9 * * ?", false, WHEN, TaskStatus.ACTIVE,
-                "daily-audit", Map.of("repo", "acme/app", "branch", "main"));
+                "daily-audit", Map.of("repo", "acme/app", "branch", "main"),
+                new TaskRuns(LocalDate.parse("2027-01-31"), 7, 2));
 
         ScheduledTask read = ScheduledTaskJson.read(ScheduledTaskJson.write(task));
         assertEquals(task, read);
@@ -104,7 +107,8 @@ class PersistedStateJsonTest {
 
     @Test
     void theComponentListsAreWhatTheMappingWasWrittenFor() {
-        assertEquals(10, ScheduledTask.class.getRecordComponents().length, "map the new ScheduledTask field");
+        assertEquals(11, ScheduledTask.class.getRecordComponents().length, "map the new ScheduledTask field");
+        assertEquals(3, TaskRuns.class.getRecordComponents().length, "map the new TaskRuns field");
         assertEquals(3, TaskDestination.class.getRecordComponents().length, "map the new TaskDestination field");
         assertEquals(3, OwnerChat.class.getRecordComponents().length, "map the new OwnerChat field");
         assertTrue(Arrays.stream(OwnerChat.class.getRecordComponents()).anyMatch(c -> c.getName().equals("lastSeen")));
