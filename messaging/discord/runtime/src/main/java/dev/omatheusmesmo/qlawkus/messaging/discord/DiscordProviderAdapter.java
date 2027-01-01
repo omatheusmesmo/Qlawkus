@@ -444,6 +444,9 @@ public class DiscordProviderAdapter implements MessagingProvider {
             case "note" -> handleNoteCommand(event)
                     .subscribe(__ -> {
                     }, err -> Log.errorf(err, "Discord: note command failed"));
+            case "retry" -> handleRetryCommand(event)
+                    .subscribe(__ -> {
+                    }, err -> Log.errorf(err, "Discord: retry command failed"));
             case "reset" -> handleResetCommand(event)
                     .subscribe(__ -> {
                     }, err -> Log.errorf(err, "Discord: reset command failed"));
@@ -509,6 +512,22 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 yield replyPrivately(event, "Not authorized.");
             }
             case DECIDE -> runPrivately(event, press.command(), "Sent your note.");
+        };
+    }
+
+    /** Handles {@code /retry}: becomes the plain message from the user who typed it, answered without the model. */
+    Mono<Void> handleRetryCommand(ChatInputInteractionEvent event) {
+        String userId = event.getInteraction().getUser().getId().asString();
+        String channelId = event.getInteraction().getChannelId().asString();
+        DiscordApprovalButtons.Press press = slashCommands.retry(textOption(event, "crew"), textOption(event, "worker"),
+                textOption(event, "note"), channelId, userId);
+        return switch (press.outcome()) {
+            case IGNORE -> replyPrivately(event, "Usage: /retry, or /retry crew:<id> worker:<name> note:<text>");
+            case REJECT -> {
+                Log.warnf("Discord: /retry rejected userId=%s reason=allowlist", userId);
+                yield replyPrivately(event, "Not authorized.");
+            }
+            case DECIDE -> runPrivately(event, press.command(), "Asked to retry the worker.");
         };
     }
 

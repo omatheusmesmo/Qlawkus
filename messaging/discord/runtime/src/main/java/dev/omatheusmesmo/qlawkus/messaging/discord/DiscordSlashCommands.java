@@ -84,6 +84,21 @@ class DiscordSlashCommands {
     }
 
     /**
+     * The plain {@code /retry [<crew> <worker> [note]]} message, or ignored when only some of what it needs is there.
+     */
+    DiscordApprovalButtons.Press retry(String crewId, String worker, String note, String channelId, String userId) {
+        boolean crew = crewId != null && !crewId.isBlank();
+        boolean named = worker != null && !worker.isBlank();
+        boolean noted = note != null && !note.isBlank();
+        if (crew != named || (noted && !crew)) {
+            return ignored();
+        }
+        String target = crew ? " " + crewId.strip() + " " + worker.strip() : "";
+        String command = "/retry" + target + (noted ? " " + note.strip() : "");
+        return authorize(MessagingMessage.text(PROVIDER, channelId, userId, command));
+    }
+
+    /**
      * The pending request ids of this conversation that match what the user has typed so far, empty for a
      * user outside the allowlist. Each label is one line of plain text no longer than Discord allows.
      */

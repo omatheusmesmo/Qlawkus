@@ -13,20 +13,19 @@ import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
 
 /**
- * Handles {@code /answer <question id> <text>}, {@code /note <crew id> [worker] <text>}, button selections
- * ({@code /qc <question id> <n>}), and direct replies to worker question cards without invoking the coordinator
- * model.
+ * Handles {@code /answer <question id> <text>}, {@code /note <crew id> [worker] <text>},
+ * {@code /retry [<crew id> <worker> [note]]}, button selections ({@code /qc <question id> <n>}), and direct replies
+ * to worker question cards without invoking the coordinator model.
  */
 @ApplicationScoped
 public class CrewCommands {
 
-    private static final Pattern COMMAND = Pattern.compile("(?s)/?(?:(answer|note|qc))(?:\\s+(.*))?",
-            Pattern.CASE_INSENSITIVE);
-    private static final Pattern SLASH_COMMAND = Pattern.compile("(?s)/(answer|note|qc)(?:\\s+(.*))?",
+    private static final Pattern SLASH_COMMAND = Pattern.compile("(?s)/(answer|note|qc|retry)(?:\\s+(.*))?",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern TWO_PART = Pattern.compile("(?s)(\\S++)\\s++(.+)");
     private static final String ANSWER_USAGE = "Usage: /answer <question id> <text>.";
     private static final String NOTE_USAGE = "Usage: /note <crew id> [worker] <text>.";
+    private static final String RETRY_USAGE = "Usage: /retry [<crew id> <worker> [note]].";
     private static final String UNAVAILABLE = "Crews are unavailable in this distribution.";
 
     private final CrewInteraction direct;
@@ -71,6 +70,7 @@ public class CrewCommands {
             case "answer" -> handleAnswer(crew, rest, actor);
             case "qc" -> handleOption(crew, rest, actor);
             case "note" -> handleNote(crew, rest, actor);
+            case "retry" -> handleRetry(crew, rest, actor);
             default -> ANSWER_USAGE;
         };
     }
@@ -146,6 +146,23 @@ public class CrewCommands {
             return NOTE_USAGE;
         }
         return crew.sendNote(parts.group(1), parts.group(2).strip(), actor).message();
+    }
+
+    private static String handleRetry(CrewInteraction crew, String rest, String actor) {
+        if (rest.isBlank()) {
+            return crew.retryWorker(null, null, null, actor).message();
+        }
+        Matcher parts = TWO_PART.matcher(rest);
+        if (!parts.matches()) {
+            return RETRY_USAGE;
+        }
+        String crewId = parts.group(1);
+        String afterCrew = parts.group(2).strip();
+        Matcher workerAndNote = TWO_PART.matcher(afterCrew);
+        if (workerAndNote.matches()) {
+            return crew.retryWorker(crewId, workerAndNote.group(1), workerAndNote.group(2).strip(), actor).message();
+        }
+        return crew.retryWorker(crewId, afterCrew, null, actor).message();
     }
 
     private CrewInteraction resolve() {

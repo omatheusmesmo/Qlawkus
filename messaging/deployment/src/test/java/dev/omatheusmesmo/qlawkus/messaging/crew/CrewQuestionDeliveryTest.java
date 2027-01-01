@@ -117,4 +117,21 @@ class CrewQuestionDeliveryTest {
 
         verify(notifications).updateCard(eq("discord"), eq("thread-77"), eq("msg-902"), any(), eq(null));
     }
+
+    @Test
+    void updatesQuestionCardUsingPersistedMessageRefAfterRestart() {
+        NotificationService notifications = mock(NotificationService.class);
+        when(notifications.updateCard(any(), any(), any(), any(), any())).thenReturn(Uni.createFrom().voidItem());
+        CrewQuestionCardUpdater updater = new CrewQuestionCardUpdater(notifications);
+
+        MessageCard settledCard = MessageCard.builder(CardKind.QUESTION, CardState.FAILED, "Worker question")
+                .line(new OwnedText("Worker stopped before answering."))
+                .build();
+        updater.onSettled(new CrewQuestionSettledEvent(QID, settledCard, "discord", "thread-77", "msg-903"));
+
+        ArgumentCaptor<MessageCard> edited = ArgumentCaptor.forClass(MessageCard.class);
+        verify(notifications).updateCard(eq("discord"), eq("thread-77"), eq("msg-903"), edited.capture(), eq(null));
+        assertTrue(edited.getValue().actions().isEmpty());
+        assertEquals(CardState.FAILED, edited.getValue().state());
+    }
 }

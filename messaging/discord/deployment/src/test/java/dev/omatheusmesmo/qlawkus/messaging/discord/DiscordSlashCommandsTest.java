@@ -175,6 +175,26 @@ class DiscordSlashCommandsTest {
     }
 
     @Test
+    void retryBecomesAPlainRetryCommandAloneOrForOneWorker() {
+        when(auth.mayCommand(any())).thenReturn(true);
+
+        assertEquals("/retry", commands.retry("", "", "", "9", "7").command().text());
+        assertEquals("/retry 7f3a scan", commands.retry("7f3a", "scan", "", "9", "7").command().text());
+        assertEquals("/retry 7f3a scan skip page 2",
+                commands.retry("7f3a", "scan", "skip page 2", "9", "7").command().text());
+    }
+
+    @Test
+    void retryThatNamesOnlyPartOfTheWorkerIsIgnored() {
+        when(auth.mayCommand(any())).thenReturn(true);
+
+        assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.retry("7f3a", "", "", "9", "7").outcome());
+        assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.retry("", "scan", "", "9", "7").outcome());
+        assertEquals(DiscordApprovalButtons.Outcome.IGNORE, commands.retry("", "", "hurry", "9", "7").outcome());
+        verify(auth, never()).mayCommand(any());
+    }
+
+    @Test
     void autocompleteForAUserOutsideTheAllowlistIsEmptyAndNeverReadsTheQueue() {
         when(auth.mayCommand(any())).thenReturn(false);
         when(approvals.list()).thenReturn(List.of(pending(ID, "shell", "rm -rf", "discord", "9")));

@@ -16,6 +16,7 @@ import dev.omatheusmesmo.qlawkus.crew.CrewInteraction;
 import dev.omatheusmesmo.qlawkus.specialists.Crew;
 import dev.omatheusmesmo.qlawkus.specialists.CrewService;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistProblem;
+import dev.omatheusmesmo.qlawkus.specialists.WorkerState;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
@@ -150,8 +151,13 @@ public class CrewsPage implements CrewsRoutes {
             String note, String hxRequest) {
         requireOwner();
         try {
+            boolean interrupted = crews.status(id).workers().stream()
+                    .anyMatch(entry -> entry.name().equals(worker) && entry.state() == WorkerState.INTERRUPTED);
             crews.retryWorker(id, worker, note);
-            return actionResponse(id, "Retried worker " + worker + ".", hxRequest);
+            String message = interrupted
+                    ? "Retried worker " + worker + ". It was interrupted by a restart and may have partly run."
+                    : "Retried worker " + worker + ".";
+            return actionResponse(id, message, hxRequest);
         } catch (SpecialistProblem failure) {
             return problemResponse(failure, "note");
         }

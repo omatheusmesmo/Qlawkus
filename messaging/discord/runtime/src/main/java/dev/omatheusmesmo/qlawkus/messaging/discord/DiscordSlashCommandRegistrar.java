@@ -148,8 +148,33 @@ public class DiscordSlashCommandRegistrar {
                         .build())
                 .build();
         return List.of(qlawkus, decisionCommand("approve", "Approve a pending request"),
-                decisionCommand("deny", "Deny a pending request"), crewCommand(), note, resetCommand(),
+                decisionCommand("deny", "Deny a pending request"), crewCommand(), note, retryCommand(), resetCommand(),
                 pauseCommand());
+    }
+
+    private static ApplicationCommandRequest retryCommand() {
+        return ApplicationCommandRequest.builder()
+                .name("retry")
+                .description("Retry a crew worker that failed, timed out or was interrupted")
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("crew")
+                        .description("The crew id, when more than one worker can be retried")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(false)
+                        .build())
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("worker")
+                        .description("The worker name, with the crew id")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(false)
+                        .build())
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("note")
+                        .description("Optional guidance for the worker")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(false)
+                        .build())
+                .build();
     }
 
     private static ApplicationCommandRequest decisionCommand(String name, String description) {

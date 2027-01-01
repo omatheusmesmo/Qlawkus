@@ -36,4 +36,9 @@ public interface CrewInteraction {
 
     /** Sends an owner note to a crew or to one worker in it from {@code /note <crew> [worker] <text>}. */
     Outcome sendNote(String crewId, String bodyAfterCrewId, String actor);
+
+    /** Retries a failed, timed out or interrupted worker from {@code /retry [<crew id> <worker> [note]]}. */
+    default Outcome retryWorker(String crewId, String workerName, String note, String actor) {
+        return new Outcome(false, false, "Retrying workers is unavailable in this distribution.");
+    }
 }

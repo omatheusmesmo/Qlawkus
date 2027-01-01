@@ -169,7 +169,7 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
             return NO_NESTING;
         }
         return authorized(() -> {
-            Crew crew = crews.retryWorker(id, worker, note, Principals.AGENT,
+            Crew crew = crews.retryWorker(id, worker, note, CrewService.RetryCaller.AGENT, Principals.AGENT,
                     crews.readOutside(delivery.memoryId()));
             return describe(crew, crews.placeOf(id));
         });

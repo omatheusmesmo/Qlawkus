@@ -314,6 +314,40 @@ class CrewWorktreeTest {
     }
 
     @Test
+    void retryingAnInterruptedWorkerWithANoteReusesItsWorktree() {
+        CountDownLatch started = new CountDownLatch(1);
+        var settings = queueing(4, 1, 1, 0, true);
+        CrewService first = service(settings, (conversation, prompt, origin) -> {
+            Path directory = directory(prompt);
+            write(directory, "half.txt");
+            started.countDown();
+            block();
+            return "late";
+        });
+        Crew crew = first.start("code", List.of(task("one")), ORIGIN);
+        awaitLatch(started);
+        first.stop();
+
+        CrewService second = service(settings, (conversation, prompt, origin) -> {
+            Path directory = directory(prompt);
+            told.put("retry-path", directory.toString());
+            told.put("retry-had-file", Boolean.toString(Files.exists(directory.resolve("half.txt"))));
+            told.put("retry-had-note", Boolean.toString(prompt.contains("finish it")));
+            return "done";
+        });
+        second.recover();
+        String kept = of(second, crew.id(), "one").path();
+        assertEquals(WorkerState.INTERRUPTED, second.status(crew.id()).workers().getFirst().state());
+
+        second.retryWorker(crew.id(), "one", "finish it");
+        finished(second, crew.id());
+
+        assertEquals(kept, told.get("retry-path"));
+        assertEquals("true", told.get("retry-had-file"));
+        assertEquals("true", told.get("retry-had-note"));
+    }
+
+    @Test
     void aRepositoryOutsideTheWorkspaceRefusesTheCrew() {
         CrewService crews = service(settings(true, 4, 1, Duration.ofMinutes(1), 4000, 20), (c, p, o) -> "done");
         CrewTask outside = new CrewTask("one", "work", null, null, null, null, false, null, "../outside");

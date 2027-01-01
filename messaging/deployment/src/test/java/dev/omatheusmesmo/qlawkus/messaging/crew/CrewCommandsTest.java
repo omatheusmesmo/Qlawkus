@@ -28,6 +28,8 @@ class CrewCommandsTest {
         assertTrue(CrewCommands.isCommand("/answer " + QID + " repo-a"));
         assertTrue(CrewCommands.isCommand("/note " + CID + " skip archived"));
         assertTrue(CrewCommands.isCommand("/qc " + QID + " 0"));
+        assertTrue(CrewCommands.isCommand("/retry"));
+        assertTrue(CrewCommands.isCommand("/retry " + CID + " research"));
         assertFalse(CrewCommands.isCommand("hello world"));
         assertFalse(CrewCommands.isCommand("/approve " + QID));
     }
@@ -85,6 +87,35 @@ class CrewCommandsTest {
         assertEquals(Optional.empty(), commands.tryHandleReply(unrelatedReply, m -> true));
         verify(interaction, times(2)).answerQuestionByMessageRef(anyString(), anyString(), anyString(), anyString(),
                 anyString());
+    }
+
+    @Test
+    void routesRetryCommandWithOrWithoutArgumentsAndRejectsUnauthorizedSender() {
+        CrewInteraction interaction = mock(CrewInteraction.class);
+        when(interaction.retryWorker(null, null, null, "messaging:telegram:42"))
+                .thenReturn(new CrewInteraction.Outcome(true, false,
+                        "Retried worker a. It was interrupted by a restart and may have partly run."));
+        when(interaction.retryWorker(CID, "research", null, "messaging:telegram:42"))
+                .thenReturn(new CrewInteraction.Outcome(true, false, "Retried worker research."));
+        when(interaction.retryWorker(CID, "research", "check again", "messaging:telegram:42"))
+                .thenReturn(new CrewInteraction.Outcome(true, false, "Retried worker research."));
+        CrewCommands commands = new CrewCommands(interaction);
+
+        assertEquals("Not authorized.", commands.handle(msg("/retry"), m -> false));
+        verifyNoInteractions(interaction);
+
+        assertEquals("Retried worker a. It was interrupted by a restart and may have partly run.",
+                commands.handle(msg("/retry"), m -> true));
+        assertEquals("Retried worker research.",
+                commands.handle(msg("/retry " + CID + " research"), m -> true));
+        assertEquals("Retried worker research.",
+                commands.handle(msg("/retry " + CID + " research check again"), m -> true));
+        assertEquals("Usage: /retry [<crew id> <worker> [note]].",
+                commands.handle(msg("/retry " + CID), m -> true));
+
+        verify(interaction).retryWorker(null, null, null, "messaging:telegram:42");
+        verify(interaction).retryWorker(CID, "research", null, "messaging:telegram:42");
+        verify(interaction).retryWorker(CID, "research", "check again", "messaging:telegram:42");
     }
 
     private static MessagingMessage msg(String text) {

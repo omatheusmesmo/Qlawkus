@@ -46,7 +46,7 @@
                 <input class="input input-sm" type="text" name="note" maxlength="500" placeholder="Optional guidance for this retry" autocomplete="off">
             </label>
             <div class="row-actions">
-                <button type="submit" class="btn btn-primary btn-sm">Retry worker</button>
+                <button type="submit" class="btn btn-primary btn-sm">{#if worker.state == 'Interrupted'}Retry interrupted worker (may have partly run){#else}Retry worker{/if}</button>
             </div>
         </form>
         {/if}

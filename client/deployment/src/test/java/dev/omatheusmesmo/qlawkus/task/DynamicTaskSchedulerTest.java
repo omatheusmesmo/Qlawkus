@@ -20,6 +20,7 @@ import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
@@ -495,6 +496,60 @@ class DynamicTaskSchedulerTest {
             Mockito.verifyNoInteractions(runner);
         } finally {
             crewScheduler.cancel(id);
+        }
+    }
+
+    @Test
+    void templateBackedTaskSkipsWhenStoredCrewRemainsActiveAfterRestart() {
+        AtomicInteger starts = new AtomicInteger();
+        AtomicReference<String> storedActiveCrew = new AtomicReference<>("resumed-crew-1");
+        AtomicReference<String> startedTaskId = new AtomicReference<>();
+        ScheduledCrewStarter starter = new ScheduledCrewStarter() {
+            @Override
+            public void validate(String templateId, Map<String, String> values) {
+            }
+
+            @Override
+            public String start(String templateId, Map<String, String> values, String memoryId,
+                    TaskDestination destination) {
+                throw new AssertionError("should pass taskId");
+            }
+
+            @Override
+            public String start(String templateId, Map<String, String> values, String memoryId,
+                    TaskDestination destination, String taskId) {
+                startedTaskId.set(taskId);
+                return "crew-" + starts.incrementAndGet();
+            }
+
+            @Override
+            public boolean isActive(String crewId) {
+                return crewId.equals(storedActiveCrew.get());
+            }
+
+            @Override
+            public Optional<String> activeCrew(String taskId) {
+                return Optional.ofNullable(storedActiveCrew.get());
+            }
+        };
+        ConversationLifecycle crewLifecycle = Mockito.mock(ConversationLifecycle.class);
+        DynamicTaskScheduler restarted = new DynamicTaskScheduler(
+                scheduler, runner, crewLifecycle, delivery, null, null, config,
+                new MarkdownScheduledTaskStore(Path.of("target/test-crew-restart-" + UUID.randomUUID())),
+                new TaskAudit(null), null, starter);
+
+        String id = restarted.createCrewTemplate(MEMORY, TELEGRAM, "daily-audit",
+                Map.of("repo", "acme/app"), RECURRING).task().id();
+        try {
+            restarted.fire(id);
+            assertEquals(0, starts.get());
+
+            storedActiveCrew.set(null);
+            restarted.fire(id);
+            assertEquals(1, starts.get());
+            assertEquals(id, startedTaskId.get());
+        } finally {
+            restarted.cancel(id);
         }
     }
 
