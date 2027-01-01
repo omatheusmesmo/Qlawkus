@@ -7,10 +7,10 @@ import dev.omatheusmesmo.qlawkus.dto.ApprovalView;
  * card the owner is offered for it on every other surface.
  */
 public record ApprovalRow(String id, String toolName, String preview, String status, String expiresAt,
-        String resultSummary, CardView card) {
+        String resultSummary, CardView card, String grantLabel) {
 
-    public static ApprovalRow of(ApprovalView request, CardView card) {
+    public static ApprovalRow of(ApprovalView request, CardView card, String grantLabel) {
         return new ApprovalRow(request.id(), request.toolName(), request.preview(), request.status(),
-                request.expiresAt(), request.resultSummary(), card);
+                request.expiresAt(), request.resultSummary(), card, grantLabel);
     }
 }

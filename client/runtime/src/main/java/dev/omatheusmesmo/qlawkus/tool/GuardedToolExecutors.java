@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.guard.canary.CanaryToolExecutor;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
+import dev.omatheusmesmo.qlawkus.permission.TemporaryGrantCoverage;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
 import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
@@ -55,6 +56,7 @@ public class GuardedToolExecutors {
     private final RereadGuard rereads;
     private final ApprovalGate approvals;
     private final ApprovalPolicy approvalPolicy;
+    private final TemporaryGrantCoverage grants;
     private final CallHolds holds;
     private final AgentDeliveryContext delivery;
     private final Instance<ToolCallVeto> vetoes;
@@ -66,10 +68,11 @@ public class GuardedToolExecutors {
     @Inject
     public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
             ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
-            CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
+            TemporaryGrantCoverage grants, CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
             Instance<BoundaryNotes> notes, Instance<Tracer> tracer,
             CanaryAlarm canary, ToolSuccesses successes) {
         this.successes = successes;
+        this.grants = grants;
         this.meters = meters;
         this.streamedTools = streamedTools;
         this.redactor = redactor;
@@ -111,7 +114,7 @@ public class GuardedToolExecutors {
     private ToolExecutor gated(String name, ToolExecutor invoker) {
         ToolExecutor watched = quarantine == null ? invoker : new QuarantineToolExecutor(name, invoker, quarantine);
         ApprovalToolExecutor.CallHold hold = holds == null ? ApprovalToolExecutor.CallHold.NONE : holds;
-        return new ApprovalToolExecutor(name, watched, approvalPolicy::requires, hold, approvals, delivery);
+        return new ApprovalToolExecutor(name, watched, approvalPolicy::waitFor, hold, grants, approvals, delivery);
     }
 
     private ToolExecutor wrapNotes(ToolExecutor executor) {

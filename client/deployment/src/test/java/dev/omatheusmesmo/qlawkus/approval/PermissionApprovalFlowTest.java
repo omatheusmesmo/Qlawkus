@@ -27,6 +27,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionProposalTool;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
+import dev.omatheusmesmo.qlawkus.permission.TemporaryGrants;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -65,7 +66,9 @@ class PermissionApprovalFlowTest {
         delivery = new AgentDeliveryContext();
         approvals = new ApprovalService(store, new Config(), name -> Optional.empty(), notifier, text -> text,
                 Runnable::run, delivery, AgentMeters.disabled(), Clock.systemUTC(), actions, policy);
-        permissions = new PermissionService(policy, file, new PermissionAuditLog(root.resolve("permissions"), 50),
+        permissions = new PermissionService(policy, file,
+                new TemporaryGrants(new PermissionAuditLog(root.resolve("permissions"), 50), Clock.systemUTC(),
+                        Duration.ofHours(1), policy, conversation -> true),
                 approvals, tool -> Optional.empty(), Clock.systemUTC());
         actions.add(new PermissionChangeAction(permissions));
         proposalTool = new PermissionProposalTool(permissions, delivery);
@@ -206,6 +209,16 @@ class PermissionApprovalFlowTest {
         @Override
         public boolean holdUnseenAddresses() {
             return true;
+        }
+
+        @Override
+        public Duration grantDuration() {
+            return Duration.ofHours(1);
+        }
+
+        @Override
+        public Duration grantMax() {
+            return Duration.ofHours(8);
         }
     }
 }

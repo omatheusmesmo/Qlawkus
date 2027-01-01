@@ -65,6 +65,30 @@ class ApprovalsConsoleTest {
     }
 
     @Test
+    void aPendingToolCallOffersTheActionThatApprovesAndGrantsItsTool() {
+        String id = pendingId("grant-owner@example.com");
+
+        ConsoleAuth.session()
+                .when().get("/console/approvals")
+                .then().statusCode(200)
+                .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/approve?grant=true\""))
+                .body(containsString("Allow for 1 h"));
+    }
+
+    @Test
+    void aPermissionProposalOffersNoGrant() {
+        String id = approvals.requestOwnerAction("owner-action:permissions", "{\"kind\":\"reset\"}",
+                "Permission change: reset every runtime change",
+                new AgentDeliveryContext.Snapshot(null, null, null)).orElseThrow();
+
+        ConsoleAuth.session()
+                .when().get("/console/approvals")
+                .then().statusCode(200)
+                .body(containsString("id=\"approval-" + id + "\""))
+                .body(not(containsString("/api/admin/approvals/" + id + "/approve?grant=true")));
+    }
+
+    @Test
     void aPendingRequestIsDrawnAsTheSameCardTheChannelsShow() {
         String id = pendingId("card-owner@example.com");
 

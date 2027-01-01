@@ -279,7 +279,7 @@ Every pending permission proposal re-checks that the cell still holds the level 
 * **Natural language (model proposal).** Ask the agent in plain language (for example "ask before deleting calendar events" or "switch permissions to ask-writes") and it calls `proposePermissionChange` with a cell (`default` or `<group>`), a single `tool`, a `preset`, or a `reset`. Because the tool has access class `READ`, it stays available even under the `readonly` and `ask-writes` presets. The tool captures the active chat context, delivers a confirmation card with Approve and Deny buttons on Telegram and Discord (or `/approve <id>` and `/deny <id>` in text elsewhere, and in `/console/approvals` or `/api/admin/approvals`), and tells the model that the change has not been applied yet.
 * **Chat.** On Telegram and Discord, `/permissions` sends an interactive keyboard for the operation defaults and each tool group. Each button shows the live level and cycles it through `allow`, `ask` and `deny`; the defaults card also has the three preset buttons. A press becomes the same `/permissions` command from the pressing account and passes the channel allowlist before it reaches `PermissionService`. Slack, WhatsApp and other text-only channels show the matrix as text. There, `/permissions calendar delete ask` sets a group cell, `/permissions default send ask` sets an operation default, `/permissions cycle calendar delete` cycles a cell, `/permissions tool deleteEvent deny` sets a tool exception, `/permissions preset readonly` applies a preset and `/permissions explain deleteEvent` says why a tool is decided as it is. Commands run before the model, and changes use the same tightening and loosening rules as the API.
 * **Console.** `/console/permissions` shows the default and group matrix, current preset, the source behind each cell through *Why?*, tool exceptions and the latest 100 audit entries. Each cell offers `allow`, `ask` and `deny` as segments, the pressed one being the live value, and the grid refreshes in place after a change. The three preset buttons and the reset button share the authenticated admin API and ask for confirmation, because both replace runtime overrides. Tool exceptions are visible here but are changed through chat or the API.
-* **Admin REST**, all `@Authenticated`: `GET /api/admin/permissions` (the matrix), `PUT /api/admin/permissions/cells/{group}/{operation}` and `PUT /api/admin/permissions/tools/{tool}` with `{"level": "ask"}`, `POST /api/admin/permissions/presets/{name}`, `POST /api/admin/permissions/reset`, `GET /api/admin/permissions/explain/{tool}` and `GET /api/admin/permissions/audit`. The cell endpoint also accepts the console's `application/x-www-form-urlencoded` body; both forms call the same service. A rejected change answers `400` with an `error` message. The group `default` in a cell path addresses the operation default.
+* **Admin REST**, all `@Authenticated`: `GET /api/admin/permissions` (the matrix), `PUT /api/admin/permissions/cells/{group}/{operation}` and `PUT /api/admin/permissions/tools/{tool}` with `{"level": "ask"}`, `POST /api/admin/permissions/presets/{name}`, `POST /api/admin/permissions/reset`, `GET /api/admin/permissions/explain/{tool}`, `GET /api/admin/permissions/audit`, `GET /api/admin/permissions/grants` and `DELETE /api/admin/permissions/grants/{id}` (see <<Temporary grants>>). The cell endpoint also accepts the console's `application/x-www-form-urlencoded` body; both forms call the same service. A rejected change answers `400` with an `error` message. The group `default` in a cell path addresses the operation default.
 
 === Asking the agent what will need you
 
@@ -291,7 +291,7 @@ For a request raised in the same conversation the agent sees the line of its car
 
 === Audit log
 
-Every applied change is recorded in `permissions/audit.json`: who asked (the admin API user or the chat account), when, the channel, what changed, the level before and after, and, for a chat request, which owner decision released it and its approval request id. It keeps the latest `qlawkus.permissions.audit-retention` entries (500 by default), is returned by `GET /api/admin/permissions/audit` newest first, and the console shows the latest 100.
+Every applied change is recorded in `permissions/audit.json`: who asked (the admin API user or the chat account), when, the channel, what changed, the level before and after, and, for a chat request, which owner decision released it and its approval request id. It keeps the latest `qlawkus.permissions.audit-retention` entries (500 by default), is returned by `GET /api/admin/permissions/audit` newest first, and the console shows the latest 100. The same file records the creation, the revocation and the expiry of a temporary grant, and `permissions/grant-uses.json` records every call that ran under one (see <<Temporary grants>>).
 
 === Crew workers
 
@@ -340,7 +340,7 @@ Approval recomputes the binding hash from the stored arguments before it runs. A
 Decisions are owner-only and never reachable from the model:
 
 * **Chat commands.** `/approve <id>` and `/deny <id>` in any chat the owner's account is allowlisted for (see xref:messaging.adoc[Messaging]). The command is read before the model runs, and the sender must pass the same allowlist as every other message.
-* **Admin REST.** `GET /api/admin/approvals` lists requests, `GET /api/admin/approvals/{id}` shows one with its exact arguments, and `POST /api/admin/approvals/{id}/approve` or `/deny` decides a pending request. A request in `NEEDS_REVIEW` is finished with `POST /api/admin/approvals/{id}/close` or `/rerun`. A decision that takes effect answers `204`; a refused one answers `409`, and an unknown id `404`, each with an `error` message. Every endpoint is authenticated with the admin credential.
+* **Admin REST.** `GET /api/admin/approvals` lists requests, `GET /api/admin/approvals/{id}` shows one with its exact arguments, and `POST /api/admin/approvals/{id}/approve` or `/deny` decides a pending request. An approval with `?grant=true` also grants the tool for a while (see <<Temporary grants>>). A request in `NEEDS_REVIEW` is finished with `POST /api/admin/approvals/{id}/close` or `/rerun`. A decision that takes effect answers `204`; a refused one answers `409`, and an unknown id `404`, each with an `error` message. Every endpoint is authenticated with the admin credential.
 * **Console.** The `/console/approvals` page lists the queue and drives the same decisions over HTMX. The chat page of a session shows the pending requests raised in that session as the same card, with the same two buttons. An interrupted call of that session is shown there too, with Close and Run again.
 
 There is no endpoint that runs a tool directly, so a decision can only release a call the owner already saw recorded.
@@ -362,7 +362,7 @@ Request 5a1f...
 * **Summary.** One line, the sentence the tool wrote for the call. Every tool that deletes, sends, cancels, disconnects, applies a patch or submits a review writes one. A call with no summary reads "Run <tool>"; the raw JSON of the arguments is never the headline. The exact arguments stay one step away: `GET /api/admin/approvals/{id}` and the `/console/approvals` page show them.
 * **Context.** Who asked (a chat turn, the heartbeat or a crew worker) and why the call was held (your permission settings, the unattended floor that holds deleting and sending when nobody is watching, a read-only conversation, or a tool that is not classified).
 * **Expiry.** Relative to when the request was made: "Expires in 24 h", "Expires in 90 min", "Expires in 3 days". The model is told the same lifetime ("pending for up to 24 h"), never a UTC timestamp.
-* **Buttons.** Named after the effect (Delete and Keep, Send and Don't send), falling back to Approve and Deny. The labels are the only thing a summary changes: the payloads, the `/approve <id>` and `/deny <id>` commands and every rule below are the same for every card.
+* **Buttons.** Named after the effect (Delete and Keep, Send and Don't send), falling back to Approve and Deny. The labels are the only thing a summary changes: the payloads, the `/approve <id>` and `/deny <id>` commands and every rule below are the same for every card. A call a temporary grant may cover has a third, *Allow for 1 h* (see <<Temporary grants>>).
 * **Request id.** Shown once, so it can be typed. On a channel with buttons it is the footer. On a channel without buttons the card is sent as text, and its closing line names the two commands with the id, so the footer is left out and the id still reads once.
 
 The card follows the language of the conversation. When the conversation has settled on Portuguese (the same detection that tells the agent you changed language), the words code writes are Portuguese: "Aprovação necessária", "Executar <tool>", "Expira em 24 h", "Pedido <id>", the Aprovar and Negar buttons, who asked and why the call was held, and the outcome sentence that replaces the expiry once the request is decided ("Negado, então nada foi executado."). Any other language, or a conversation with none known yet (a heartbeat, a crew worker), reads English. When the first message is too short or mixed to be sure of, the card takes its most likely language. A tool's title, summary and button labels follow the same language, and so does the line that names the typed commands on a channel without buttons ("Responda /approve ou /deny seguido de <id>."). The language is taken when the card is sent and the card that replaces it keeps it. The commands and the button payloads never change with the language.
@@ -423,19 +423,19 @@ The second function is the Portuguese wording. Leave it and the second `describe
 
 === Buttons
 
-On **Telegram** and **Discord** the notice for a new request carries two buttons, Approve and Deny or the labels the card names. A button is a convenience for typing the command, not a second decision path: a press becomes the plain `/approve <id>` or `/deny <id>` message from the user who pressed it and goes through the same orchestrator as typed text, so the messaging allowlist applies to the person who pressed, the model is never involved, and the compare-and-set above still decides.
+On **Telegram** and **Discord** the notice for a new request carries two buttons, Approve and Deny or the labels the card names, and a third, *Allow for 1 h*, when a grant may cover the call. A button is a convenience for typing the command, not a second decision path: a press becomes the plain `/approve <id>`, `/deny <id>` or `/approve <id> grant` message from the user who pressed it and goes through the same orchestrator as typed text, so the messaging allowlist applies to the person who pressed, the model is never involved, and the compare-and-set above still decides.
 
 * A press by someone outside the allowlist decides nothing and leaves the buttons for the owner. Telegram answers it with an empty acknowledgement; Discord answers it privately with "Not authorized.".
 * A payload this feature did not create, or a malformed request id, is ignored without asking the allowlist.
 * After a decision is processed the buttons are removed, so a second press cannot be made. If processing fails, the buttons stay and the owner can try again.
 * The card then shows what happened to the request, edited in place on every channel that can edit a message (Telegram, Discord, Slack): its title and summary stay, and the expiry line becomes "Approved, running now.", then "Approved and done." or "Did not complete.", or "Denied, so nothing ran.", "Expired without a decision, so nothing ran." or, after a restart, "Interrupted by a restart; check whether it ran.". It changes for a typed `/approve` or `/deny`, the console and the REST API too, not only for a press. The card's message is remembered in memory for the latest 256 requests, so a card shown before a restart keeps its old state, and a press on it is answered as already decided. The tool's result never goes on the card; it comes in the reply that follows.
-* The payloads are `qa:approve:<id>` and `qa:deny:<id>`, 43 bytes, inside Telegram's 64-byte `callback_data` limit.
+* The payloads are `qa:approve:<id>`, `qa:deny:<id>` (43 bytes) and `qa:grant:<id>` (41 bytes), inside Telegram's 64-byte `callback_data` limit.
 * On Telegram a button press arriving through the **webhook** is accepted only when `qlawkus.messaging.telegram.webhook-secret-token` is configured and the `X-Telegram-Bot-Api-Secret-Token` header matches; otherwise the webhook answers `403`. Without that check anyone who knew the owner's numeric id could post a forged press. A press received by long polling is authenticated by the bot token itself.
 * If the prompt cannot be posted with buttons (no bot token, a gateway that is down, a failed call), the same notice is sent as text with the commands, so a request is never left without a way to decide.
 
 On **Discord** the same decision is also a slash command, `/approve id:<request id>` and `/deny id:<request id>`. It follows the same rule as a button: the command becomes the plain `/approve <id>` or `/deny <id>` message from the user who typed it, a user outside the allowlist decides nothing and is answered privately with "Not authorized.", and a malformed id is answered with the usage and never reaches the orchestrator. The `id` option autocompletes with the ids of the requests still pending in the conversation, each with its tool name and preview as plain text of at most 100 characters; for a user outside the allowlist the list is empty, so no id leaks.
 
-**Slack** draws the same two buttons once `qlawkus.messaging.slack.signing-secret` is set, and follows the rules above: a press becomes the plain `/approve <id>` or `/deny <id>` message from the user who pressed it, a user outside the allowlist decides nothing, and the card is edited in place afterwards. A press arrives at `/api/webhook/slack/interactivity`, which is accepted only when `X-Slack-Signature` matches the HMAC-SHA256 of `v0:<timestamp>:<raw body>` under the signing secret and `X-Slack-Request-Timestamp` is within five minutes of now; anything else gets `401` before the payload is read, and with no signing secret every press is refused, because without the check anyone who knew the owner's Slack user id could post a forged one. The same check guards the events endpoint, `/api/webhook/slack`, whenever a signing secret is set: an unsigned event could otherwise carry a forged `/approve <id>` message and skip the buttons altogether. Without a signing secret a Slack chat keeps the `/approve` and `/deny` text fallback and the events endpoint accepts unsigned requests, as before. Slack is not part of the reference distribution.
+**Slack** draws the same buttons once `qlawkus.messaging.slack.signing-secret` is set, and follows the rules above: a press becomes the plain `/approve <id>` or `/deny <id>` message from the user who pressed it, a user outside the allowlist decides nothing, and the card is edited in place afterwards. A press arrives at `/api/webhook/slack/interactivity`, which is accepted only when `X-Slack-Signature` matches the HMAC-SHA256 of `v0:<timestamp>:<raw body>` under the signing secret and `X-Slack-Request-Timestamp` is within five minutes of now; anything else gets `401` before the payload is read, and with no signing secret every press is refused, because without the check anyone who knew the owner's Slack user id could post a forged one. The same check guards the events endpoint, `/api/webhook/slack`, whenever a signing secret is set: an unsigned event could otherwise carry a forged `/approve <id>` message and skip the buttons altogether. Without a signing secret a Slack chat keeps the `/approve` and `/deny` text fallback and the events endpoint accepts unsigned requests, as before. Slack is not part of the reference distribution.
 
 == The hitl modes of Skill Hub and MCP
 
@@ -463,6 +463,33 @@ A call that is still waiting for the owner is not asked twice. When the agent as
 
 The resumed turn lists the other gated calls of its conversation, by request id, tool and preview, with their status. A pending call is still waiting for the owner and its outcome will follow. A call that was already executed, denied, failed or expired is not run again. The agent is told not to request any of them again. The newest 20 are listed.
 
+== Temporary grants
+
+A task that calls the same gated tool several times asks every time. When you decide a request you can let later calls of that tool in that conversation run without asking, for a while: press *Allow for 1 h* on the card (Telegram, Discord, the console), type `/approve <id> grant`, or add `?grant=true` to `POST /api/admin/approvals/{id}/approve`. The call you decided runs once, as any approved call does. After that, a call of that tool in that conversation runs at once, with no card, while its only reason to wait is your own rule: the permission matrix says `ask`, or the tool is named in `qlawkus.approval.tools`.
+
+A grant names one tool, one conversation, an expiry, who granted it and the request it came from. It is kept in memory, so a restart forgets every grant, and it expires on its own, with no timer.
+
+What a grant never does:
+
+* It never lifts `deny`. A denied tool stays hidden from the model, and a grant for it is refused.
+* It never lifts a guard: a call an extension requires approval for (the Skill Hub, the MCP client, a skill script, the floor of a crew worker or the heartbeat, a session that writes to another one) still waits for you.
+* It never lifts a call held after reading content from outside, or one that would reach an address the agent put together.
+* It never reaches another conversation or another tool, and it never runs a call as an approved execution: only the call you decided does.
+* It never serves someone else in the chat. It covers a call only when you wrote the last message of the conversation, so a guest in a group cannot use what you allowed.
+* The model cannot create or extend one. Only your decision on a pending request, in chat or through the admin API, creates a grant.
+
+The card offers the action only when nothing but your own rule holds the call, the conversation is one somebody watches (not a crew worker or the heartbeat) and grants are on. A batch card has no grant action: decide the calls one by one to grant a tool.
+
+`qlawkus.approval.grant-duration` sets how long a grant lasts (`1h` by default); `0` takes the action off every card and refuses a grant. `qlawkus.approval.grant-max` (`8h` by default) is the longest a grant may last, and a longer duration is cut to it.
+
+`GET /api/admin/permissions/grants` lists the grants in force and `DELETE /api/admin/permissions/grants/{id}` ends one, so the tool asks again. The *Permissions* page of the console lists them with a *Revoke* button.
+
+A grant ends when its conversation is reset (`/reset`, `clearContext`), when its session is closed or expires, when you revoke it, when its time is up and when anything in the permission matrix changes.
+
+=== What is recorded
+
+The creation and the end of a grant are written to `permissions/audit.json`, next to the policy changes, as `grant:<tool> in <conversation>` with `none -> granted`, `granted -> revoked`, `granted -> expired` or `granted -> ended`. Every call that ran under a grant is written to `permissions/grant-uses.json`, a second log with the same retention, as `granted -> used`, so a run of calls cannot push your policy changes out of the audit log. `GET /api/admin/permissions/audit` returns both, each entry marked `policy` or `grant-use`.
+
 == Restarts and NEEDS_REVIEW
 
 Pending requests are stored on disk before the model is told about them, so a restart leaves them decidable. The owner can still approve or deny one after the agent comes back.
@@ -489,7 +516,7 @@ The files hold the exact arguments and the results of executed calls, so they ar
 
 == Configuration
 
-The full reference is in xref:config-reference.adoc#_approval[Configuration Reference] (the permission matrix has its own table under <<Tool permissions>>). The five approval properties:
+The full reference is in xref:config-reference.adoc#_approval[Configuration Reference] (the permission matrix has its own table under <<Tool permissions>>). The seven approval properties:
 
 [cols="2,1,3"]
 |===
@@ -500,6 +527,8 @@ The full reference is in xref:config-reference.adoc#_approval[Configuration Refe
 | `qlawkus.approval.max-pending` | `50` | Requests that may wait at once. A call beyond this is refused, not queued.
 | `qlawkus.approval.preview-max-chars` | `500` | Longest argument text shown in a preview.
 | `qlawkus.approval.hold-unseen-addresses` | `true` | Hold a call that would reach an address the agent put together after reading content from outside (see <<Addresses the agent put together>>).
+| `qlawkus.approval.grant-duration` | `1h` | How long a grant made from a card lasts (see <<Temporary grants>>). `0` takes the action off every card.
+| `qlawkus.approval.grant-max` | `8h` | The longest a grant may last. A longer duration is cut to this.
 | `qlawkus.guard.exposure` | `ask` | Hold a call that can take data out after the agent read content from outside. `off` leaves it to the permission matrix (see <<After reading content from outside>>).
 | `qlawkus.guard.canary.enabled` | `true` | Plant a fake secret and refuse every call and messaging reply that carries it (see <<The planted secret>>).
 |===

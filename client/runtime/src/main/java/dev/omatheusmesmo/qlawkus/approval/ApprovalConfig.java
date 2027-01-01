@@ -53,4 +53,30 @@ public interface ApprovalConfig {
      */
     @WithDefault("true")
     boolean holdUnseenAddresses();
+
+    /**
+     * How long a grant made from an approval card lets later calls of that tool in that conversation run without
+     * asking. {@code 0} takes the action off every card and refuses a grant.
+     */
+    @WithDefault("1h")
+    Duration grantDuration();
+
+    /**
+     * The longest a grant may last. A longer {@code qlawkus.approval.grant-duration} is cut to this.
+     */
+    @WithDefault("8h")
+    Duration grantMax();
+
+    /**
+     * How long a grant made now lasts: {@link #grantDuration()} cut to {@link #grantMax()}, or empty when grants
+     * are off.
+     */
+    static Optional<Duration> grantFor(ApprovalConfig config) {
+        Duration wanted = config.grantDuration();
+        Duration longest = config.grantMax();
+        if (wanted.isNegative() || wanted.isZero() || longest.isNegative() || longest.isZero()) {
+            return Optional.empty();
+        }
+        return Optional.of(wanted.compareTo(longest) <= 0 ? wanted : longest);
+    }
 }

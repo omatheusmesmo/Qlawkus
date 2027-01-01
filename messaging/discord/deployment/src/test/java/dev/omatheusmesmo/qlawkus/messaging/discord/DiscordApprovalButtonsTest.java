@@ -48,6 +48,31 @@ class DiscordApprovalButtonsTest {
     }
 
     @Test
+    void aGrantablePromptRowHoldsTheGrantButtonToo() {
+        ComponentData row = DiscordApprovalButtons.componentRow(List.of(
+                new CardAction("Approve", ApprovalCards.approvePayload(ID), "/approve " + ID, CardTone.POSITIVE),
+                new CardAction("Deny", ApprovalCards.denyPayload(ID), "/deny " + ID, CardTone.NEGATIVE),
+                new CardAction("Allow for 1 h", ApprovalCards.grantPayload(ID), "/approve " + ID + " grant",
+                        CardTone.NEUTRAL)));
+
+        List<ComponentData> buttons = row.components().get();
+        assertEquals(3, buttons.size());
+        assertEquals(ApprovalCallbacks.grant(ID), buttons.get(2).customId().get());
+        assertEquals("Allow for 1 h", buttons.get(2).label().get().orElseThrow());
+    }
+
+    @Test
+    void anAllowlistedUsersGrantPressIsTheTypedApproveCommandThatAlsoGrants() {
+        when(auth.mayCommand(any())).thenReturn(true);
+
+        DiscordApprovalButtons.Press press = DiscordApprovalButtons.classify(ApprovalCallbacks.grant(ID), "9", "7", auth);
+
+        assertEquals(DiscordApprovalButtons.Outcome.DECIDE, press.outcome());
+        assertEquals("/approve " + ID + " grant", press.command().text());
+        assertEquals("7", press.command().userId());
+    }
+
+    @Test
     void anAllowlistedUsersApprovePressIsTheTypedApproveCommandFromThatUser() {
         when(auth.mayCommand(any())).thenReturn(true);
 
@@ -100,6 +125,8 @@ class DiscordApprovalButtonsTest {
                 DiscordApprovalButtons.classify("poll:vote:1", "9", "7", auth).outcome());
         assertEquals(DiscordApprovalButtons.Outcome.IGNORE,
                 DiscordApprovalButtons.classify("qa:approve:forged", "9", "7", auth).outcome());
+        assertEquals(DiscordApprovalButtons.Outcome.IGNORE,
+                DiscordApprovalButtons.classify("qa:grant:forged", "9", "7", auth).outcome());
         verify(auth, never()).mayCommand(any());
     }
 }

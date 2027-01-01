@@ -37,9 +37,20 @@ class ApprovalCallbacksTest {
     }
 
     @Test
+    void aGrantButtonBecomesTheApproveCommandThatAlsoGrants() {
+        MessagingMessage message = ApprovalCallbacks.toCommand("telegram", "42", "7", ApprovalCallbacks.grant(ID))
+                .orElseThrow();
+
+        assertEquals("/approve " + ID + " grant", message.text());
+        assertEquals("7", message.userId());
+        assertTrue(ApprovalCommands.isCommand(message.text()));
+    }
+
+    @Test
     void thePayloadFitsTelegramsSixtyFourByteLimit() {
         assertTrue(ApprovalCallbacks.approve(ID).getBytes(StandardCharsets.UTF_8).length <= 64);
         assertTrue(ApprovalCallbacks.deny(ID).getBytes(StandardCharsets.UTF_8).length <= 64);
+        assertTrue(ApprovalCallbacks.grant(ID).getBytes(StandardCharsets.UTF_8).length <= 64);
     }
 
     @Test
@@ -55,6 +66,7 @@ class ApprovalCallbacksTest {
     void aForgedVerbOrIdNeverBecomesACommand() {
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:execute:" + ID).isEmpty());
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approve:short").isEmpty());
+        assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:grant:short").isEmpty());
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approve:" + ID.toUpperCase()).isEmpty());
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approve:" + ID + "\n/deny " + ID).isEmpty());
         assertTrue(ApprovalCallbacks.toCommand("telegram", "42", "7", "qa:approve:../../etc/passwd").isEmpty());

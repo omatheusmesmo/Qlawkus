@@ -2,9 +2,11 @@ package dev.omatheusmesmo.qlawkus.rest;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
@@ -24,6 +26,7 @@ import dev.omatheusmesmo.qlawkus.dto.PermissionChangeView;
 import dev.omatheusmesmo.qlawkus.dto.PermissionExplanationView;
 import dev.omatheusmesmo.qlawkus.dto.PermissionLevelRequest;
 import dev.omatheusmesmo.qlawkus.dto.PermissionMatrixView;
+import dev.omatheusmesmo.qlawkus.dto.TemporaryGrantView;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import io.quarkus.security.Authenticated;
 
@@ -99,7 +102,26 @@ public class PermissionAdminResource {
     @GET
     @Path("audit")
     public List<PermissionAuditView> audit() {
-        return permissions.audit().stream().map(PermissionAuditView::of).toList();
+        return Stream.concat(permissions.audit().stream().map(PermissionAuditView::of),
+                permissions.grantUses().stream().map(entry -> PermissionAuditView.of(entry, "grant-use"))).toList();
+    }
+
+    /** The temporary grants in force. */
+    @GET
+    @Path("grants")
+    public List<TemporaryGrantView> grants() {
+        return permissions.grants().stream().map(TemporaryGrantView::of).toList();
+    }
+
+    /** Ends one temporary grant, so its tool asks again. An unknown id answers 404. */
+    @DELETE
+    @Path("grants/{id}")
+    public Response revokeGrant(@PathParam("id") String id, @Context SecurityContext security) {
+        PermissionService.Outcome outcome = permissions.revoke(id, actor(security));
+        if (outcome.status() == PermissionService.Status.REJECTED) {
+            return Response.status(Response.Status.NOT_FOUND).entity(Map.of("error", outcome.message())).build();
+        }
+        return Response.noContent().build();
     }
 
     private static String level(PermissionLevelRequest body) {

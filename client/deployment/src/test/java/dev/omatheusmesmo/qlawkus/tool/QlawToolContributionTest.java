@@ -114,8 +114,8 @@ class QlawToolContributionTest {
         try {
             assertEquals("ran", callOnly(provider));
 
-            when(approvalPolicy.requires("mcp_write")).thenReturn(true);
-            when(approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+            when(approvalPolicy.waitFor("mcp_write")).thenReturn(ApprovalPolicy.Wait.OWNER_RULE);
+            when(approvals.requestApproval(eq("mcp_write"), any(), any(), any(), anyBoolean())).thenReturn(HELD);
             assertEquals(HELD, callOnly(provider));
 
             level = PermissionLevel.DENY;
@@ -132,8 +132,8 @@ class QlawToolContributionTest {
         try {
             assertEquals("ran", callOnly(provider));
 
-            when(approvalPolicy.requires("mcp_write")).thenReturn(true);
-            when(approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+            when(approvalPolicy.waitFor("mcp_write")).thenReturn(ApprovalPolicy.Wait.OWNER_RULE);
+            when(approvals.requestApproval(eq("mcp_write"), any(), any(), any(), anyBoolean())).thenReturn(HELD);
             assertEquals(HELD, callOnly(provider));
 
             level = PermissionLevel.DENY;
@@ -146,8 +146,8 @@ class QlawToolContributionTest {
     @Test
     void inAnOwnerConversationARemoteToolTheMatrixHoldsWaitsForTheOwnerToo() {
         var provider = provider(request -> result("mcp_write", (call, memory) -> "ran"));
-        when(approvalPolicy.requires("mcp_write")).thenReturn(true);
-        when(approvals.requestApproval(eq("mcp_write"), any(), any(), any())).thenReturn(HELD);
+        when(approvalPolicy.waitFor("mcp_write")).thenReturn(ApprovalPolicy.Wait.OWNER_RULE);
+        when(approvals.requestApproval(eq("mcp_write"), any(), any(), any(), anyBoolean())).thenReturn(HELD);
         delivery.set(ConversationId.SHARED, "discord", "chat");
         try {
             assertEquals(HELD, callOnly(provider));
@@ -180,8 +180,10 @@ class QlawToolContributionTest {
 
     private GuardedToolExecutors executors(Instance<Tracer> tracer) {
         when(streamedTools.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
-        return new GuardedToolExecutors(meters, streamedTools, null, null, null, approvals, approvalPolicy, null, delivery,
-                null, null, tracer, CanaryAlarm.off(), mock(ToolSuccesses.class));
+        when(approvalPolicy.waitFor(anyString())).thenReturn(ApprovalPolicy.Wait.NONE);
+        return new GuardedToolExecutors(meters, streamedTools, null, null, null, approvals, approvalPolicy,
+                (tool, conversation) -> false, null, delivery, null, null, tracer, CanaryAlarm.off(),
+                mock(ToolSuccesses.class));
     }
 
     @SafeVarargs

@@ -35,6 +35,7 @@ import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ReplyLanguageResolver;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -154,6 +155,12 @@ public class ApprovalService implements ApprovalGate {
     @Override
     public String requestApproval(String toolName, String rawArguments, String memoryId,
             AgentDeliveryContext.Snapshot origin) {
+        return requestApproval(toolName, rawArguments, memoryId, origin, false);
+    }
+
+    @Override
+    public String requestApproval(String toolName, String rawArguments, String memoryId,
+            AgentDeliveryContext.Snapshot origin, boolean grantable) {
         Optional<UnattendedHolds.Hold> hold = UnattendedHolds.take();
         if (toolName != null && toolName.startsWith(OwnerAction.PREFIX)) {
             return refused("that name is reserved for the owner's own actions");
@@ -190,11 +197,19 @@ public class ApprovalService implements ApprovalGate {
         Log.infof("Approval request %s created for tool %s", request.id(), toolName);
         logHeld(hold, toolName, request.id(), false);
         String language = languages.apply(memoryId);
-        MessageCard card = cards.prompt(request, hold, permissions.levelOf(toolName) == PermissionLevel.ASK, language);
+        MessageCard card = cards.prompt(request, hold, permissions.levelOf(toolName) == PermissionLevel.ASK, language,
+                grantFor(request, memoryId, grantable));
         if (!heldPrompts.hold(new HeldPrompts.Held(request, card, language))) {
             notifier.prompt(request, card, language);
         }
         return modelNotice(request);
+    }
+
+    /** The lifetime of the grant the card may offer, or empty for a call no grant may cover. */
+    private Optional<Duration> grantFor(ApprovalRequest request, String memoryId, boolean grantable) {
+        return grantable && !request.isOwnerAction() && !ConversationId.isUnattended(memoryId)
+                ? ApprovalConfig.grantFor(config)
+                : Optional.empty();
     }
 
     private static void logHeld(Optional<UnattendedHolds.Hold> hold, String toolName, String requestId,
@@ -245,7 +260,7 @@ public class ApprovalService implements ApprovalGate {
         meters.approvalRequest(AgentMeters.APPROVAL_CREATED);
         Log.infof("Approval request %s created for owner action %s", request.id(), action);
         String language = languages.apply(origin.memoryId());
-        notifier.prompt(request, cards.prompt(request, Optional.empty(), false, language), language);
+        notifier.prompt(request, cards.prompt(request, Optional.empty(), false, language, Optional.empty()), language);
         return Optional.of(request.id());
     }
 
@@ -401,7 +416,7 @@ public class ApprovalService implements ApprovalGate {
         boolean matrixAsks = !request.isOwnerAction()
                 && permissions.levelOf(request.toolName()) == PermissionLevel.ASK;
         String language = decidedLanguages.apply(request.memoryId());
-        MessageCard prompt = cards.prompt(request, Optional.empty(), matrixAsks, language);
+        MessageCard prompt = cards.prompt(request, Optional.empty(), matrixAsks, language, Optional.empty());
         return request.status() == ApprovalStatus.PENDING ? prompt : ApprovalCards.settled(prompt, request, language);
     }
 

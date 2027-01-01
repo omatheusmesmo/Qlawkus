@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -45,9 +46,11 @@ class PermissionProposalToolTest {
         gate = new RecordingGate();
         PermissionStateFile file = new PermissionStateFile(root.resolve("permissions"));
         policy = new PermissionPolicy(PermissionState.empty(), List.of(), REGISTRY, file);
-        service = new PermissionService(policy, file, new PermissionAuditLog(root.resolve("permissions"), 10),
-                gate, ignored -> Optional.empty(),
-                Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC));
+        Clock clock = Clock.fixed(Instant.parse("2026-11-29T12:00:00Z"), ZoneOffset.UTC);
+        service = new PermissionService(policy, file,
+                new TemporaryGrants(new PermissionAuditLog(root.resolve("permissions"), 10), clock,
+                        Duration.ofHours(1), policy, conversation -> true),
+                gate, ignored -> Optional.empty(), clock);
         delivery = new AgentDeliveryContext();
         delivery.set("conv-77", "telegram", "77");
         tool = new PermissionProposalTool(service, delivery);

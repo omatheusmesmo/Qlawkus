@@ -356,5 +356,15 @@ class ApprovalResumeListenerTest {
         public boolean holdUnseenAddresses() {
             return true;
         }
+
+        @Override
+        public Duration grantDuration() {
+            return Duration.ofHours(1);
+        }
+
+        @Override
+        public Duration grantMax() {
+            return Duration.ofHours(8);
+        }
     }
 }

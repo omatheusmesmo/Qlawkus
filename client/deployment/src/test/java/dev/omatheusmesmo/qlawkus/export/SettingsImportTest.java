@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService.Actor;
 import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
+import dev.omatheusmesmo.qlawkus.permission.TemporaryGrants;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -83,8 +85,10 @@ class SettingsImportTest {
         });
         PermissionStateFile file = new PermissionStateFile(root.resolve("permissions"));
         policy = new PermissionPolicy(PermissionState.empty(), List.of(), REGISTRY, file);
-        permissions = new PermissionService(policy, file, new PermissionAuditLog(root.resolve("permissions"), 5), gate,
-                tool -> Optional.empty(), Clock.systemUTC());
+        permissions = new PermissionService(policy, file,
+                new TemporaryGrants(new PermissionAuditLog(root.resolve("permissions"), 5), Clock.systemUTC(),
+                        Duration.ofHours(1), policy, conversation -> true),
+                gate, tool -> Optional.empty(), Clock.systemUTC());
         part = new SettingsImport(runtime, build, documented, permissions);
     }
 

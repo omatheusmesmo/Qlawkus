@@ -113,6 +113,31 @@ class ApprovalServiceTest {
     }
 
     @Test
+    void aGrantableToolCallOffersTheThirdActionAndAnUnattendedOneOrAnOwnerActionDoesNot() {
+        AgentDeliveryContext.Snapshot beat = new AgentDeliveryContext.Snapshot(ConversationId.HEARTBEAT, "telegram", "42");
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN, true);
+        service.requestApproval("sendEmail", "{\"to\":\"bo@example.com\"}", ConversationId.HEARTBEAT, beat, true);
+        service.requestOwnerAction("owner-action:permissions", "{\"kind\":\"reset\"}", "x", ORIGIN);
+
+        String id = store.list().stream().filter(request -> "telegram:42".equals(request.memoryId())).findFirst()
+                .orElseThrow().id();
+        assertEquals(3, notifier.cards.get(0).actions().size());
+        assertEquals("qa:grant:" + id, notifier.cards.get(0).actions().get(2).payload());
+        assertEquals(2, notifier.cards.get(1).actions().size());
+        assertEquals(2, notifier.cards.get(2).actions().size());
+    }
+
+    @Test
+    void withTheGrantDurationAtZeroTheCardOffersNoGrant() {
+        service = newService(store, new TestConfig(Duration.ofHours(24), 5, 200, Duration.ZERO));
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN, true);
+
+        assertEquals(2, notifier.cards.get(0).actions().size());
+    }
+
+    @Test
     void aRequestRaisedInAThreadRemembersThatThreadAndOneRaisedOutsideItHasNone() {
         service.requestApproval("sendEmail", ARGS, "discord:42",
                 new AgentDeliveryContext.Snapshot("discord:42", "discord", "42", null, false, "777"));
@@ -779,7 +804,13 @@ class ApprovalServiceTest {
         }
     }
 
-    private record TestConfig(Duration expiry, int maxPending, int previewMaxChars) implements ApprovalConfig {
+    private record TestConfig(Duration expiry, int maxPending, int previewMaxChars, Duration grantDuration)
+            implements
+                ApprovalConfig {
+
+        TestConfig(Duration expiry, int maxPending, int previewMaxChars) {
+            this(expiry, maxPending, previewMaxChars, Duration.ofHours(1));
+        }
 
         @Override
         public boolean holdUnseenAddresses() {
@@ -789,6 +820,11 @@ class ApprovalServiceTest {
         @Override
         public Optional<List<String>> tools() {
             return Optional.of(List.of("sendEmail"));
+        }
+
+        @Override
+        public Duration grantMax() {
+            return Duration.ofHours(8);
         }
     }
 

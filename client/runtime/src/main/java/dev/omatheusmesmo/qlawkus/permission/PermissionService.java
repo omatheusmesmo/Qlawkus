@@ -18,9 +18,12 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
+import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalCards;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalReasons;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.approval.OwnerAction;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import io.quarkus.logging.Log;
@@ -46,6 +49,12 @@ import tools.jackson.databind.node.ObjectNode;
  * <p>
  * Proposed changes ({@code proposeCell}, {@code proposeTool}, {@code proposePreset}, {@code proposeReset})
  * never apply directly, even when tightening and regardless of {@link Actor#mayLoosen()}.
+ *
+ * <p>
+ * It is also the only writer of the temporary grants ({@link #grant}, {@link #revoke}, {@link #endConversation}),
+ * which live in {@link TemporaryGrants}. Every change of the policy ends them all. A grant never lifts {@code deny}, and the
+ * model cannot create or extend
+ * one: only an actor that {@linkplain Actor#mayGrant() may grant} can.
  */
 @ApplicationScoped
 public class PermissionService {
@@ -62,26 +71,33 @@ public class PermissionService {
      * @param name the identity: an admin API user or a chat account
      * @param channel {@code rest} or the messaging provider
      * @param mayLoosen whether this actor's own authority is enough to loosen the policy
+     * @param mayGrant whether this actor's own authority is enough to create or end a temporary grant: the
+     *        authenticated admin and the owner's chat account deciding a request, never a model turn or an import
      */
-    public record Actor(String name, String channel, boolean mayLoosen) {
+    public record Actor(String name, String channel, boolean mayLoosen, boolean mayGrant) {
+
+        /** An actor read back from a stored change. It never loosens and never grants. */
+        public Actor(String name, String channel, boolean mayLoosen) {
+            this(name, channel, mayLoosen, false);
+        }
 
         public static Actor admin(String name) {
-            return new Actor(name, "rest", true);
+            return new Actor(name, "rest", true, true);
         }
 
         /** An archive the owner imports. It is not a decision about each change in it, so it never loosens. */
         public static Actor archive() {
-            return new Actor("import", "rest", false);
+            return new Actor("import", "rest", false, false);
         }
 
         public static Actor chat(String providerId, String userId) {
-            return new Actor("messaging:" + providerId + ":" + userId, providerId, false);
+            return new Actor("messaging:" + providerId + ":" + userId, providerId, false, true);
         }
 
         public static Actor model(String conversationId, String channel) {
             String id = conversationId == null || conversationId.isBlank() ? "unknown" : conversationId.strip();
             String resolvedChannel = channel == null || channel.isBlank() ? "agent" : channel.strip();
-            return new Actor("model:" + id, resolvedChannel, false);
+            return new Actor("model:" + id, resolvedChannel, false, false);
         }
     }
 
@@ -120,25 +136,23 @@ public class PermissionService {
 
     private final PermissionPolicy policy;
     private final PermissionStateFile file;
-    private final PermissionAuditLog audit;
+    private final TemporaryGrants grants;
     private final ApprovalGate approvals;
     private final ApprovalReasons approvalReasons;
     private final Clock clock;
 
     @Inject
-    public PermissionService(PermissionPolicy policy, PermissionsConfig config, AgentConfig agent,
-            ApprovalGate approvals, ApprovalReasons approvalReasons) {
+    public PermissionService(PermissionPolicy policy, AgentConfig agent, ApprovalGate approvals,
+            ApprovalReasons approvalReasons, TemporaryGrants grants) {
         this(policy, new PermissionStateFile(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY_NAME)),
-                new PermissionAuditLog(Path.of(agent.state().root(), PermissionStateFile.DIRECTORY_NAME),
-                        config.auditRetention()),
-                approvals, approvalReasons, Clock.systemUTC());
+                grants, approvals, approvalReasons, Clock.systemUTC());
     }
 
-    public PermissionService(PermissionPolicy policy, PermissionStateFile file, PermissionAuditLog audit,
+    public PermissionService(PermissionPolicy policy, PermissionStateFile file, TemporaryGrants grants,
             ApprovalGate approvals, ApprovalReasons approvalReasons, Clock clock) {
         this.policy = policy;
         this.file = file;
-        this.audit = audit;
+        this.grants = grants;
         this.approvals = approvals;
         this.approvalReasons = approvalReasons;
         this.clock = clock;
@@ -394,7 +408,74 @@ public class PermissionService {
 
     /** Every recorded change, newest first. */
     public List<PermissionAuditEntry> audit() {
-        return audit.list();
+        return grants.audit().list();
+    }
+
+    /**
+     * Creates a grant that lets later calls of {@code tool} in {@code conversation} run without a card until it
+     * expires. A model turn and an imported archive are refused, and so is a denied tool, an owner action and a
+     * conversation nobody watches.
+     */
+    public synchronized Outcome grant(String tool, String conversation, Actor actor, String requestId) {
+        if (!actor.mayGrant()) {
+            return rejected("only the owner deciding a request, or the admin API, can create a temporary grant");
+        }
+        Optional<String> refusal = refusal(tool, conversation);
+        if (refusal.isPresent()) {
+            return rejected(refusal.get());
+        }
+        return grants.add(tool, conversation, actor.name(), actor.channel(), requestId)
+                .map(grant -> new Outcome(Status.APPLIED,
+                        "Later calls of " + tool + " in this conversation run without asking. "
+                                + ApprovalCards.grantLabel(grants.lifetime()) + ".",
+                        null))
+                .orElseGet(() -> rejected("temporary grants are off (qlawkus.approval.grant-duration is 0)"));
+    }
+
+    /** Ends the grant with this id, so the tool asks again. */
+    public synchronized Outcome revoke(String id, Actor actor) {
+        if (!actor.mayGrant()) {
+            return rejected("only the owner deciding a request, or the admin API, can end a temporary grant");
+        }
+        return grants.revoke(id, actor.name(), actor.channel())
+                .map(grant -> new Outcome(Status.APPLIED, "Later calls of " + grant.tool() + " ask again.", null))
+                .orElseGet(() -> rejected("no temporary grant has that id"));
+    }
+
+    /** Ends every grant of a conversation that was reset or closed. */
+    public void endConversation(String memoryId) {
+        int ended = grants.drop(memoryId);
+        if (ended > 0) {
+            Log.infof("Ended %d temporary grant(s) of conversation %s", ended, memoryId);
+        }
+    }
+
+    /** Whether a grant may be made for this tool in this conversation, besides who asks. */
+    public boolean grantable(String tool, String conversation) {
+        return grants.enabled() && refusal(tool, conversation).isEmpty();
+    }
+
+    /** Every grant in force, oldest first. */
+    public List<TemporaryGrants.Grant> grants() {
+        return grants.active();
+    }
+
+    /** Every recorded call that ran under a grant, newest first. */
+    public List<PermissionAuditEntry> grantUses() {
+        return grants.uses();
+    }
+
+    private Optional<String> refusal(String tool, String conversation) {
+        if (tool == null || !TOOL_NAME.matcher(tool).matches() || tool.startsWith(OwnerAction.PREFIX)) {
+            return Optional.of("'" + tool + "' is not a tool name");
+        }
+        if (conversation == null || conversation.isBlank() || ConversationId.isUnattended(conversation)) {
+            return Optional.of("a temporary grant needs a conversation somebody watches");
+        }
+        if (policy.levelOf(tool) == PermissionLevel.DENY) {
+            return Optional.of("tool " + tool + " is denied, and a grant never lifts deny");
+        }
+        return Optional.empty();
     }
 
     private Outcome submit(Change change, Actor actor, AgentDeliveryContext.Snapshot origin, boolean unchanged,
@@ -431,10 +512,12 @@ public class PermissionService {
         PermissionState next = change.apply().apply(policy.runtime());
         file.save(next);
         policy.install(next);
+        grants.dropAll();
         Log.infof("Permission change by %s via %s: %s %s -> %s", actor.name(), actor.channel(), change.target(),
                 change.before(), change.after());
         try {
-            audit.append(new PermissionAuditEntry(clock.instant(), actor.name(), actor.channel(), change.target(),
+            grants.audit().append(new PermissionAuditEntry(clock.instant(), actor.name(), actor.channel(),
+                    change.target(),
                     change.before(), change.after(), approvedBy, requestId));
         } catch (RuntimeException e) {
             Log.errorf(e, "The permission change %s was applied but could not be written to the audit log",

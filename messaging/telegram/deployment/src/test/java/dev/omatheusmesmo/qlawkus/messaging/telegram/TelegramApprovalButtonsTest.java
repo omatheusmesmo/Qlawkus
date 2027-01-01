@@ -82,6 +82,30 @@ class TelegramApprovalButtonsTest {
     }
 
     @Test
+    void aGrantableCardCarriesTheGrantButtonAndItsPressRunsTheApproveCommandThatGrants() {
+        when(botClient.sendMessage(eq(TOKEN), any())).thenReturn(new TelegramBotClient.SendMessageResponse(true,
+                new TelegramBotClient.SentMessage(55L)));
+        when(authService.mayCommand(any())).thenReturn(true);
+
+        adapter.sendCard("42", grantable()).await().indefinitely();
+
+        ArgumentCaptor<TelegramBotClient.SendMessageRequest> sent = ArgumentCaptor
+                .forClass(TelegramBotClient.SendMessageRequest.class);
+        verify(botClient).sendMessage(eq(TOKEN), sent.capture());
+        List<TelegramBotClient.InlineKeyboardButton> row = sent.getValue().replyMarkup().inlineKeyboard().get(0);
+        assertEquals(3, row.size());
+        assertEquals("Allow for 1 h", row.get(2).text());
+        assertEquals(ApprovalCards.grantPayload(ID), row.get(2).callbackData());
+
+        adapter.handleCallback(press("7", "42", 900L, ApprovalCallbacks.grant(ID))).await().indefinitely();
+
+        ArgumentCaptor<MessagingMessage> processed = ArgumentCaptor.forClass(MessagingMessage.class);
+        verify(orchestrator).process(processed.capture());
+        assertEquals("/approve " + ID + " grant", processed.getValue().text());
+        assertEquals("7", processed.getValue().userId());
+    }
+
+    @Test
     void aCardWithoutActionsIsSentWithoutAKeyboard() {
         when(botClient.sendMessage(eq(TOKEN), any())).thenReturn(new TelegramBotClient.SendMessageResponse(true,
                 new TelegramBotClient.SentMessage(55L)));
@@ -256,6 +280,16 @@ class TelegramApprovalButtonsTest {
         adapter.handleCallback(update).await().indefinitely();
 
         verify(orchestrator, never()).process(any());
+    }
+
+    private static MessageCard grantable() {
+        return MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, "Approval needed")
+                .line(new OwnedText("Run the build."))
+                .action(new CardAction("Approve", ApprovalCards.approvePayload(ID), "/approve " + ID, CardTone.POSITIVE))
+                .action(new CardAction("Deny", ApprovalCards.denyPayload(ID), "/deny " + ID, CardTone.NEGATIVE))
+                .action(new CardAction("Allow for 1 h", ApprovalCards.grantPayload(ID), "/approve " + ID + " grant",
+                        CardTone.NEUTRAL))
+                .build();
     }
 
     private static MessageCard approval() {

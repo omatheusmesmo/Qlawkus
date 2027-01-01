@@ -98,6 +98,16 @@ class ApprovalSummaryCardTest {
             public boolean holdUnseenAddresses() {
                 return true;
             }
+
+            @Override
+            public Duration grantDuration() {
+                return Duration.ofHours(1);
+            }
+
+            @Override
+            public Duration grantMax() {
+                return Duration.ofHours(8);
+            }
         };
         service = new ApprovalService(new FileApprovalStore(root, 100), config, tools, notifier,
                 text -> text.replace("SECRET", "[redacted]"), Runnable::run, new AgentDeliveryContext(),
