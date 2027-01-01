@@ -131,4 +131,22 @@ class ChatConsoleTest {
                 .then().statusCode(200)
                 .body(containsString("primary"));
     }
+
+    @Test
+    void page_rendersThePlanModeToggle() {
+        ConsoleAuth.session()
+                .when().get("/console/chat")
+                .then().statusCode(200)
+                .body(containsString("id=\"chat-plan-toggle\""))
+                .body(containsString("Plan mode"));
+    }
+
+    @Test
+    void script_syncsThePlanModeToggleWithAdminApi() {
+        String script = given().when().get("/console/chat.js")
+                .then().statusCode(200)
+                .extract().asString();
+        assertTrue(script.contains("/api/admin/plan/"), "the toggle talks to the admin plan endpoint");
+        assertTrue(script.contains("method: wanted ? 'PUT' : 'DELETE'"), "turning on uses PUT and off uses DELETE");
+    }
 }

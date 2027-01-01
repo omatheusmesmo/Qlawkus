@@ -34,6 +34,9 @@ public class OutsideContent {
     private static final Set<String> GROUPS = Set.of("webfetch", "websearch", "gmail", "calendar", "drive", "sheets",
             "storage", "skillhub", "specialists", ToolGroups.EXTERNAL);
 
+    /** The search of LangChain4j over the agent's own tools, which answers with their names and is not one of them. */
+    private static final String TOOL_SEARCH = "tool_search_tool";
+
     /** Tools of those groups that return only what the owner or the agent wrote here. */
     public static final Set<String> OWN_WORDS = Set.of("askOwner", "listSpecialists", "viewSpecialist",
             "listCrewTemplates", "viewCrewTemplate", "proposeCrewTemplate");
@@ -142,6 +145,9 @@ public class OutsideContent {
     }
 
     private boolean returnedOutsideContent(ToolExecutionResultMessage result) {
+        if (TOOL_SEARCH.equals(result.toolName())) {
+            return false;
+        }
         return access.entry(result.toolName()).map(OutsideContent::returnsOutsideContent).orElse(true)
                 || (result.hasSingleText() && OutsideMarks.isIn(result.text()));
     }

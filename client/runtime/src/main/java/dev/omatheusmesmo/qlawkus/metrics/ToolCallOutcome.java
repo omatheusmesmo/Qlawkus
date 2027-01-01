@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.metrics;
 
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * The outcome a seam reports for the tool call running on this thread. The {@code ToolExecutor} contract
@@ -16,6 +17,7 @@ import java.util.Optional;
 public final class ToolCallOutcome implements AutoCloseable {
 
     private static final ThreadLocal<ToolCallOutcome> CURRENT = new ThreadLocal<>();
+    private static final ThreadLocal<Consumer<ToolOutcome>> OBSERVER = new ThreadLocal<>();
 
     private final ToolCallOutcome enclosing;
     private ToolOutcome reported;
@@ -35,6 +37,35 @@ public final class ToolCallOutcome implements AutoCloseable {
         ToolCallOutcome current = CURRENT.get();
         if (current != null && current.reported == null) {
             current.reported = outcome;
+        } else if (current == null) {
+            notifyObserver(outcome);
+        }
+    }
+
+    public interface Scope extends AutoCloseable {
+
+        @Override
+        void close();
+    }
+
+    /** Observes the outcome reported for calls run on this thread inside the returned scope. */
+    public static Scope observe(Consumer<ToolOutcome> observer) {
+        Consumer<ToolOutcome> previous = OBSERVER.get();
+        OBSERVER.set(observer);
+        return () -> {
+            if (previous == null) {
+                OBSERVER.remove();
+            } else {
+                OBSERVER.set(previous);
+            }
+        };
+    }
+
+    /** Notifies any thread-local observer of a finished call's final outcome. */
+    public static void notifyObserver(ToolOutcome outcome) {
+        Consumer<ToolOutcome> observer = OBSERVER.get();
+        if (observer != null && outcome != null) {
+            observer.accept(outcome);
         }
     }
 

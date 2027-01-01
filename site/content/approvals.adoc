@@ -34,6 +34,37 @@ The next call to that tool in the same conversation then waits for you like any 
 * If the call was already gated, it stays gated and the card shows the agent's reason line too.
 * A name that is not one of the agent's tools, or a tool that is <<What is gated,never gated>>, is refused, so the agent is not told that something waits when it does not.
 
+== Plan mode
+
+Turn on plan mode to see what the agent would change before it changes anything. It belongs to one conversation and is off by default: send `/plan` in any chat, or use the *Plan mode* box of the console chat.
+
+While it is on, tools that only read run as usual, so the plan is made from real data. Every other call, and every tool Qlawkus does not know the class of, is written down as a step and not run. At the end of the turn you get the numbered steps. A step whose arguments seem to depend on an earlier one is marked `[may differ at run time]`.
+
+[cols="1,3",options="header"]
+|===
+|Command |What it does
+
+|`/plan approve`
+|Runs the steps in order, without calling the model. Each one still goes through the permission matrix and the guards: a denied step or a failure stops the rest, and a step that needs its own approval opens its card and stops there. The answer says what ran and what did not.
+
+|`/plan discard`
+|Drops the plan. Nothing runs.
+
+|`/plan status`
+|Shows the plan again.
+
+|`/plan off`
+|Turns plan mode off. A plan that is waiting stays until you approve or discard it.
+|===
+
+* An approval counts only for the plan you last saw. If the agent added a step after that, nothing runs and you get the new plan. A long plan is shortened line by line, and never leaves a step out.
+* The agent is told which steps ran, but not what they returned, because that text can come from someone else.
+* A plan waits for `qlawkus.agent.plan.expiry` (30 minutes) and holds up to `qlawkus.agent.plan.max-steps` (30) steps.
+* Scheduled tasks, routines, the heartbeat and crews are not planned, even when they run in the same conversation.
+* A restart keeps the switch and forgets the steps, so it never runs anything by itself.
+
+A script can use `GET`, `PUT` (on) and `DELETE` (off) on `/api/admin/plan/{conversation}`, and `POST /api/admin/plan/{conversation}/approve?version=...` with the `version` that `GET` returned. Another version is answered `409`.
+
 == After reading content from outside
 
 A web page, an email or a shared file can contain text that asks the agent to read something private and send it on. The agent is told that such text is data, but a model can still obey it. So once it has read something another person wrote, a call that can take data out waits for you, whatever the permission matrix allows.

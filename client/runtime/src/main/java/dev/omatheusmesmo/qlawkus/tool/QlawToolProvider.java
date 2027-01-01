@@ -37,12 +37,13 @@ import dev.omatheusmesmo.qlawkus.approval.ApprovedToolExecutors;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
+import dev.omatheusmesmo.qlawkus.plan.PlanToolExecutors;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
 import io.quarkus.arc.ClientProxy;
 import io.quarkus.logging.Log;
 
 @ApplicationScoped
-public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
+public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors, PlanToolExecutors {
 
     /** The tools of each bean class, read by reflection once: the catalog is built again on every round of a turn. */
     private static final ClassValue<List<DeclaredTool>> DECLARED = new ClassValue<>() {
@@ -260,6 +261,35 @@ public class QlawToolProvider implements ToolProvider, ApprovedToolExecutors {
     @Override
     public Optional<ToolExecutor> unguardedExecutor(String toolName) {
         return extensionExecutor(toolName).or(() -> contributedExecutor(toolName));
+    }
+
+    @Override
+    public Optional<ToolExecutor> guardedExecutor(String toolName) {
+        return extensionGuardedExecutor(toolName).or(() -> contributedGuardedExecutor(toolName));
+    }
+
+    private Optional<ToolExecutor> extensionGuardedExecutor(String toolName) {
+        if (extensionTools.isUnsatisfied()) {
+            return Optional.empty();
+        }
+        for (Object proxy : extensionTools) {
+            Object tool = ClientProxy.unwrap(proxy);
+            Class<?> beanClass = resolveBeanClass(tool);
+            for (DeclaredTool declared : DECLARED.get(beanClass)) {
+                if (declared.name().equals(toolName)) {
+                    QlawTool declaration = beanClass.getAnnotation(QlawTool.class);
+                    boolean capture = declaration == null || declaration.capturePayload();
+                    ToolExecutor invoker = executors.withoutRereads(tool, toolName,
+                            new DefaultToolExecutor(tool, declared.method()));
+                    return Optional.of(executors.guarded(toolName, invoker, capture));
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    private Optional<ToolExecutor> contributedGuardedExecutor(String toolName) {
+        return contributedExecutor(toolName).map(executor -> executors.guarded(toolName, executor, false));
     }
 
     private Optional<ToolExecutor> extensionExecutor(String toolName) {

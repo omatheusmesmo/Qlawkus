@@ -43,6 +43,9 @@ import tools.jackson.databind.json.JsonMapper;
 @ApplicationScoped
 public class TaskLedgers {
 
+    /** How the result of a call that was held for the owner, planned or refused starts. */
+    private static final String NOT_RUN = "Not run: ";
+
     /**
      * The ledger configuration, as a value the unit tests can build without the config.
      */
@@ -148,6 +151,8 @@ public class TaskLedgers {
         if (settings.readTools().contains(name)) {
             text(arguments, "path").ifPresent(path -> ledger.read(
                     new TaskLedger.FileRead(field(path), textHash.orElseGet(() -> TaskLedger.hash(result)), step)));
+        } else if (result != null && result.startsWith(NOT_RUN)) {
+            Log.debugf("Call of %s only counted as a step: it was held or refused", name);
         } else if (settings.editTools().contains(name)) {
             text(arguments, "path").ifPresent(path -> ledger.edited(new TaskLedger.FileEdit(field(path), step)));
         } else if (settings.commandTools().contains(name)) {

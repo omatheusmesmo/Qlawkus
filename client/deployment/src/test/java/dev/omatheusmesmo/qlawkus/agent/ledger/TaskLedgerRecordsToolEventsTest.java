@@ -52,6 +52,21 @@ class TaskLedgerRecordsToolEventsTest {
     }
 
     @Test
+    void aCallThatWasHeldOrPlannedIsNotRecordedAsDone() {
+        ledgers.record(CONVERSATION, call("readFile", "{\"path\":\"a.txt\"}"), "a", false);
+        ledgers.record(CONVERSATION, call("editFile", "{\"path\":\"a.txt\"}"),
+                "Not run: plan mode is on. Recorded as step 1 (editFile) in the pending plan.", false);
+        ledgers.record(CONVERSATION, call("runCommand", "{\"command\":\"mvn test\"}"),
+                "Not run: the tool runCommand needs owner approval.", false);
+
+        TaskLedger.Snapshot ledger = ledgers.snapshot(CONVERSATION).orElseThrow();
+
+        assertEquals(List.of(), ledger.filesEdited());
+        assertEquals(List.of(), ledger.commands());
+        assertTrue(ledger.lastVerification().isEmpty());
+    }
+
+    @Test
     void onlyAPassingRunOfTheSameKindClearsTheFailure() {
         ledgers.record(CONVERSATION, call("runCommand", "{\"command\":\"cd core && mvn verify\"}"),
                 new CommandResult("BUILD FAILURE\n", "", 1, 10, false).toString(), false);

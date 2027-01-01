@@ -18,6 +18,8 @@ import dev.omatheusmesmo.qlawkus.guard.canary.CanaryToolExecutor;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.MeteredToolExecutor;
 import dev.omatheusmesmo.qlawkus.permission.TemporaryGrantCoverage;
+import dev.omatheusmesmo.qlawkus.plan.PlanMode;
+import dev.omatheusmesmo.qlawkus.plan.PlanToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.QuarantineToolExecutor;
 import dev.omatheusmesmo.qlawkus.tool.quarantine.ToolQuarantine;
 import dev.omatheusmesmo.qlawkus.tool.reread.RereadGuard;
@@ -29,7 +31,7 @@ import io.opentelemetry.api.trace.Tracer;
 
 /**
  * Puts the rules every tool call goes through around the executor of a tool:
- * {@code Traced(Metered(ContextBridging(Veto(Canary(BoundaryNotes(ApprovalGate(Quarantine(Default))))))))}.
+ * {@code Traced(Metered(ContextBridging(Veto(Canary(BoundaryNotes(Plan(ApprovalGate(Quarantine(Default)))))))))}.
  *
  * <p>
  * The veto refuses every call of a conversation whose work is over (a cancelled crew worker), before the gate can queue
@@ -64,14 +66,16 @@ public class GuardedToolExecutors {
     private final Instance<Tracer> tracer;
     private final CanaryAlarm canary;
     private final ToolSuccesses successes;
+    private final PlanMode planMode;
 
     @Inject
     public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
             ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
             TemporaryGrantCoverage grants, CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
             Instance<BoundaryNotes> notes, Instance<Tracer> tracer,
-            CanaryAlarm canary, ToolSuccesses successes) {
+            CanaryAlarm canary, ToolSuccesses successes, PlanMode planMode) {
         this.successes = successes;
+        this.planMode = planMode;
         this.grants = grants;
         this.meters = meters;
         this.streamedTools = streamedTools;
@@ -88,12 +92,21 @@ public class GuardedToolExecutors {
         this.canary = canary;
     }
 
+    public GuardedToolExecutors(AgentMeters meters, StreamedToolContext streamedTools, SecretRedactor redactor,
+            ToolQuarantine quarantine, RereadGuard rereads, ApprovalGate approvals, ApprovalPolicy approvalPolicy,
+            TemporaryGrantCoverage grants, CallHolds holds, AgentDeliveryContext delivery, Instance<ToolCallVeto> vetoes,
+            Instance<BoundaryNotes> notes, Instance<Tracer> tracer,
+            CanaryAlarm canary, ToolSuccesses successes) {
+        this(meters, streamedTools, redactor, quarantine, rereads, approvals, approvalPolicy, grants, holds, delivery,
+                vetoes, notes, tracer, canary, successes, null);
+    }
+
     /**
      * The executor the model's calls go to. The arguments and the result reach the trace only when
      * {@code capturePayload} and the switches of the tracing extension both allow it.
      */
     ToolExecutor guarded(String name, ToolExecutor invoker, boolean capturePayload) {
-        ToolExecutor noted = wrapNotes(gated(name, invoker));
+        ToolExecutor noted = wrapNotes(plan(name, gated(name, invoker)));
         ToolExecutor bridged = new ContextBridgingToolExecutor(
                 new VetoableToolExecutor(new CanaryToolExecutor(name, noted, canary), vetoes, delivery),
                 streamedTools);
@@ -109,6 +122,10 @@ public class GuardedToolExecutors {
         return rereads != null && rereads.enabled() && tool instanceof FileTool && name.equals(FileTool.READ_FILE)
                 ? new RereadGuardToolExecutor(invoker, rereads)
                 : invoker;
+    }
+
+    private ToolExecutor plan(String name, ToolExecutor delegate) {
+        return planMode == null ? delegate : new PlanToolExecutor(name, delegate, planMode);
     }
 
     private ToolExecutor gated(String name, ToolExecutor invoker) {
