@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.model;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 
@@ -83,6 +84,14 @@ public interface ModelFallbackConfig {
      */
     @WithDefault("false")
     boolean secondaryEnabled();
+
+    /**
+     * Model tiers a chat request may name. {@code primary}, {@code secondary} and {@code fallback} pin that
+     * model for the turn. A name that is not in this list is refused. The default chain is used when the
+     * request names none.
+     */
+    @WithDefault("primary,secondary,fallback")
+    List<String> chatTiers();
 
     /**
      * When readiness treats a permanent answer from the primary provider as unable to serve.

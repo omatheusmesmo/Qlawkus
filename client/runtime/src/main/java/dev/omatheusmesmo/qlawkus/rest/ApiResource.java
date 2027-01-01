@@ -12,6 +12,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
@@ -45,7 +46,10 @@ import dev.omatheusmesmo.qlawkus.attachment.AttachmentRejected;
 import dev.omatheusmesmo.qlawkus.attachment.ChatAttachment;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.dto.ChatRequest;
+import dev.omatheusmesmo.qlawkus.model.ChatTierRejected;
+import dev.omatheusmesmo.qlawkus.model.ChatTiers;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
+import dev.omatheusmesmo.qlawkus.model.TierPin;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionOrigin;
 import dev.omatheusmesmo.qlawkus.session.SessionRequest;
@@ -93,12 +97,13 @@ public class ApiResource {
     private final TaskStatusService taskStatus;
     private final VerificationNotice verificationNotice;
     private final ConversationTurnGate gate;
+    private final ChatTiers chatTiers;
 
     @Inject
     public ApiResource(AgentService agentService, AgentStream agentStream, TurnRegistry turnRegistry, SessionResolver sessions,
             PreModelHandlers preModelHandlers, Instance<AttachmentChat> attachmentChat, AgentDeliveryContext delivery,
             SecurityIdentity identity, ObjectMapper json, ConversationLifecycle lifecycle, TaskStatusService taskStatus,
-            VerificationNotice verificationNotice, ConversationTurnGate gate) {
+            VerificationNotice verificationNotice, ConversationTurnGate gate, ChatTiers chatTiers) {
         this.agentService = agentService;
         this.agentStream = agentStream;
         this.turnRegistry = turnRegistry;
@@ -112,6 +117,14 @@ public class ApiResource {
         this.taskStatus = taskStatus;
         this.verificationNotice = verificationNotice;
         this.gate = gate;
+        this.chatTiers = chatTiers;
+    }
+
+    @GET
+    @Path("/chat/tiers")
+    @Produces(MediaType.APPLICATION_JSON)
+    public Map<String, List<String>> chatTiers() {
+        return Map.of("tiers", chatTiers.permitted());
     }
 
     @POST
@@ -119,6 +132,7 @@ public class ApiResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.TEXT_PLAIN)
     public String chatSync(@Valid ChatRequest request) {
+        Optional<String> tier = chatTiers.accept(request.tier());
         ResolvedSession resolved = resolveSession(request);
         String conversation = resolved.id();
         if (preModelHandlers.claims(request.message())) {
@@ -134,16 +148,18 @@ public class ApiResource {
         AgentDeliveryContext.Snapshot previous = delivery.snapshot();
         delivery.restore(restOrigin(conversation));
         try {
-            return gate.exclusively(conversation, () -> syncTurn(conversation, request.message()));
+            return gate.exclusively(conversation, () -> syncTurn(conversation, request.message(), tier));
         } finally {
             delivery.restore(previous);
         }
     }
 
-    private String syncTurn(String conversation, String message) {
+    private String syncTurn(String conversation, String message, Optional<String> tier) {
         lifecycle.beforeTurn(conversation);
         try {
-            return verificationNotice.append(conversation, agentService.chatSync(conversation, message));
+            return verificationNotice.append(conversation,
+                    tier.map(name -> agentService.chatSync(conversation, message, TierPin.to(name)))
+                            .orElseGet(() -> agentService.chatSync(conversation, message)));
         } catch (RuntimeException e) {
             if (!ConversationId.isCrew(conversation)) {
                 Optional<String> reply = ModelProblems.ownerReply(conversation, e);
@@ -162,6 +178,7 @@ public class ApiResource {
     @Consumes(MediaType.APPLICATION_JSON)
     @Produces(MediaType.SERVER_SENT_EVENTS)
     public Multi<OutboundSseEvent> chat(@Valid ChatRequest request, @Context Sse sse) {
+        Optional<String> tier = chatTiers.accept(request.tier());
         ResolvedSession resolved = resolveSession(request);
         if (preModelHandlers.claims(request.message())) {
             AgentDeliveryContext.Snapshot origin = restOrigin(resolved.id());
@@ -184,7 +201,7 @@ public class ApiResource {
         }
         String turnId = TurnId.next();
         Multi<OutboundSseEvent> reply = agentStream.stream(conversation, request.message(),
-                restOrigin(conversation), turnId)
+                restOrigin(conversation), turnId, tier)
                 .runSubscriptionOn(Infrastructure.getDefaultWorkerPool())
                 .onItem().transformToIterable(event -> frame(event, mode, sse));
         return turnRegistry.track(turnId, Multi.createBy().concatenating().streams(
@@ -247,6 +264,14 @@ public class ApiResource {
                 Multi.createFrom().item(sessionEvent(sse, resolved)),
                 Multi.createFrom().items(plain(sse, reply), named(sse, DONE,
                         doneNode(new AgentEvent.Done(null, null, 0, 0, List.of())))));
+    }
+
+    @ServerExceptionMapper
+    public Response chatTierRejected(ChatTierRejected failure) {
+        return Response.status(failure.status())
+                .type(MediaType.APPLICATION_JSON)
+                .entity(Map.of("error", failure.getMessage()))
+                .build();
     }
 
     @ServerExceptionMapper

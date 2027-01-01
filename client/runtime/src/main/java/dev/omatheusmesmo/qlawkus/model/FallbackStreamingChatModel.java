@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.model;
 
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -91,6 +92,11 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
     public void doChat(ChatRequest request, StreamingChatResponseHandler handler) {
         AtomicBoolean partialSent = new AtomicBoolean(false);
         try {
+            Optional<String> chosen = TierPin.of(request);
+            if (chosen.isPresent()) {
+                pinnedCall(TierPin.removed(request, defaultRequestParameters()), handler, partialSent, chosen.get());
+                return;
+            }
             if (!config.fallbackEnabled()) {
                 guard.callPrimaryOnly(
                         () -> runBridged(delegate, windows.forPrimary(request), handler, partialSent, ServedTier.PRIMARY));
@@ -108,6 +114,32 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
             // else: runBridged already forwarded onError to handler before resolving the future
             // normally, precisely so the guard would not see a failure and retry into it.
         }
+    }
+
+    /**
+     * A turn pinned to one tier gets that tier and no other: a failure is the turn's failure, not a switch to
+     * the next tier, because the owner chose the model.
+     */
+    private ChatResponse pinnedCall(ChatRequest request, StreamingChatResponseHandler handler,
+            AtomicBoolean partialSent, String tier) {
+        return switch (tier) {
+            case ServedTier.PRIMARY -> guard.callPrimaryOnly(
+                    () -> runBridged(delegate, windows.forPrimary(request), handler, partialSent, ServedTier.PRIMARY));
+            case ServedTier.SECONDARY -> {
+                if (!config.secondaryEnabled()) {
+                    throw new IllegalStateException("The secondary model tier is not configured.");
+                }
+                yield secondaryGuard.call(
+                        () -> runBridged(secondary, windows.forSecondary(request), handler, partialSent,
+                                ServedTier.SECONDARY),
+                        () -> {
+                            throw new IllegalStateException(
+                                    "The pinned secondary model tier failed and does not fall back.");
+                        });
+            }
+            case ServedTier.FALLBACK -> ollama(request, handler, partialSent);
+            default -> throw new IllegalArgumentException("Unknown model tier: " + tier);
+        };
     }
 
     private ChatResponse afterPrimary(ChatRequest request, StreamingChatResponseHandler handler,
