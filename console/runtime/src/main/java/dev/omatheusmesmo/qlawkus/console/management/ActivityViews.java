@@ -23,6 +23,7 @@ final class ActivityViews {
 
     private static final String APPROVAL_ANCHOR = "/console/approvals#approval-";
     private static final String CREW_PATH = "/console/crews/";
+    private static final String MANUAL_PREFIX = "manual-";
     private static final long WINDOW_PADDING_MILLIS = 2_000L;
 
     private static final Set<String> OK_OUTCOMES = Set.of(
@@ -123,10 +124,13 @@ final class ActivityViews {
     }
 
     private static String outcomeTone(String outcome) {
-        if (OK_OUTCOMES.contains(outcome)) {
+        String base = outcome != null && outcome.startsWith(MANUAL_PREFIX)
+                ? outcome.substring(MANUAL_PREFIX.length())
+                : outcome;
+        if (OK_OUTCOMES.contains(base)) {
             return "ok";
         }
-        if (ERR_OUTCOMES.contains(outcome)) {
+        if (ERR_OUTCOMES.contains(base)) {
             return "err";
         }
         return "";

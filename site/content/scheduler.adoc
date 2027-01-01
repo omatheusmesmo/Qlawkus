@@ -10,7 +10,7 @@ To choose between a scheduled task, a background crew and a blocking specialist 
 
 Agent-created tasks are kept apart from the application's own background jobs (memory review, curation, consolidation, skill lifecycle). Each task is a job of the Quarkus scheduler registered under an id that starts with `qlawkus-task-`, so cancelling a task can never touch one of those jobs.
 
-The authenticated Schedule page at `/console/schedule` lists the same agent-scheduled tasks with their next run, status and destination. Cancelling from the page uses the same scheduler registry as `cancelScheduledTask`.
+The authenticated Schedule page at `/console/schedule` lists the same agent-scheduled tasks with their next run, status and destination. *Run now* runs an active or paused task once immediately, and cancelling from the page uses the same scheduler registry as `cancelScheduledTask`.
 
 == Templates
 
@@ -332,6 +332,26 @@ curl -u qlawkus:PASSWORD -X POST localhost:8742/api/admin/scheduled-tasks/<task-
 The agent can tell you that a task is paused, but it has no tool to resume it. A task that starts a crew counts as failed only when the crew could not be started: how the crew ends is on its own page. A task whose replies stay in the conversation, because no chat is known, has no chat for the notice either.
 
 One-time tasks run at most once, and the heartbeat and the routines have settings of their own, so these limits do not apply to them.
+
+[#run-now]
+=== Run a task now
+
+To test a task without waiting for its time, use *Run now* on `/console/schedule` or call:
+
+[source,shell]
+----
+curl -u qlawkus:PASSWORD -X POST localhost:8742/api/admin/scheduled-tasks/<task-id>/run
+----
+
+It is a real run: the same prompt, conversation and destination, so the reply is sent as always. It leaves the task as it was:
+
+* The next time does not change, and a one-time task stays listed and still runs at its time.
+* The run does not count for the daily limit, and a failure does not count toward the pause.
+* It runs even when the task or all autonomous work is paused, because you asked for it.
+
+The answer comes when the run ends. `200` carries `outcome` (`QUEUED`, `KEPT`, `NO_REPLY` or `SKIPPED`) and a `message`. An unknown id is answered `404`, a missed, invalid or already running task `409`, a run stopped by the xref:operations.adoc#spend-limits[spending limit] `429`, and a failed run `500`, each with an `error`.
+
+The activity log shows the outcome with `manual-` in front, such as `manual-queued`.
 
 === Readiness
 

@@ -70,6 +70,8 @@ public class DebugHistoryRecorder {
             detail.put("acceptedParts", event.acceptedParts());
         if (event.totalParts() != null)
             detail.put("totalParts", event.totalParts());
+        if (event.manual())
+            detail.put("manual", true);
         journal.enqueue(new DebugEntry(0, Instant.now(), "task", event.runId(), null, traceId(), event.taskId(),
                 null, bounded(event.provider()), null, event.stage().name(), detail, null));
     }
