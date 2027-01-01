@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -206,6 +207,28 @@ class HeartbeatServiceTest {
     }
 
     @Test
+    void aPausedBeatIsSkippedWithoutSpendingTheBudgetAndOneBeatFollowsTheResume() {
+        var fixture = new Fixture();
+        var heartbeat = fixture.service();
+        heartbeat.configure(new HeartbeatSettings(true, 1, "Watch the logs.", "discord"));
+        fixture.paused.set(true);
+
+        fixture.minute(heartbeat);
+        fixture.minute(heartbeat);
+
+        assertEquals(0, fixture.turnCalls.get());
+        assertEquals(24, heartbeat.status().remainingDailyRuns());
+        assertNull(heartbeat.status().lastRun());
+        assertEquals(fixture.clock.instant().plus(Duration.ofMinutes(1)), heartbeat.status().nextRun());
+
+        fixture.paused.set(false);
+        heartbeat.tick();
+        assertEquals(0, fixture.turnCalls.get());
+        fixture.minute(heartbeat);
+        assertEquals(1, fixture.turnCalls.get());
+    }
+
+    @Test
     void failedDeliveryBacksOffAndDoesNotReplayAnUncertainSend() {
         var fixture = new Fixture();
         fixture.reply.set(() -> "Error spike in the scheduler.");
@@ -353,6 +376,7 @@ class HeartbeatServiceTest {
         final List<TaskDestination> destinations = new ArrayList<>();
         final AtomicReference<Supplier<String>> reply = new AtomicReference<>(() -> "HEARTBEAT_OK");
         final AtomicReference<HeartbeatObservations> observed = new AtomicReference<>(new HeartbeatObservations(3, 2, true));
+        final AtomicBoolean paused = new AtomicBoolean();
         int dailyRuns = 24;
         HeartbeatUnattended unattended = HeartbeatUnattended.MATRIX;
         Executor executor = Runnable::run;
@@ -368,7 +392,7 @@ class HeartbeatServiceTest {
                         beforeTurn.run();
                         return reply.get().get();
                     }, clock, executor, new AgentMeters(meters), ignored -> {
-                    }, ActivityLog.NOOP, alarm);
+                    }, ActivityLog.NOOP, alarm, paused::get);
         }
 
         void minute(HeartbeatService service) {

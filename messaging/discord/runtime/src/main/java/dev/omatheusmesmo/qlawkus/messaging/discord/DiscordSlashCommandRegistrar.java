@@ -8,6 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import dev.omatheusmesmo.qlawkus.messaging.DeliveryProblems;
 import discord4j.core.GatewayDiscordClient;
 import discord4j.core.object.command.ApplicationCommandOption;
+import discord4j.discordjson.json.ApplicationCommandOptionChoiceData;
 import discord4j.discordjson.json.ApplicationCommandOptionData;
 import discord4j.discordjson.json.ApplicationCommandRequest;
 import io.quarkus.logging.Log;
@@ -147,7 +148,8 @@ public class DiscordSlashCommandRegistrar {
                         .build())
                 .build();
         return List.of(qlawkus, decisionCommand("approve", "Approve a pending request"),
-                decisionCommand("deny", "Deny a pending request"), crewCommand(), note, resetCommand());
+                decisionCommand("deny", "Deny a pending request"), crewCommand(), note, resetCommand(),
+                pauseCommand());
     }
 
     private static ApplicationCommandRequest decisionCommand(String name, String description) {
@@ -169,6 +171,25 @@ public class DiscordSlashCommandRegistrar {
                 .name("reset")
                 .description("Clear this conversation's context and start fresh")
                 .build();
+    }
+
+    private static ApplicationCommandRequest pauseCommand() {
+        return ApplicationCommandRequest.builder()
+                .name("pause")
+                .description("Pause everything the agent starts by itself")
+                .addOption(ApplicationCommandOptionData.builder()
+                        .name("action")
+                        .description("Leave it out to pause")
+                        .type(ApplicationCommandOption.Type.STRING.getValue())
+                        .required(false)
+                        .addChoice(choice("off"))
+                        .addChoice(choice("status"))
+                        .build())
+                .build();
+    }
+
+    private static ApplicationCommandOptionChoiceData choice(String value) {
+        return ApplicationCommandOptionChoiceData.builder().name(value).value(value).build();
     }
 
     private static ApplicationCommandOptionData simpleSubcommand(String name, String description) {

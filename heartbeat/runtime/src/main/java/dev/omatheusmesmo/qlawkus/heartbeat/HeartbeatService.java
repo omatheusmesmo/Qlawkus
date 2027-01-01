@@ -36,6 +36,8 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -68,6 +70,7 @@ public class HeartbeatService {
     private final Consumer<HeartbeatSettings> settingsValidator;
     private final ActivityLog activityLog;
     private final HeartbeatAlarm alarm;
+    private final AutonomyGate autonomy;
     private final AtomicBoolean running = new AtomicBoolean();
 
     private volatile HeartbeatState state;
@@ -77,16 +80,18 @@ public class HeartbeatService {
     HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
             Instance<OwnerNoticeDelivery> noticeDelivery, HeartbeatObservationSource observations,
             AgentHeartbeatTurn turn, @VirtualThreads ExecutorService executor, AgentMeters meters,
-            HeartbeatSettingsValidator settingsValidator, ActivityLog activityLog, HeartbeatAlarm alarm) {
+            HeartbeatSettingsValidator settingsValidator, ActivityLog activityLog, HeartbeatAlarm alarm,
+            AutonomyGate autonomy) {
         this(config, store, chats, () -> noticeDelivery.isResolvable() ? noticeDelivery.get() : null,
                 observations::read, turn, Clock.systemUTC(), executor, meters, settingsValidator::validate,
-                activityLog, alarm);
+                activityLog, alarm, autonomy);
     }
 
     HeartbeatService(HeartbeatConfig config, HeartbeatStateFile store, OwnerChatDirectory chats,
             Supplier<OwnerNoticeDelivery> noticeDelivery, Supplier<HeartbeatObservations> observations,
             HeartbeatTurn turn, Clock clock, Executor executor, AgentMeters meters,
-            Consumer<HeartbeatSettings> settingsValidator, ActivityLog activityLog, HeartbeatAlarm alarm) {
+            Consumer<HeartbeatSettings> settingsValidator, ActivityLog activityLog, HeartbeatAlarm alarm,
+            AutonomyGate autonomy) {
         this.config = config;
         this.store = store;
         this.chats = chats;
@@ -99,6 +104,7 @@ public class HeartbeatService {
         this.settingsValidator = settingsValidator;
         this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
         this.alarm = alarm;
+        this.autonomy = autonomy;
         state = initialState();
     }
 
@@ -287,6 +293,12 @@ public class HeartbeatService {
         HeartbeatState current = state;
         Instant now = clock.instant();
         if (!due(current, now) || (current.lastRun() != null && current.lastRun().outcome() == Outcome.RUNNING)) {
+            return null;
+        }
+        if (autonomy.holds(AutonomySource.HEARTBEAT)) {
+            save(new HeartbeatState(current.settings(), current.boundChat(), current.revision(),
+                    nextScheduled(now, current.settings()), current.day(), current.usedRuns(), current.failures(),
+                    current.lastRun(), current.notices()));
             return null;
         }
         int used = usedToday(current, now);

@@ -34,7 +34,7 @@ class DiscordSlashCommandRegistrarTest {
         List<String> names = DiscordSlashCommandRegistrar.commands().stream()
                 .map(ApplicationCommandRequest::name).toList();
 
-        assertEquals(List.of("qlawkus", "approve", "deny", "crew", "note", "reset"), names);
+        assertEquals(List.of("qlawkus", "approve", "deny", "crew", "note", "reset", "pause"), names);
     }
 
     @Test
@@ -97,8 +97,8 @@ class DiscordSlashCommandRegistrarTest {
         registrar.register(gatewayWith(service), "1", Optional.of("2"));
 
         ArgumentCaptor<ApplicationCommandRequest> sent = ArgumentCaptor.forClass(ApplicationCommandRequest.class);
-        verify(service, times(6)).createGuildApplicationCommand(eq(1L), eq(2L), sent.capture());
-        assertEquals(List.of("qlawkus", "approve", "deny", "crew", "note", "reset"),
+        verify(service, times(7)).createGuildApplicationCommand(eq(1L), eq(2L), sent.capture());
+        assertEquals(List.of("qlawkus", "approve", "deny", "crew", "note", "reset", "pause"),
                 sent.getAllValues().stream().map(ApplicationCommandRequest::name).toList());
     }
 
@@ -111,8 +111,8 @@ class DiscordSlashCommandRegistrarTest {
         registrar.register(gatewayWith(service), "1", Optional.empty());
 
         ArgumentCaptor<ApplicationCommandRequest> sent = ArgumentCaptor.forClass(ApplicationCommandRequest.class);
-        verify(service, times(6)).createGlobalApplicationCommand(eq(1L), sent.capture());
-        assertEquals(List.of("qlawkus", "approve", "deny", "crew", "note", "reset"),
+        verify(service, times(7)).createGlobalApplicationCommand(eq(1L), sent.capture());
+        assertEquals(List.of("qlawkus", "approve", "deny", "crew", "note", "reset", "pause"),
                 sent.getAllValues().stream().map(ApplicationCommandRequest::name).toList());
     }
 

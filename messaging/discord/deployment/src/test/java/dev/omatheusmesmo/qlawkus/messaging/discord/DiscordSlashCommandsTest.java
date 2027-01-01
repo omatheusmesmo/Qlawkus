@@ -132,6 +132,21 @@ class DiscordSlashCommandsTest {
     }
 
     @Test
+    void pauseIsThePlainMessageWithTheActionWhenThereIsOne() {
+        when(auth.mayCommand(any())).thenReturn(true);
+
+        assertEquals("/pause", commands.pause("", "9", "7").command().text());
+        assertEquals("/pause off", commands.pause("off", "9", "7").command().text());
+    }
+
+    @Test
+    void pauseFromAUserOutsideTheAllowlistIsRejected() {
+        when(auth.mayCommand(any())).thenReturn(false);
+
+        assertEquals(DiscordApprovalButtons.Outcome.REJECT, commands.pause("off", "9", "666").outcome());
+    }
+
+    @Test
     void resetFromAUserOutsideTheAllowlistIsRejected() {
         when(auth.mayCommand(any())).thenReturn(false);
 

@@ -29,6 +29,8 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.JobLog;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
@@ -60,6 +62,10 @@ import io.quarkus.scheduler.Trigger;
  * for whichever messaging channel the destination names. A one-time task removes its record before the
  * model is called, so a run that fails still leaves nothing scheduled. Delivery is best effort: a reply
  * that was not sent when the process died is not sent again.
+ *
+ * <p>
+ * While {@link AutonomyGate} is paused a task that comes due does not run. A recurring one waits for its next time, and a
+ * one-time task becomes {@link TaskStatus#MISSED}, as if the agent had been down.
  */
 @ApplicationScoped
 public class DynamicTaskScheduler {
@@ -90,6 +96,7 @@ public class DynamicTaskScheduler {
     private final TaskAudit audit;
     private final ActivityLog activityLog;
     private final Supplier<ScheduledCrewStarter> crewStarter;
+    private final AutonomyGate autonomy;
     private final ZoneId zone;
     private final Map<String, ScheduledTask> tasks = new ConcurrentHashMap<>();
     private final Map<String, String> activeCrewIds = new ConcurrentHashMap<>();
@@ -115,7 +122,7 @@ public class DynamicTaskScheduler {
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
             ScheduledCrewStarter crewStarter) {
         this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
-                () -> crewStarter, new ConversationTurnGate());
+                () -> crewStarter, new ConversationTurnGate(), AutonomyGate.OPEN);
     }
 
     @Inject
@@ -123,16 +130,17 @@ public class DynamicTaskScheduler {
             AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
-            Instance<ScheduledCrewStarter> crewStarters, ConversationTurnGate gate) {
+            Instance<ScheduledCrewStarter> crewStarters, ConversationTurnGate gate, AutonomyGate autonomy) {
         this(scheduler, agentRunner, lifecycle, delivery, resultEvent, failedEvent, config, store, audit, activityLog,
-                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null, gate);
+                () -> crewStarters != null && crewStarters.isResolvable() ? crewStarters.get() : null, gate,
+                autonomy);
     }
 
     private DynamicTaskScheduler(Scheduler scheduler, AgentRunner agentRunner, ConversationLifecycle lifecycle,
             AgentDeliveryContext delivery,
             Event<WorkflowResultReadyEvent> resultEvent, Event<ScheduledTaskFailedEvent> failedEvent,
             AgentConfig config, ScheduledTaskStore store, TaskAudit audit, ActivityLog activityLog,
-            Supplier<ScheduledCrewStarter> crewStarter, ConversationTurnGate gate) {
+            Supplier<ScheduledCrewStarter> crewStarter, ConversationTurnGate gate, AutonomyGate autonomy) {
         this.scheduler = scheduler;
         this.agentRunner = agentRunner;
         this.lifecycle = lifecycle;
@@ -144,6 +152,7 @@ public class DynamicTaskScheduler {
         this.activityLog = activityLog == null ? ActivityLog.NOOP : activityLog;
         this.crewStarter = crewStarter;
         this.gate = gate;
+        this.autonomy = autonomy;
         this.zone = ZoneId.of(config.timezone());
     }
 
@@ -235,6 +244,12 @@ public class DynamicTaskScheduler {
         ScheduledTask task = tasks.get(id);
         if (task == null || task.status() != TaskStatus.ACTIVE) {
             Log.debugf("Agent task %s is not due to run, nothing to do", id);
+            return null;
+        }
+        if (autonomy.holds(AutonomySource.SCHEDULED_TASK)) {
+            if (task.oneShot()) {
+                miss(task);
+            }
             return null;
         }
         if (task.oneShot()) {
@@ -437,6 +452,15 @@ public class DynamicTaskScheduler {
     private Instant nextFire(String id) {
         Trigger trigger = scheduler.getScheduledJob(id);
         return trigger == null ? null : trigger.getNextFireTime();
+    }
+
+    private void miss(ScheduledTask task) {
+        ScheduledTask missed = task.withStatus(TaskStatus.MISSED);
+        tasks.put(task.id(), missed);
+        unschedule(task.id());
+        recordStatus(missed);
+        record(missed, null, Stage.MISSED, null, null);
+        Log.infof("Agent task %s was due while autonomous work was paused and was not run", task.id());
     }
 
     private void retire(String id) {

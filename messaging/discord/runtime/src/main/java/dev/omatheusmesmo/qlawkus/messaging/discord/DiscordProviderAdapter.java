@@ -447,6 +447,9 @@ public class DiscordProviderAdapter implements MessagingProvider {
             case "reset" -> handleResetCommand(event)
                     .subscribe(__ -> {
                     }, err -> Log.errorf(err, "Discord: reset command failed"));
+            case "pause" -> handlePauseCommand(event)
+                    .subscribe(__ -> {
+                    }, err -> Log.errorf(err, "Discord: pause command failed"));
             default -> {
             }
         }
@@ -458,10 +461,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
      * button press, so the allowlist and the compare-and-set stay the only gate. The confirmation is private.
      */
     Mono<Void> handleDecisionCommand(ChatInputInteractionEvent event, String verb) {
-        String id = event.getOption("id")
-                .flatMap(ApplicationCommandInteractionOption::getValue)
-                .map(ApplicationCommandInteractionOptionValue::asString)
-                .orElse("");
+        String id = textOption(event, "id");
         String userId = event.getInteraction().getUser().getId().asString();
         String channelId = event.getInteraction().getChannelId().asString();
         DiscordApprovalButtons.Press press = slashCommands.decision(verb, id, channelId, userId);
@@ -496,21 +496,9 @@ public class DiscordProviderAdapter implements MessagingProvider {
      * it, so the coordinator can forward the note when {@code noteToCrew} is available (#700).
      */
     Mono<Void> handleNoteCommand(ChatInputInteractionEvent event) {
-        String crew = event.getOption("crew")
-                .flatMap(ApplicationCommandInteractionOption::getValue)
-                .map(ApplicationCommandInteractionOptionValue::asString)
-                .orElse("")
-                .strip();
-        String worker = event.getOption("worker")
-                .flatMap(ApplicationCommandInteractionOption::getValue)
-                .map(ApplicationCommandInteractionOptionValue::asString)
-                .orElse("")
-                .strip();
-        String text = event.getOption("text")
-                .flatMap(ApplicationCommandInteractionOption::getValue)
-                .map(ApplicationCommandInteractionOptionValue::asString)
-                .orElse("")
-                .strip();
+        String crew = textOption(event, "crew");
+        String worker = textOption(event, "worker");
+        String text = textOption(event, "text");
         String userId = event.getInteraction().getUser().getId().asString();
         String channelId = event.getInteraction().getChannelId().asString();
         DiscordApprovalButtons.Press press = slashCommands.note(crew, worker, text, channelId, userId);
@@ -548,6 +536,21 @@ public class DiscordProviderAdapter implements MessagingProvider {
             return replyPrivately(event, "Not authorized.");
         }
         return runPrivately(event, press.command(), "Sent /reset.");
+    }
+
+    /**
+     * Handles {@code /pause}: becomes the plain message from the user who typed it, which is answered without the
+     * model by pausing or resuming autonomous work.
+     */
+    Mono<Void> handlePauseCommand(ChatInputInteractionEvent event) {
+        String userId = event.getInteraction().getUser().getId().asString();
+        String channelId = event.getInteraction().getChannelId().asString();
+        DiscordApprovalButtons.Press press = slashCommands.pause(textOption(event, "action"), channelId, userId);
+        if (press.outcome() != DiscordApprovalButtons.Outcome.DECIDE) {
+            Log.warnf("Discord: /pause rejected userId=%s reason=allowlist", userId);
+            return replyPrivately(event, "Not authorized.");
+        }
+        return runPrivately(event, press.command(), "Sent " + press.command().text() + ".");
     }
 
     boolean isGuildChannel(String channelId) {
@@ -629,6 +632,14 @@ public class DiscordProviderAdapter implements MessagingProvider {
             command = sessionThreads.mapThreadMessage(gateway, command, channelId);
         }
         return runPrivately(event, command, "Sent /" + sub + ".");
+    }
+
+    private static String textOption(ChatInputInteractionEvent event, String name) {
+        return event.getOption(name)
+                .flatMap(ApplicationCommandInteractionOption::getValue)
+                .map(ApplicationCommandInteractionOptionValue::asString)
+                .orElse("")
+                .strip();
     }
 
     private static String sessionCommandText(ChatInputInteractionEvent event, String sub) {
@@ -739,6 +750,7 @@ public class DiscordProviderAdapter implements MessagingProvider {
                 - `/qlawkus close` - close a session
                 - `/qlawkus context` - show context use for this session
                 - `/reset` - clear this conversation's context and start fresh
+                - `/pause` - stop everything the agent starts by itself, `/pause off` to go on
 
                 You can also just send a message in the channel (when `qlawkus.messaging.discord.respond-to-all-messages` is enabled) or in a DM.
                 """;

@@ -14,7 +14,8 @@ import dev.omatheusmesmo.qlawkus.messaging.auth.MessagingAuthService;
 import discord4j.discordjson.json.ApplicationCommandOptionChoiceData;
 
 /**
- * What the {@code /approve}, {@code /deny}, {@code /crew status} and {@code /reset} slash commands mean, and which
+ * What the {@code /approve}, {@code /deny}, {@code /crew status}, {@code /reset} and {@code /pause} slash commands mean, and
+ * which
  * request ids the autocomplete offers. A slash command is never a decision by itself: it becomes the
  * plain {@code /approve <id>} or {@code /deny <id>} message (or an ordinary owner turn) from the user who
  * typed it, so the messaging allowlist and the compare-and-set in {@link ApprovalService} stay the only
@@ -61,6 +62,12 @@ class DiscordSlashCommands {
     /** The plain {@code /reset} message, which clears this conversation without the model. */
     DiscordApprovalButtons.Press reset(String channelId, String userId) {
         return authorize(MessagingMessage.text(PROVIDER, channelId, userId, "/reset"));
+    }
+
+    /** The plain {@code /pause}, {@code /pause off} or {@code /pause status} message. */
+    DiscordApprovalButtons.Press pause(String action, String channelId, String userId) {
+        String command = action == null || action.isBlank() ? "/pause" : "/pause " + action.strip();
+        return authorize(MessagingMessage.text(PROVIDER, channelId, userId, command));
     }
 
     /**

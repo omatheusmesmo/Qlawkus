@@ -1470,6 +1470,57 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Paused autonomous work",
+      "description": "Work the agent did not start by itself because the owner paused it, by source, and whether the pause is on now (1) or off (0).",
+      "id": 67,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 114
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (source) (qlawkus_autonomy_skipped_total)",
+          "legendFormat": "skipped {{source}}",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max(qlawkus_autonomy_paused)",
+          "legendFormat": "paused now",
+          "refId": "B"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Approvals",
       "id": 36,
