@@ -42,6 +42,7 @@ public class UsageRecorder {
     private final Object writes = new Object();
     private Map<UsageKey, UsageTotals> pending = new HashMap<>();
     private boolean writing;
+    private volatile Spent spent;
 
     @Inject
     public UsageRecorder(UsageLog log, AgentDeliveryContext delivery, AgentConfig agent, ManagedExecutor worker,
@@ -57,6 +58,7 @@ public class UsageRecorder {
         this.worker = worker;
         this.costs = costs;
         this.prices = prices;
+        this.spent = Spent.sinceTheStart(LocalDate.now(clock));
     }
 
     /** The origin of the call this thread is about to make. */
@@ -67,10 +69,11 @@ public class UsageRecorder {
     /** Counts one answer. It never throws: the count must not cost the owner the answer. */
     public void answered(String tier, UsageOrigin origin, ChatModelResponseContext answer) {
         try {
-            UsageKey key = new UsageKey(LocalDate.now(clock), tier, origin);
             UsageTotals totals = totalsOf(answer);
             synchronized (this) {
+                UsageKey key = new UsageKey(LocalDate.now(clock), tier, origin);
                 pending.merge(key, totals, UsageTotals::plus);
+                spent = spent.plus(key.day(), totals.estimatedCost());
                 if (writing) {
                     return;
                 }
@@ -87,18 +90,46 @@ public class UsageRecorder {
         synchronized (writes) {
             SortedMap<UsageKey, UsageTotals> totals = log.between(from, to);
             synchronized (this) {
-                pending.forEach((key, more) -> {
-                    if (!key.day().isBefore(from) && !key.day().isAfter(to)) {
-                        totals.merge(key, more, UsageTotals::plus);
-                    }
-                });
+                addPending(totals, from, to);
             }
             return totals;
         }
     }
 
+    private void addPending(Map<UsageKey, UsageTotals> totals, LocalDate from, LocalDate to) {
+        pending.forEach((key, more) -> {
+            if (!key.day().isBefore(from) && !key.day().isAfter(to)) {
+                totals.merge(key, more, UsageTotals::plus);
+            }
+        });
+    }
+
     public LocalDate today() {
         return LocalDate.now(clock);
+    }
+
+    ZoneId zone() {
+        return clock.getZone();
+    }
+
+    /** What today and this month cost, from memory. */
+    Spent spent() {
+        return spent.on(today());
+    }
+
+    /**
+     * Takes the stored totals of this month into {@link #spent()}. Nothing is written and no call is counted between the
+     * read and the change, so no call is lost or counted twice.
+     */
+    void loadSpent() {
+        synchronized (writes) {
+            LocalDate today = today();
+            SortedMap<UsageKey, UsageTotals> month = log.between(today.withDayOfMonth(1), today);
+            synchronized (this) {
+                addPending(month, today.withDayOfMonth(1), today);
+                spent = Spent.of(today, month);
+            }
+        }
     }
 
     void onStop(@Observes ShutdownEvent stop) {

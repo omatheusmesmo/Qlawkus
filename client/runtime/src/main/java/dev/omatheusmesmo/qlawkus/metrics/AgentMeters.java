@@ -66,6 +66,12 @@ public class AgentMeters {
     /** Messages the agent sends by itself that had to wait, by origin and by what became of them. */
     public static final String MESSAGES_HELD = "qlawkus.messaging.held";
 
+    /** The part of a spending limit that is spent, by period. */
+    public static final String SPEND_USED = "qlawkus.spend.used";
+
+    /** Model calls that were not made because of a spending limit, by what they were for. */
+    public static final String SPEND_REFUSED = "qlawkus.spend.refused";
+
     public static final String MODEL_FALLBACK = "qlawkus.model.fallback";
 
     public static final String SKILL_EXTRACTOR = "qlawkus.skills.extractor";
@@ -250,6 +256,7 @@ public class AgentMeters {
 
     private static final String TAG_OUTCOME = "outcome";
     private static final String TAG_ORIGIN = "origin";
+    private static final String TAG_PERIOD = "period";
     private static final String TAG_SOURCE = "source";
     private static final String TAG_REASON = "reason";
     private static final String TAG_QUESTION = "question";
@@ -421,7 +428,20 @@ public class AgentMeters {
         }
     }
 
-    /** Counts one piece of work that did not start because of the pause. */
+    /** Publishes how much of the limit of {@code period} is spent, from 0 to 1 and above. NaN without a limit. */
+    public <T> void spendUsed(String period, T source, ToDoubleFunction<T> used) {
+        if (registry != null) {
+            Gauge.builder(SPEND_USED, source, used).tag(TAG_PERIOD, period).register(registry);
+        }
+    }
+
+    public void spendRefused(String origin) {
+        if (registry != null) {
+            registry.counter(SPEND_REFUSED, TAG_ORIGIN, origin).increment();
+        }
+    }
+
+    /** Counts one piece of work that did not start because of the pause or the spending limit. */
     public void autonomySkipped(String source) {
         if (registry != null) {
             registry.counter(AUTONOMY_SKIPPED, TAG_SOURCE, source).increment();

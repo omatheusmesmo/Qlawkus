@@ -20,6 +20,7 @@ import dev.langchain4j.exception.UnsupportedFeatureException;
 import dev.langchain4j.model.chat.response.ChatResponse;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.metrics.CircuitStates;
+import dev.omatheusmesmo.qlawkus.usage.SpendLimitReachedException;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.Startup;
 import io.smallrye.faulttolerance.api.CircuitBreakerMaintenance;
@@ -183,8 +184,8 @@ public class PrimaryChatGuard {
             ChatResponse answer = tier.serve().get();
             failures.nextTier(WorkloadGuards.CHAT, workload, answer != null);
             return answer;
-        } catch (ModelScope.BudgetExhausted exhausted) {
-            throw exhausted;
+        } catch (ModelScope.BudgetExhausted | SpendLimitReachedException refused) {
+            throw refused;
         } catch (RuntimeException tierFailure) {
             failures.nextTier(WorkloadGuards.CHAT, workload, false);
             if (refusal == null) {
@@ -245,8 +246,8 @@ public class PrimaryChatGuard {
     public ChatResponse callPrimaryOnly(Supplier<ChatResponse> primary) {
         try {
             return failures.observe(WorkloadGuards.CHAT, resolve(WorkloadContext.current()), primary);
-        } catch (ModelScope.BudgetExhausted exhausted) {
-            throw exhausted;
+        } catch (ModelScope.BudgetExhausted | SpendLimitReachedException refused) {
+            throw refused;
         } catch (RuntimeException failure) {
             Log.warnf("Primary chat model failed: %s No fallback is configured. %s",
                     ModelProblems.explain(failure), ModelProblems.NO_FALLBACK_ACTION);

@@ -21,7 +21,7 @@ The journal uses the injected `ScheduledExecutorService`, which the Quarkus sche
 
 ## Pause of all autonomous work
 
-`autonomy/` in `client` holds the one switch. What starts work by itself injects `AutonomyGate` and asks `holds(source)` right before it starts a turn, which also counts the skip. `paused()` asks without counting.
+`autonomy/` in `client` holds the one switch. What starts work by itself injects `AutonomyGate` and asks `holds(source)` right before it starts a turn, which also counts the skip. `closed()` asks without counting. `paused()` is only the pause of the owner, so use it for texts and not to decide whether work may start: the spending limit closes the gate too.
 `AutonomyPause` is the only writer. No `@QlawTool` may depend on it, or the model could end a pause: `AutonomySourcesTest` pins that, and also the list of classes that use `AgentRunner`. A new class on that list either asks the gate or answers a request of the owner.
 The state is a file on every backend, because the pause has to work when the database is the incident. An unreadable file counts as paused.
 The nightly memory and skill jobs do not ask the gate. They call no tools and deliver nothing, and the episodic consolidator reads only yesterday, so a skipped night would lose its journal.

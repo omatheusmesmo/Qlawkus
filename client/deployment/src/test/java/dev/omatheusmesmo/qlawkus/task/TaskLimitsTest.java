@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.nio.file.Path;
@@ -38,6 +39,7 @@ import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.TasksConfig;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
+import dev.omatheusmesmo.qlawkus.usage.SpendLimitReachedException;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -154,6 +156,19 @@ class TaskLimitsTest {
         assertTrue(tasks.resume(id).isEmpty());
         restart();
         assertEquals(TaskStatus.ACTIVE, current().status());
+    }
+
+    @Test
+    void aRunThatTheSpendingLimitRefusesIsSkippedAndIsNotAFailure() {
+        when(limits.maxRunsPerDay()).thenReturn(0);
+        doThrow(new SpendLimitReachedException("the limit is reached")).when(agent).chat(any(), any());
+
+        fire(4);
+
+        assertEquals(TaskStatus.ACTIVE, current().status());
+        assertEquals(0, current().runs().failures());
+        assertEquals(List.of("skipped", "skipped", "skipped", "skipped"), outcomes(4));
+        verifyNoInteractions(failures);
     }
 
     @Test

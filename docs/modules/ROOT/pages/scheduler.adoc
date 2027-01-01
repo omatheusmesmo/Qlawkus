@@ -110,6 +110,8 @@ These go on: your conversations, the work that is already running, background jo
 
 Nothing that was skipped runs when you resume. The answer to `/pause off` says how much did not start.
 
+The xref:operations.adoc#spend-limits[spending limit] holds the same work when most of it is spent, and also the upkeep of memory and skills. It ends by itself and is not a pause: `/pause off` does not lift it.
+
 The pause survives a restart. It is the file `autonomy.json` in `qlawkus.agent.state.root`, with every cognition backend, so it works without a database. If that file cannot be read, the agent stays paused and the startup report says so. Write `/pause off` to replace it.
 
 Scripts use the admin API, with the same login as the other admin endpoints:

@@ -692,12 +692,17 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 
 |`qlawkus.autonomy.paused` +
 `qlawkus.autonomy.skipped`
-|Whether the owner paused autonomous work (`1`) or not (`0`), and how many runs did not start because of it. See xref:scheduler.adoc#pause[Pause all autonomous work].
+|Whether the owner paused autonomous work (`1`) or not (`0`), and how many runs did not start because of that or of the <<spend-limits,spending limit>>. See xref:scheduler.adoc#pause[Pause all autonomous work].
 |`source` on `skipped` (`scheduled-task`, `routine`, `heartbeat`, `crew`, `session-message`)
 
 |`qlawkus.messaging.held`
 |Messages the agent sends by itself that had to wait. A `held` message later counts once more as `released`, `dropped` or `discarded`. See xref:messaging.adoc#proactive[Quiet hours and the message limit].
 |`origin` (such as `scheduled-task`, `routine`, `heartbeat` or `crew`), `outcome`
+
+|`qlawkus.spend.used` +
+`qlawkus.spend.refused`
+|How much of a spending limit is spent (`1` is all of it, no value without a limit), and the model calls that were not made because of it. See <<spend-limits,Spending limits>>.
+|`period` on `used` (`day`, `month`), `origin` on `refused` (as in <<usage,Usage per day>>)
 
 |`qlawkus.approval.requests` +
 `qlawkus.approval.decisions` +
@@ -799,6 +804,55 @@ The cost is an estimate from the prices you entered above, at the time of each c
 
 The totals follow `qlawkus.cognition.backend`: one file per day under `<qlawkus.agent.state.root>/usage/`, or the `model_usage` table on `pgvector` and `hybrid`. They hold only numbers, never text. They are written in the background right after each call, so a store that is down does not delay an answer: the sums wait in memory and go with the next call, and only a process that is killed before that loses them.
 
+[#spend-limits]
+=== Spending limits
+
+A limit stops the agent from spending more than you want in a day or in a month. It counts the cost of <<usage,the totals above>>, so it needs your prices:
+
+[source,properties]
+----
+qlawkus.cost.enabled=true
+qlawkus.cost.input-per-million=2.00
+qlawkus.cost.output-per-million=10.00
+
+qlawkus.cost.limit.per-day=5
+qlawkus.cost.limit.per-month=60
+----
+
+There is no limit until you set one. With a limit but without a price above zero, the agent does not start, because nothing would ever count against it. A day and a month begin at midnight in `qlawkus.agent.timezone`.
+
+[cols="1,3",options="header"]
+|===
+|Spent |What happens
+
+|80% (`warn-at`)
+|You get one message in your last chat, once per day or month. It waits for the end of the xref:messaging.adoc#proactive[quiet hours].
+
+|90% (`background-stop-at`)
+|Background work stops: scheduled tasks, routines, the heartbeat, crews, messages between sessions, and what the agent does with memory and skills after a conversation. The rest of the limit is kept for your messages.
+
+|100%
+|Your messages are refused too, with a reply that names the limit and says when it starts again. You get one message about it.
+|===
+
+What waits is treated as in a xref:scheduler.adoc#pause[pause]: a recurring task runs again at its next time, a one-time task that came due is listed as missed, and a crew in the queue starts later. A task that is refused in the middle of its run counts as skipped and not as failed, and a one-time task then tells you that it failed. What you say while background work is stopped is not read for new facts, unless the agent stores one in its answer. All this ends by itself when the next day or month begins, or when you raise the limit.
+
+The console, approvals, messages that are commands and the health checks need no model, so they always work. A call that is already running finishes, so the total can end a little above the limit. A model with an entry in `qlawkus.cost.models` whose prices are all zero, such as a local one, is never refused. But a paid model that is refused is not replaced by a free one.
+
+Set `qlawkus.cost.limit.on-limit=warn-only` to get the messages and stop nothing.
+
+Change the limits on the xref:console.adoc#_spending[Overview page] or with the API. Both replace the limits of the configuration at once and survive a restart, in the file `spend.json` under `qlawkus.agent.state.root`. A limit you leave out is no limit, and `DELETE` goes back to the configuration. The agent has no tool for this, so it cannot raise its own limit.
+
+[source,shell]
+----
+curl -u qlawkus:PASSWORD localhost:8742/api/admin/usage/limits
+curl -u qlawkus:PASSWORD -X PUT -H 'Content-Type: application/json' \
+  -d '{"perDay": "10", "perMonth": "60"}' localhost:8742/api/admin/usage/limits
+curl -u qlawkus:PASSWORD -X DELETE localhost:8742/api/admin/usage/limits
+----
+
+The cost is an estimate. It misses embeddings, speech, the post-turn decisions, calls that failed and answers without token counts, so keep a limit at your provider as well, and set this one below it. When the stored totals or `spend.json` cannot be read, background work waits and your messages are answered, the `spending` line of the <<_start_with_the_startup_report,startup report>> says so, and the totals are read again every minute.
+
 === The agent reading its own telemetry
 
 Everything above is written for a person at a dashboard. The `self-observe` capability hands the same signals to the agent, so "why was my last answer slow", "which tool failed today" or "did memory recall anything" are questions it can answer by looking rather than guessing. It adds four tools:
@@ -895,6 +949,8 @@ Two warnings are expected at boot and need no action. Quarkus logs `Deprecated c
 The `model` line is `DEGRADED` while the API key is missing and while the primary model's circuit is open, that is, while another tier is answering. The action then says to check the provider or to raise `LLM_TIMEOUT` if it only answers slowly.
 
 The `autonomy` line is `DEGRADED` while xref:scheduler.adoc#pause[autonomous work is paused], so a pause that outlived a restart is not forgotten.
+
+The `spending` line exists only with a <<spend-limits,spending limit>>, and is `DEGRADED` while background work or everything is stopped.
 
 The report covers the core, autonomy, storage, memory, model, messaging, crews, heartbeat, Google and Brag subsystems today, and the <<_risky_settings,risky settings>>. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet. The `memory` line reports stored vs indexed facts (`facts=N indexed=M`): while a vector rebuild is running, or is about to right after the start, it stays `OK` with `indexing=<pending>`, and if unindexed rows remain after it finishes or stops it reports `DEGRADED` with `unindexed=<N>`, `refused=<N>`, the last failure class/status, and `POST /api/admin/cognition/reconcile` (never fact text).
 
@@ -1219,7 +1275,7 @@ With no message and no due task, what is left running is timers:
 |Reports a blocked event loop. `quarkus.vertx.blocked-thread-check-interval` changes the period.
 |===
 
-The heartbeat wakes at its next due time, the PostgreSQL debug history only while it has rows to write, and the terminal session and approval sweeps once a minute. An open console page asks for news every 3 to 60 seconds, and stops while its browser tab is hidden.
+The heartbeat wakes at its next due time, the PostgreSQL debug history only while it has rows to write, and the terminal session and approval sweeps and the check of the spending limit once a minute. An open console page asks for news every 3 to 60 seconds, and stops while its browser tab is hidden.
 
 The published images with their default settings, before the first login, on a 4 core GitHub runner (2026-12-24, three minutes in a row after two minutes of rest):
 

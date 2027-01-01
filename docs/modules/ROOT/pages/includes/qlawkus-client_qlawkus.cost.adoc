@@ -112,6 +112,111 @@ endif::add-copy-button-to-env-var[]
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
 |`+++0+++`
 
+a| [[qlawkus-client_qlawkus-cost-limit-per-day]] [.property-path]##link:#qlawkus-client_qlawkus-cost-limit-per-day[`+++qlawkus.cost.limit.per-day+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cost.limit.per-day+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The most the model calls of one day may cost, in `qlawkus.cost.currency`. The day is the one of `qlawkus.agent.timezone`. Unset means no limit. It needs `qlawkus.cost.enabled` and a price.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COST_LIMIT_PER_DAY+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COST_LIMIT_PER_DAY+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
+|
+
+a| [[qlawkus-client_qlawkus-cost-limit-per-month]] [.property-path]##link:#qlawkus-client_qlawkus-cost-limit-per-month[`+++qlawkus.cost.limit.per-month+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cost.limit.per-month+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The most the model calls of one calendar month may cost. Unset means no limit.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COST_LIMIT_PER_MONTH+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COST_LIMIT_PER_MONTH+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
+|
+
+a| [[qlawkus-client_qlawkus-cost-limit-warn-at]] [.property-path]##link:#qlawkus-client_qlawkus-cost-limit-warn-at[`+++qlawkus.cost.limit.warn-at+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cost.limit.warn-at+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The part of a limit at which the owner gets a warning, once per day or month.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COST_LIMIT_WARN_AT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COST_LIMIT_WARN_AT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
+|`+++0.8+++`
+
+a| [[qlawkus-client_qlawkus-cost-limit-background-stop-at]] [.property-path]##link:#qlawkus-client_qlawkus-cost-limit-background-stop-at[`+++qlawkus.cost.limit.background-stop-at+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cost.limit.background-stop-at+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The part of a limit at which background work stops: scheduled tasks, routines, the heartbeat, crews and the work on memory and skills. The rest is kept for the chats of the owner.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COST_LIMIT_BACKGROUND_STOP_AT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COST_LIMIT_BACKGROUND_STOP_AT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/math/BigDecimal.html[BigDecimal]
+|`+++0.9+++`
+
+a| [[qlawkus-client_qlawkus-cost-limit-on-limit]] [.property-path]##link:#qlawkus-client_qlawkus-cost-limit-on-limit[`+++qlawkus.cost.limit.on-limit+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.cost.limit.on-limit+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+What happens when a limit is reached: `block` refuses model calls, `warn-only` only sends the notices.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_COST_LIMIT_ON_LIMIT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_COST_LIMIT_ON_LIMIT+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`block`, `warn-only`
+|`+++block+++`
+
 a| [[qlawkus-client_qlawkus-cost-models-models-input-per-million]] [.property-path]##link:#qlawkus-client_qlawkus-cost-models-models-input-per-million[`+++qlawkus.cost.models."models".input-per-million+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.cost.models."models".input-per-million+++[]
