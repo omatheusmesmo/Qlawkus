@@ -6,9 +6,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -27,6 +33,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
@@ -36,6 +43,7 @@ import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownScheduledTaskStore;
+import io.quarkus.runtime.ShutdownEvent;
 import io.quarkus.scheduler.Scheduler;
 import io.quarkus.test.InjectMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -75,6 +83,9 @@ class DynamicTaskSchedulerPersistenceTest {
 
     @InjectMock
     AgentRunner runner;
+
+    @SuppressWarnings("unchecked")
+    private final Event<ScheduledTaskFailedEvent> failures = mock(Event.class);
 
     @BeforeEach
     void startFromNoTasks() {
@@ -118,17 +129,17 @@ class DynamicTaskSchedulerPersistenceTest {
     }
 
     @Test
-    void aOneShotRecordIsRemovedBeforeTheModelRuns() {
+    void aOneShotRecordCountsItsStartWhileItRunsAndIsRemovedAtTheEnd() {
         String id = tasks.create(MEMORY, TELEGRAM, "pay the bill", ONE_SHOT).task().id();
-        AtomicReference<Boolean> recordedDuringRun = new AtomicReference<>();
+        AtomicReference<ScheduledTask> duringRun = new AtomicReference<>();
         when(runner.chat(eq(MEMORY), anyString())).thenAnswer(invocation -> {
-            recordedDuringRun.set(hasRecord(id));
+            duringRun.set(recordOf(id));
             return "paid";
         });
 
         tasks.fire(id);
 
-        assertFalse(recordedDuringRun.get(), "the record is gone when the model is called");
+        assertTrue(duringRun.get().running(), "a process that dies now leaves a record that says the run had started");
         assertFalse(hasRecord(id));
     }
 
@@ -302,9 +313,111 @@ class DynamicTaskSchedulerPersistenceTest {
         }
     }
 
+    @Test
+    void aOneShotCutByARestartIsListedToldOnceAndNeverRunAgain(@TempDir Path dir) {
+        ScheduledTask cut = oneShotCutWhileRunning(TELEGRAM);
+        new MarkdownScheduledTaskStore(dir).save(cut);
+        DynamicTaskScheduler restarted = schedulerOver(new MarkdownScheduledTaskStore(dir));
+
+        assertEquals(1, restarted.restore().missed());
+
+        TaskView view = restarted.list().getFirst();
+        assertEquals(TaskStatus.MISSED, view.task().status());
+        assertTrue(view.task().interrupted());
+        assertNull(view.nextFire());
+        ArgumentCaptor<ScheduledTaskFailedEvent> told = ArgumentCaptor.forClass(ScheduledTaskFailedEvent.class);
+        verify(failures).fireAsync(told.capture());
+        assertEquals(cut.id(), told.getValue().taskId());
+        assertEquals(TELEGRAM, told.getValue().destination());
+        assertTrue(told.getValue().interrupted());
+
+        restarted.fire(cut.id());
+        schedulerOver(new MarkdownScheduledTaskStore(dir)).restore();
+
+        verifyNoInteractions(runner);
+        verify(failures, times(1)).fireAsync(any());
+    }
+
+    @Test
+    void aCutOneShotThatRepliesInItsConversationIsListedWithoutAMessage(@TempDir Path dir) {
+        new MarkdownScheduledTaskStore(dir).save(oneShotCutWhileRunning(TaskDestination.CONVERSATION));
+        DynamicTaskScheduler restarted = schedulerOver(new MarkdownScheduledTaskStore(dir));
+
+        restarted.restore();
+
+        assertTrue(restarted.list().getFirst().task().interrupted());
+        verifyNoInteractions(failures);
+    }
+
+    @Test
+    void aOneShotThatBreaksBecauseTheAgentStopsIsToldByTheNextStart(@TempDir Path dir) {
+        DynamicTaskScheduler stopping = schedulerOver(new MarkdownScheduledTaskStore(dir));
+        String id = stopping.create(MEMORY, TELEGRAM, "pay the bill", ONE_SHOT).task().id();
+        when(runner.chat(eq(MEMORY), anyString())).thenAnswer(invocation -> {
+            stopping.onStop(new ShutdownEvent());
+            throw new IllegalStateException("the model client is closed");
+        });
+
+        stopping.fire(id);
+
+        assertTrue(recordOf(id, dir).running());
+        verifyNoInteractions(failures);
+
+        DynamicTaskScheduler restarted = schedulerOver(new MarkdownScheduledTaskStore(dir));
+        restarted.restore();
+
+        assertTrue(recordOf(id, dir).interrupted());
+        verify(failures, times(1)).fireAsync(any());
+    }
+
+    @Test
+    void aOneShotWhoseRecordCannotBeRemovedIsNotRunAgain(@TempDir Path dir) {
+        MarkdownScheduledTaskStore disk = spy(new MarkdownScheduledTaskStore(dir));
+        doThrow(new IllegalStateException("read only")).when(disk).delete(anyString());
+        DynamicTaskScheduler tasksOnDisk = schedulerOver(disk);
+        String id = tasksOnDisk.create(MEMORY, TELEGRAM, "pay the bill", ONE_SHOT).task().id();
+        when(runner.chat(eq(MEMORY), anyString())).thenReturn("paid");
+
+        tasksOnDisk.fire(id);
+        DynamicTaskScheduler restarted = schedulerOver(new MarkdownScheduledTaskStore(dir));
+        restarted.restore();
+        restarted.fire(id);
+
+        assertNull(scheduler.getScheduledJob(id));
+        verify(runner, times(1)).chat(eq(MEMORY), anyString());
+    }
+
+    @Test
+    void aOneShotCancelledDuringItsRunLeavesNoRecord(@TempDir Path dir) {
+        DynamicTaskScheduler running = schedulerOver(new MarkdownScheduledTaskStore(dir));
+        String id = running.create(MEMORY, TELEGRAM, "pay the bill", ONE_SHOT).task().id();
+        when(runner.chat(eq(MEMORY), anyString())).thenAnswer(invocation -> {
+            assertTrue(running.cancel(id));
+            return "paid";
+        });
+
+        running.fire(id);
+
+        assertFalse(hasRecord(id, dir));
+        assertTrue(running.list().isEmpty());
+    }
+
+    /** What is on disk when the process dies in the middle of the run. */
+    private ScheduledTask oneShotCutWhileRunning(TaskDestination destination) {
+        String id = tasks.create(MEMORY, destination, "pay the bill", ONE_SHOT).task().id();
+        AtomicReference<ScheduledTask> atTheCut = new AtomicReference<>();
+        when(runner.chat(eq(MEMORY), anyString())).thenAnswer(invocation -> {
+            atTheCut.set(recordOf(id));
+            return "paid";
+        });
+        tasks.fire(id);
+        clearInvocations(runner);
+        return atTheCut.get();
+    }
+
     private DynamicTaskScheduler schedulerOver(ScheduledTaskStore backing) {
         return new DynamicTaskScheduler(scheduler, runner, mock(ConversationLifecycle.class), delivery, events,
-                mock(Event.class),
+                failures,
                 config, backing, mock(TaskAudit.class), ActivityLog.NOOP);
     }
 

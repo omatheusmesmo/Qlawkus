@@ -48,6 +48,8 @@ public class TaskSchedulerTool implements ApprovalSummary, SettlesArguments, Fol
     private static final String CREW_REFUSAL = "Not run: a crew worker cannot schedule tasks, because a task "
             + "would outlive the crew. Say in your result what should be scheduled.";
     private static final String MISSED_NOTE = "missed while the agent was down or paused, not run: cancel it to remove it";
+    private static final String INTERRUPTED_NOTE = "interrupted by a restart while it ran, so it may have partly run, "
+            + "and it is not run again: cancel it to remove it";
     private static final String INVALID_NOTE = "invalid schedule, it never runs: cancel it to remove it";
     private static final String PAUSED_NOTE = "paused after %d failed runs in a row: "
             + "only the owner can resume it, on the Schedule page of the console";
@@ -336,8 +338,8 @@ public class TaskSchedulerTool implements ApprovalSummary, SettlesArguments, Fol
 
     private static String state(ScheduledTask task) {
         return switch (task.status()) {
-            case ACTIVE -> "active";
-            case MISSED -> MISSED_NOTE;
+            case ACTIVE -> task.running() ? "running now" : "active";
+            case MISSED -> task.interrupted() ? INTERRUPTED_NOTE : MISSED_NOTE;
             case INVALID -> INVALID_NOTE;
             case PAUSED -> PAUSED_NOTE.formatted(task.runs().failures());
         };

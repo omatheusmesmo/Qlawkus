@@ -4,7 +4,7 @@ import java.time.LocalDate;
 
 /**
  * What the limits of a recurring task count: the runs started on {@code day}, and the failed runs in a row, which outlive
- * the day.
+ * the day. In a one-time task a started run says that it must not start again.
  */
 public record TaskRuns(LocalDate day, int started, int failures) {
 

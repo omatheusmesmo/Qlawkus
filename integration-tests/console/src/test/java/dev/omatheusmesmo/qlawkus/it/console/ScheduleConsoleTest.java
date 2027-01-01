@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -31,6 +32,7 @@ import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskRuns;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import io.quarkiverse.wiremock.devservice.ConnectWireMock;
 import io.quarkus.test.junit.QuarkusTest;
@@ -159,6 +161,23 @@ class ScheduleConsoleTest {
                     .body(not(containsString("hx-post=\"" + path + "\"")));
         } finally {
             tasks.cancel(paused.id());
+        }
+    }
+
+    @Test
+    void aOneTimeTaskThatARestartCutIsShownAsInterrupted() {
+        ScheduledTask cut = new ScheduledTask(DynamicTaskScheduler.ID_PREFIX + "interrupted-fixture", "schedule-console",
+                TaskDestination.CONVERSATION, "Example bill", "0 0 12 15 6 ? 2020", true, Instant.now(), TaskStatus.ACTIVE)
+                .withRuns(new TaskRuns(LocalDate.now(), 1, 0));
+        store.save(cut);
+        tasks.restore();
+        try {
+            ConsoleAuth.session().when().get("/console/schedule").then()
+                    .statusCode(200)
+                    .body(containsString("it may have partly run"))
+                    .body(containsString(">Interrupted</span>"));
+        } finally {
+            tasks.cancel(cut.id());
         }
     }
 

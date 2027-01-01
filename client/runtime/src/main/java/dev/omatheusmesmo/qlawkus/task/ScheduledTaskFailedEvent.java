@@ -8,4 +8,15 @@ import java.util.UUID;
  */
 public record ScheduledTaskFailedEvent(String taskId, UUID runId, TaskDestination destination, String errorType,
         int pausedAfter) {
+
+    private static final String INTERRUPTED = "Interrupted";
+
+    /** The notice for a one-time task that was running when the agent stopped. The id of that run died with it. */
+    static ScheduledTaskFailedEvent interrupted(String taskId, TaskDestination destination) {
+        return new ScheduledTaskFailedEvent(taskId, UUID.randomUUID(), destination, INTERRUPTED, 0);
+    }
+
+    public boolean interrupted() {
+        return INTERRUPTED.equals(errorType);
+    }
 }

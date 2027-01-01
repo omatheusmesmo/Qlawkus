@@ -41,6 +41,9 @@ public class WorkflowResultDeliveryListener {
     }
 
     private static String reason(ScheduledTaskFailedEvent event) {
+        if (event.interrupted()) {
+            return "was running when the agent stopped, so it may have partly run. It is not run again";
+        }
         return event.pausedAfter() == 0 ? "failed while running"
                 : "is paused after " + event.pausedAfter() + " failed runs in a row (" + event.errorType()
                         + "). Resume it on the Schedule page of the console";

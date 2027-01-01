@@ -6,17 +6,17 @@ import io.quarkus.qute.TemplateData;
 
 @TemplateData
 public record ScheduledTaskView(String id, String description, String cron, String provider, String chat,
-        boolean oneShot, TaskStatus status, TimeLabel nextFireTime) {
+        boolean oneShot, TaskStatus status, boolean interrupted, TimeLabel nextFireTime) {
     static ScheduledTaskView of(TaskView view, TimeLabel nextFireTime) {
         var task = view.task();
         return new ScheduledTaskView(task.id(), task.displayLabel(), task.cron(), task.destination().providerId(),
-                task.destination().chatId(), task.oneShot(), task.status(), nextFireTime);
+                task.destination().chatId(), task.oneShot(), task.status(), task.interrupted(), nextFireTime);
     }
 
     public String statusLabel() {
         return switch (status) {
             case ACTIVE -> "Active";
-            case MISSED -> "Missed";
+            case MISSED -> interrupted ? "Interrupted" : "Missed";
             case INVALID -> "Invalid";
             case PAUSED -> "Paused";
         };

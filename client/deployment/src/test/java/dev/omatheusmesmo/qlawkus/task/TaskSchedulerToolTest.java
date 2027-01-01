@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -523,6 +524,22 @@ class TaskSchedulerToolTest {
         assertTrue(listing.contains("recurring"), listing);
         assertTrue(listing.contains("survive a restart"), listing);
         assertFalse(listing.contains("lost"), listing);
+    }
+
+    @Test
+    void aOneTimeTaskThatARestartCutIsListedAsInterruptedAndNotAsNeverRun() {
+        ScheduledTask cut = new ScheduledTask("qlawkus-task-" + UUID.randomUUID(), "telegram:42",
+                TaskDestination.CONVERSATION, "pay the bill", "0 0 12 15 6 ? 2020", true,
+                Instant.parse("2026-11-01T10:00:00Z"), TaskStatus.ACTIVE)
+                .withRuns(new TaskRuns(LocalDate.parse("2026-11-01"), 1, 0));
+        store.save(cut);
+        tasks.restore();
+
+        String listing = tool.listScheduledTasks();
+
+        assertTrue(listing.contains("interrupted by a restart while it ran, so it may have partly run"), listing);
+        assertFalse(listing.contains("missed while the agent was down"), listing);
+        assertTrue(tool.cancelScheduledTask(cut.id()).startsWith("Cancelled task " + cut.id()));
     }
 
     @Test
