@@ -34,6 +34,7 @@ import org.mockito.Mockito;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyPause;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
@@ -63,6 +64,9 @@ class RoutineRunnerTest {
 
     @Inject
     AgentDeliveryContext delivery;
+
+    @Inject
+    AutonomyPause pause;
 
     @InjectMock
     AgentRunner agent;
@@ -108,6 +112,21 @@ class RoutineRunnerTest {
 
         awaitDelivery();
         assertEquals(List.of("telegram|42|Shipped three PRs."), Delivered.ALL);
+    }
+
+    @Test
+    void aPauseHoldsTheScheduledRunAndNotTheOneTheOwnerAsksFor() {
+        when(agent.chat(anyString(), anyString())).thenReturn("Shipped three PRs.");
+        pause.pause();
+        try {
+            assertEquals(RoutineOutcome.PAUSED, routines.runScheduled(Routine.WEEKLY));
+            verify(agent, never()).chat(anyString(), anyString());
+
+            expectedDeliveries++;
+            assertEquals(RoutineOutcome.SENT, routines.runNow(Routine.WEEKLY));
+        } finally {
+            pause.resume();
+        }
     }
 
     @Test

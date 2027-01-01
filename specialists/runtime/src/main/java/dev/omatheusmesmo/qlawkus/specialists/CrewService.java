@@ -48,6 +48,9 @@ import dev.omatheusmesmo.qlawkus.agent.Principals;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.CrewOutcomeSink;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyChanged;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CrewLiveCardEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -154,6 +157,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final CrewTracing tracing;
     private final CrewOriginDelivery originDelivery;
     private final ActivityLog activityLog;
+    private final AutonomyGate autonomy;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private final Map<String, Crew> running = new LinkedHashMap<>();
@@ -176,14 +180,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies,
             Event<CrewQuestionPromptEvent> questionPrompts, Event<CrewQuestionSettledEvent> questionSettled,
             WorkloadGuards workloads, AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery,
-            ActivityLog activityLog) {
+            ActivityLog activityLog, AutonomyGate autonomy) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, liveCards::fireAsync, replies::fireAsync, questionPrompts::fireAsync,
                 questionSettled::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
-                CrewTracing.of(tracer), originDelivery, activityLog);
+                CrewTracing.of(tracer), originDelivery, activityLog, autonomy);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -324,7 +328,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             UnaryOperator<String> redactor, Clock clock, int bulkhead) {
         this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, questionPrompts,
                 questionSettled, redactor, clock, bulkhead, newTimers(), AgentMeters.disabled(), DEFAULT_PERMITTED,
-                CrewTracing.disabled(), null, ActivityLog.NOOP);
+                CrewTracing.disabled(), null, ActivityLog.NOOP, AutonomyGate.OPEN);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
@@ -335,7 +339,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             CrewOriginDelivery originDelivery, ActivityLog activityLog) {
         this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, NO_QUESTION_PROMPTS,
                 NO_QUESTION_SETTLED, redactor, clock, bulkhead, timers, meters, permitted, tracing, originDelivery,
-                activityLog);
+                activityLog, AutonomyGate.OPEN);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
@@ -344,7 +348,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Consumer<CrewQuestionPromptEvent> questionPrompts, Consumer<CrewQuestionSettledEvent> questionSettled,
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
-            CrewOriginDelivery originDelivery, ActivityLog activityLog) {
+            CrewOriginDelivery originDelivery, ActivityLog activityLog, AutonomyGate autonomy) {
+        this.autonomy = autonomy;
         this.workspace = workspace;
         this.synthesis = synthesis;
         this.timers = timers;
@@ -408,6 +413,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (!settings.enabled()) {
             throw new SpecialistProblem(409, "Crews are turned off.");
         }
+        requireAutonomy();
         validate(title, tasks);
         boolean starts = running.size() < settings.maxActive();
         if (!starts && waiting.size() >= settings.maxQueued()) {
@@ -433,6 +439,22 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         publishLive(crew, CrewLiveCardEvent.Phase.STARTED, CardState.WAITING,
                 Optional.of("Crew queued. Updates appear here when it starts running."));
         return crew;
+    }
+
+    private void requireAutonomy() {
+        if (autonomy.holds(AutonomySource.CREW)) {
+            throw new SpecialistProblem(409, "The owner paused autonomous work, so no crew starts. Only the owner can end "
+                    + "the pause.");
+        }
+    }
+
+    /** Takes up again what the pause held: the queued workers of the running crews, and the crews that wait. */
+    void onAutonomyChanged(@Observes AutonomyChanged change) {
+        if (!change.paused()) {
+            synchronized (this) {
+                admit();
+            }
+        }
     }
 
     /**
@@ -659,6 +681,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             throw SpecialistProblem.invalid("Worker name must not be blank.");
         }
         String cleanNote = validateOptionalNote(note);
+        requireAutonomy();
         synchronized (this) {
             Crew crew = crewId == null ? null : running.getOrDefault(crewId, waiting.get(crewId));
             boolean fromStore = false;
@@ -802,7 +825,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         started.addAll(notStarted);
         for (Crew crew : started) {
-            if (running.size() < settings.maxActive()) {
+            if (!autonomy.paused() && running.size() < settings.maxActive()) {
                 run(crew);
             } else {
                 waiting.put(crew.id(), crew);
@@ -837,7 +860,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void dispatch() {
         Set<String> blocked = new HashSet<>();
-        while (!stopping && alive.size() < concurrency) {
+        while (!stopping && !autonomy.paused() && alive.size() < concurrency) {
             Crew crew = null;
             CrewWorker next = null;
             for (Crew candidate : running.values()) {
@@ -1166,7 +1189,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
 
     private void admit() {
         var next = waiting.values().iterator();
-        while (!stopping && running.size() < settings.maxActive() && next.hasNext()) {
+        while (!stopping && !autonomy.paused() && running.size() < settings.maxActive() && next.hasNext()) {
             Crew crew = next.next();
             next.remove();
             run(crew);

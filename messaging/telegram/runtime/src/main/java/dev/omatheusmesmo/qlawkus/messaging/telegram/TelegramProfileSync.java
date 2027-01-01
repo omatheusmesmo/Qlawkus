@@ -33,6 +33,7 @@ public class TelegramProfileSync {
             new TelegramBotClient.BotCommand("deny", "Deny a pending request, using the id from its notice"),
             new TelegramBotClient.BotCommand("verbose", "Cycle how much tool activity this chat shows"),
             new TelegramBotClient.BotCommand("reset", "Clear this chat's context and start fresh"),
+            new TelegramBotClient.BotCommand("pause", "Stop what the agent starts by itself; add off to go on, status to ask"),
             new TelegramBotClient.BotCommand("status", "Show what the agent is doing right now"),
             new TelegramBotClient.BotCommand("btw", "Ask a side question without interrupting the running task"),
             new TelegramBotClient.BotCommand("new", "Start a task session in this chat"),

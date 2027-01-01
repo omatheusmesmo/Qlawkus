@@ -19,6 +19,14 @@ The number of cron jobs therefore decides the idle cost, not how often they run:
 Do not add a short `every` to poll for work: arm a one-time timer when the work appears, as `PgDebugJournal` does, or a delayed job at the due time, as the heartbeat does.
 The journal uses the injected `ScheduledExecutorService`, which the Quarkus scheduler guide allows with care: `Scheduler.newJob` has no one-shot form, so a job would have to unschedule itself from its own run and race with the next row. The pool is shared with Quarkus, so keep such a task short and never shut the pool down.
 
+## Pause of all autonomous work
+
+`autonomy/` in `client` holds the one switch. What starts work by itself injects `AutonomyGate` and asks `holds(source)` right before it starts a turn, which also counts the skip. `paused()` asks without counting.
+`AutonomyPause` is the only writer. No `@QlawTool` may depend on it, or the model could end a pause: `AutonomySourcesTest` pins that, and also the list of classes that use `AgentRunner`. A new class on that list either asks the gate or answers a request of the owner.
+The state is a file on every backend, because the pause has to work when the database is the incident. An unreadable file counts as paused.
+The nightly memory and skill jobs do not ask the gate. They call no tools and deliver nothing, and the episodic consolidator reads only yesterday, so a skipped night would lose its journal.
+The heartbeat saves only its next due time when it is held. There is no new `Outcome`, because the previous release could not read it after a rollback.
+
 ## Scheduled tasks
 
 **Scheduled tasks** (`client/runtime/.../task`) - `TaskSchedulerTool` (`@QlawTool`: `scheduleTask`, `listScheduledTasks`, `cancelScheduledTask`) lets the agent schedule owner-requested reminders.

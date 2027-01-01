@@ -79,6 +79,7 @@ The same commands work on every channel you use (Discord, Telegram, Slack text, 
 |`/reset` |Unchanged: clears the *current* session's transcript (see <<_conversation_context,Conversation context>>).
 |`/context` |Reports the current session: title, kind, lifetime, status, how full the model window is (tokens and percent), how many times it compacted, idle time, and whether a persisted summary exists. Counts only, never message text.
 |`/status` |Answers immediately without calling a model (and without entering conversation memory) from the running turn and the task ledger: elapsed time, request, last build or test verification (pass/fail and first failing line), edited files, recent commands, and created PRs/issues. When idle, reports `Nothing is running right now.` plus the last finished task's outcome. Also answers bare `/btw` and configured natural-language phrases (`qlawkus.agent.status.phrases`, comma-separated) while a turn is running in that conversation; when idle, those phrases go through as normal messages. Matching is case-insensitive, ignores surrounding whitespace and trailing punctuation (?!.). Default phrases: what are you doing, what's the status, whats the status, status, status?, o que voce esta fazendo, o que você está fazendo, como está, como esta.
+|`/pause [off\|status]` |Stops everything the agent starts by itself: scheduled tasks, routines, the heartbeat, new crews and messages between sessions. `/pause off` lets it run again. This chat keeps working. See xref:scheduler.adoc#pause[Pause all autonomous work].
 |`/btw <question>` |Asks a side question while the agent is busy. It is answered at once, beside the running task: it goes to the model with the persona and your question only, with no tools, and neither the question nor the answer enters the working memory of the conversation, so the running task is not changed and the agent does not remember the exchange afterwards. A bare `/btw` is the same as `/status`. Available on the messaging channels; the console and the REST chat send it to the agent like any other message.
 |===
 
@@ -191,11 +192,12 @@ The bot registers a `/qlawkus` command with subcommands:
 * `/qlawkus close` - close a session (`confirm` required)
 * `/qlawkus context` - show context use for the session bound here
 
-It also registers three commands for the approvals and the crews:
+It also registers these commands:
 
 * `/approve id:<request id>` and `/deny id:<request id>` - decide a pending approval request. The `id` option autocompletes with the pending requests of the conversation you are typing in, each shown as a short id, the tool name and a one-line preview (cut to Discord's 100 character limit), so you pick a request instead of copying its id. Only a user on the allowlist sees suggestions; anyone else gets an empty list. The command is turned into the plain `/approve <id>` or `/deny <id>` message from you, so the allowlist and the single-decision rule are exactly those of the typed commands and the buttons, see xref:approvals.adoc#_buttons[Owner Approvals]. The confirmation is private to you, and a user outside the allowlist is answered privately with "Not authorized." and decides nothing.
 * `/crew status` - asks the agent for the status of its crews, as an ordinary message from you. The agent answers in the channel.
 * `/note crew:<id> text:<note> worker:<name>` - delivers `/note <crew> [worker] <text>` directly to the running or queued crew without calling the coordinator model. The `worker` option is optional.
+* `/pause` - stops everything the agent starts by itself, and with `action:off` lets it run again, see xref:scheduler.adoc#pause[Pause all autonomous work]. A user outside the allowlist is answered privately with "Not authorized." and changes nothing.
 * `/reset` - clears the conversation's context, without the model, as the typed `/reset` does (see <<_conversation_context,Conversation context>>). The confirmation is private to you and the agent also says so in the channel; a user outside the allowlist is answered privately with "Not authorized." and clears nothing.
 
 If you set `QLAWKUS_MESSAGING_DISCORD_GUILD_ID`, commands sync instantly to that guild. Without it, global sync can take up to 1 hour.

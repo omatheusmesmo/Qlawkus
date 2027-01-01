@@ -47,7 +47,7 @@ public class TaskSchedulerTool implements ApprovalSummary, SettlesArguments, Fol
 
     private static final String CREW_REFUSAL = "Not run: a crew worker cannot schedule tasks, because a task "
             + "would outlive the crew. Say in your result what should be scheduled.";
-    private static final String MISSED_NOTE = "missed while the agent was down, not run: cancel it to remove it";
+    private static final String MISSED_NOTE = "missed while the agent was down or paused, not run: cancel it to remove it";
     private static final String INVALID_NOTE = "invalid schedule, it never runs: cancel it to remove it";
     private final DynamicTaskScheduler scheduler;
     private final AgentDeliveryContext delivery;

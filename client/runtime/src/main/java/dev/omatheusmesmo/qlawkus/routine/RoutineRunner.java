@@ -19,6 +19,8 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.JobLog;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -52,11 +54,12 @@ public class RoutineRunner {
     private final AgentMeters meters;
     private final ActivityLog activityLog;
     private final ConversationTurnGate gate;
+    private final AutonomyGate autonomy;
 
     @Inject
     public RoutineRunner(RoutinesConfig config, SessionResolver sessions, AgentRunner agent, ConversationLifecycle lifecycle,
             AgentDeliveryContext delivery, OwnerChatDirectory owners, Event<WorkflowResultReadyEvent> results,
-            AgentMeters meters, ActivityLog activityLog, ConversationTurnGate gate) {
+            AgentMeters meters, ActivityLog activityLog, ConversationTurnGate gate, AutonomyGate autonomy) {
         this.config = config;
         this.sessions = sessions;
         this.agent = agent;
@@ -67,15 +70,19 @@ public class RoutineRunner {
         this.meters = meters;
         this.activityLog = activityLog;
         this.gate = gate;
+        this.autonomy = autonomy;
     }
 
     private record Execution(RoutineOutcome outcome, String destination, String conversationId) {
     }
 
-    /** The scheduled firing: does nothing while the owner has the routine switched off. */
+    /** The scheduled firing: does nothing while the owner has the routine switched off or autonomous work paused. */
     public RoutineOutcome runScheduled(Routine routine) {
         if (!enabled(routine)) {
             return RoutineOutcome.DISABLED;
+        }
+        if (autonomy.holds(AutonomySource.ROUTINE)) {
+            return RoutineOutcome.PAUSED;
         }
         return runNow(routine);
     }

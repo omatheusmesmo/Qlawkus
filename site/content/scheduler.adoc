@@ -81,6 +81,48 @@ curl -u qlawkus:PASSWORD -X POST localhost:8742/api/admin/routines/morning/run
 
 The reply is `{"routine":"weekly","outcome":"SENT"}`. The outcome is `SENT`, `NO_REPORT` (the agent had nothing to report, and you were told), `FAILED` (you were told) or `NO_DESTINATION` (no chat is known). Each run is logged as the job `routine-weekly` or `routine-morning` and appears in the job duration metric under that name.
 
+[#pause]
+== Pause all autonomous work
+
+Write `/pause` to stop everything the agent starts by itself, on any channel or in the console chat. Write `/pause off` to let it run again, and `/pause status` to see the state. Only the owner can send it, and it is answered without the model. There is no tool for it, so the agent can neither pause itself nor end a pause.
+
+[cols="1,3", options="header"]
+|===
+|Work |While paused
+
+|Scheduled tasks
+|A recurring task skips the run and waits for its next time. A one-time task that comes due is marked `missed`, as if the agent had been down: schedule it again if you still want it.
+
+|Weekly report and Monday briefing
+|Skipped. `POST /api/admin/routines/{weekly,morning}/run` still runs one, because you ask for it.
+
+|Heartbeat
+|Skipped until its next time. A skipped beat does not use the daily budget.
+
+|Crews
+|A new crew or a retry is refused. Workers that already run finish, and the ones in the queue wait until you resume. The time limit of a running crew keeps counting, so a long pause can end it.
+
+|Messages between sessions
+|Refused, and the agent is told why.
+|===
+
+These go on: your conversations, the work that is already running, background jobs, approvals with the turn that follows your decision, and the nightly upkeep of memory and skills. That upkeep calls no tools and sends no messages, and the journal of a night that is skipped could not be written later.
+
+Nothing that was skipped runs when you resume. The answer to `/pause off` says how much did not start.
+
+The pause survives a restart. It is the file `autonomy.json` in `qlawkus.agent.state.root`, with every cognition backend, so it works without a database. If that file cannot be read, the agent stays paused and the startup report says so. Write `/pause off` to replace it.
+
+Scripts use the admin API, with the same login as the other admin endpoints:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/autonomy
+curl -u qlawkus:$PASSWORD -X POST http://localhost:8080/api/admin/autonomy/pause
+curl -u qlawkus:$PASSWORD -X POST http://localhost:8080/api/admin/autonomy/resume
+----
+
+Each answers with `paused`, `since`, `unreadable` and `skipped`, the number of runs that did not start, by source, since the pause or the last restart. A change that cannot be saved answers `503`: a pause then holds until the process ends, and a resume does not happen.
+
 == What the agent can do
 
 Five tools, all available to the model in every conversation:
@@ -331,7 +373,7 @@ These limits are fixed in code. The only configuration for agent-created tasks i
 == Troubleshooting
 
 Task did not fire::
-Run `listScheduledTasks`. A `missed` task was due while the agent was down and was not run: cancel it and schedule it again. An `invalid` task has a schedule the scheduler cannot run. For an `active` task, look for its `Job ... started` line at the fire time. If there is none, check that the agent was running at that time and that the boot log shows `Restored agent tasks` with the task registered. Check the zone in the schedule reply, because a time that is correct in your zone may not be correct in `qlawkus.agent.timezone`.
+Run `listScheduledTasks`. A `missed` task was due while the agent was down or <<pause,paused>> and was not run: cancel it and schedule it again. An `invalid` task has a schedule the scheduler cannot run. For an `active` task, look for its `Job ... started` line at the fire time. If there is none, send `/pause status` to see whether autonomous work is paused, check that the agent was running at that time and that the boot log shows `Restored agent tasks` with the task registered. Check the zone in the schedule reply, because a time that is correct in your zone may not be correct in `qlawkus.agent.timezone`.
 
 Delivered nowhere::
 A `finished ... outcome=no-reply` line means the run produced a blank reply, which delivers nothing. A `failed` line means the run threw. A `finished ... outcome=kept` line means the reply is in the conversation that scheduled the task, because no chat was known then. A `finished ... outcome=queued` line means the agent handed the reply to the messaging layer. Look for `Reply delivered` or `Reply delivery failed` to see what the provider accepted. If the PostgreSQL debug history is enabled, look up the task ID and then its run ID to follow the entire execution through delivery. See xref:operations.adoc#_postgresql_debug_history[PostgreSQL debug history]. Also confirm the owner's sender is on the messaging allowlist, because only accepted messages record the owner's chat. A task that names a provider with no recorded chat is refused at schedule time, so it cannot be scheduled to go nowhere.

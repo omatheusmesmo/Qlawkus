@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
@@ -128,7 +129,7 @@ class HeartbeatActivityTest {
                 (prompt, destination) -> "Disk space low on rootfs",
                 clock, Runnable::run, new AgentMeters(new SimpleMeterRegistry()), ignored -> {
                 }, activityLog, (due, beat) -> {
-                });
+                }, AutonomyGate.OPEN);
 
         service.configure(new HeartbeatSettings(true, 1, "Sensitive checklist prompt", "telegram"));
         clock.advance(Duration.ofMinutes(1));

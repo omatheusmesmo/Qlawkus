@@ -690,6 +690,11 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |How each heartbeat run ended, by its outcome in lower case: `observed`, `notified`, `no_signal`, `no_op`, `duplicate`, `overlap_skipped`, `budget_exhausted`, `timeout`, `turn_failed` and the other failure outcomes. The failure outcomes lengthen the delay before the next beat. `qlawkus.job.duration` with `job="heartbeat"` times the runs that took time. See xref:scheduler.adoc#_heartbeat[Heartbeat].
 |`outcome`
 
+|`qlawkus.autonomy.paused` +
+`qlawkus.autonomy.skipped`
+|Whether the owner paused autonomous work (`1`) or not (`0`), and how many runs did not start because of it. See xref:scheduler.adoc#pause[Pause all autonomous work].
+|`source` on `skipped` (`scheduled-task`, `routine`, `heartbeat`, `crew`, `session-message`)
+
 |`qlawkus.approval.requests` +
 `qlawkus.approval.decisions` +
 `qlawkus.approval.executions` +
@@ -856,7 +861,9 @@ Two warnings are expected at boot and need no action. Quarkus logs `Deprecated c
 
 The `model` line is `DEGRADED` while the API key is missing and while the primary model's circuit is open, that is, while another tier is answering. The action then says to check the provider or to raise `LLM_TIMEOUT` if it only answers slowly.
 
-The report covers the core, storage, memory, model, messaging, crews, heartbeat, Google and Brag subsystems today, and the <<_risky_settings,risky settings>>. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet. The `memory` line reports stored vs indexed facts (`facts=N indexed=M`): while a vector rebuild is running, or is about to right after the start, it stays `OK` with `indexing=<pending>`, and if unindexed rows remain after it finishes or stops it reports `DEGRADED` with `unindexed=<N>`, `refused=<N>`, the last failure class/status, and `POST /api/admin/cognition/reconcile` (never fact text).
+The `autonomy` line is `DEGRADED` while xref:scheduler.adoc#pause[autonomous work is paused], so a pause that outlived a restart is not forgotten.
+
+The report covers the core, autonomy, storage, memory, model, messaging, crews, heartbeat, Google and Brag subsystems today, and the <<_risky_settings,risky settings>>. Other extensions add their lines as they are wired in, so a subsystem missing from the report has not been checked yet. The `memory` line reports stored vs indexed facts (`facts=N indexed=M`): while a vector rebuild is running, or is about to right after the start, it stays `OK` with `indexing=<pending>`, and if unindexed rows remain after it finishes or stops it reports `DEGRADED` with `unindexed=<N>`, `refused=<N>`, the last failure class/status, and `POST /api/admin/cognition/reconcile` (never fact text).
 
 === Risky settings
 

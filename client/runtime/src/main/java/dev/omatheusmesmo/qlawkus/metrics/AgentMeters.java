@@ -60,6 +60,9 @@ public class AgentMeters {
     public static final String JOB_ITEMS = "qlawkus.job.items";
     public static final String HEARTBEAT_RUNS = "qlawkus.heartbeat.runs";
 
+    public static final String AUTONOMY_PAUSED = "qlawkus.autonomy.paused";
+    public static final String AUTONOMY_SKIPPED = "qlawkus.autonomy.skipped";
+
     public static final String MODEL_FALLBACK = "qlawkus.model.fallback";
 
     public static final String SKILL_EXTRACTOR = "qlawkus.skills.extractor";
@@ -397,6 +400,20 @@ public class AgentMeters {
             if (!took.isZero()) {
                 job("heartbeat", took, 1, succeeded);
             }
+        }
+    }
+
+    /** Publishes 1 while autonomous work is paused and 0 otherwise. Micrometer holds {@code source} weakly. */
+    public <T> void autonomyPaused(T source, ToDoubleFunction<T> paused) {
+        if (registry != null) {
+            Gauge.builder(AUTONOMY_PAUSED, source, paused).register(registry);
+        }
+    }
+
+    /** Counts one piece of work that did not start because of the pause. */
+    public void autonomySkipped(String source) {
+        if (registry != null) {
+            registry.counter(AUTONOMY_SKIPPED, TAG_SOURCE, source).increment();
         }
     }
 

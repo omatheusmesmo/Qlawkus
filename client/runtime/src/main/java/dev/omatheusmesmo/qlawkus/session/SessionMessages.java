@@ -15,6 +15,8 @@ import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
 import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
+import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
@@ -56,19 +58,20 @@ public class SessionMessages {
     private final AgentDeliveryContext delivery;
     private final OwnerChatDirectory owners;
     private final Event<WorkflowResultReadyEvent> results;
+    private final AutonomyGate autonomy;
     private final Executor workers;
 
     @Inject
     public SessionMessages(SessionMailbox mailbox, ConversationTurnGate gate, ConversationLifecycle lifecycle,
             AgentRunner agent, AgentDeliveryContext delivery, OwnerChatDirectory owners,
-            Event<WorkflowResultReadyEvent> results) {
-        this(mailbox, gate, lifecycle, agent, delivery, owners, results,
+            Event<WorkflowResultReadyEvent> results, AutonomyGate autonomy) {
+        this(mailbox, gate, lifecycle, agent, delivery, owners, results, autonomy,
                 task -> Infrastructure.getDefaultWorkerPool().execute(task));
     }
 
     SessionMessages(SessionMailbox mailbox, ConversationTurnGate gate, ConversationLifecycle lifecycle, AgentRunner agent,
             AgentDeliveryContext delivery, OwnerChatDirectory owners, Event<WorkflowResultReadyEvent> results,
-            Executor workers) {
+            AutonomyGate autonomy, Executor workers) {
         this.mailbox = mailbox;
         this.gate = gate;
         this.lifecycle = lifecycle;
@@ -76,6 +79,7 @@ public class SessionMessages {
         this.delivery = delivery;
         this.owners = owners;
         this.results = results;
+        this.autonomy = autonomy;
         this.workers = workers;
     }
 
@@ -87,6 +91,10 @@ public class SessionMessages {
         String text = message.strip();
         if (text.length() > MAX_CHARS) {
             throw new NotSent("The message has " + text.length() + " characters and the limit is " + MAX_CHARS + ".");
+        }
+        if (autonomy.holds(AutonomySource.SESSION_MESSAGE)) {
+            throw new NotSent("The owner paused autonomous work, so no session may start a turn in another one. "
+                    + "Only the owner can end the pause.");
         }
         List<Session> open = mailbox.open();
         Session to = addressed(open, from, target);

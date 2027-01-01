@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiFunction;
 
 import jakarta.enterprise.event.Event;
@@ -60,6 +61,7 @@ class SessionToSessionTest {
     private final AgentDeliveryContext delivery = new AgentDeliveryContext();
     private final ConversationTurnGate gate = new ConversationTurnGate();
     private final OwnerChatDirectory owners = mock(OwnerChatDirectory.class);
+    private final AtomicBoolean paused = new AtomicBoolean();
     private final List<Turn> turns = new ArrayList<>();
     private final List<WorkflowResultReadyEvent> said = new ArrayList<>();
     private BiFunction<String, String, String> model = (conversation, prompt) -> "Reviewed.";
@@ -85,7 +87,7 @@ class SessionToSessionTest {
         });
         mailbox = new SessionMailbox(store);
         messages = new SessionMessages(mailbox, gate, mock(ConversationLifecycle.class), agent, delivery, owners, results,
-                Runnable::run);
+                paused::get, Runnable::run);
         delivery.set(CODE, "telegram", "42", false);
     }
 
@@ -101,6 +103,18 @@ class SessionToSessionTest {
         assertTrue(said.contains(new WorkflowResultReadyEvent("discord", "7", "77", "Reviewed.")), said.toString());
         assertEquals(CODE, delivery.memoryId(), "the turn must not leave its delivery context behind");
         assertFalse(gate.busy());
+    }
+
+    @Test
+    void whileAutonomousWorkIsPausedNothingIsLeftForTheOtherSession() {
+        paused.set(true);
+
+        NotSent refused = assertThrows(NotSent.class, () -> messages.send(CODE, REVIEW, "Look at the last commit."));
+
+        assertTrue(refused.getMessage().contains("paused autonomous work"), refused.getMessage());
+        assertEquals(List.of(), mailbox.openTurn(REVIEW));
+        assertEquals(List.of(), turns);
+        assertEquals(List.of(), said);
     }
 
     @Test
