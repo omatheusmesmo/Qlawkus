@@ -303,8 +303,9 @@ curl -u qlawkus:$PASSWORD -G http://localhost:8080/api/admin/workspace/repositor
 ----
 
 The first call lists the repositories as paths relative to the workspace (`.` is the workspace
-itself), down to six directories deep. Symbolic links are not followed. The second compares the
-work tree of one of them with its last commit, staged and unstaged changes together, and adds the
+itself), down to six directories deep. Symbolic links are not followed. The second takes one entry of
+that list, written the same way, and answers `404` for anything else. It compares the
+work tree of that repository with its last commit, staged and unstaged changes together, and adds the
 untracked files that `.gitignore` does not exclude. Each file has its `path`, `oldPath` (for a
 rename), `status` (`ADDED`, `MODIFIED`, `DELETED`, `RENAMED`, `TYPE_CHANGED` or `UNTRACKED`),
 `binary`, `truncated` and `diff`, a unified diff.

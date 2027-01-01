@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.rest;
 
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -32,13 +33,19 @@ public class WorkspaceAdminResource {
         return answer(Response.Status.OK, workspace.repositories());
     }
 
+    /** Only an entry of {@link #list} is opened, never the text of the request. */
     @GET
     @Path("diff")
     public Response diff(@QueryParam("repository") String repository) {
         if (repository == null || repository.isBlank()) {
             return error(Response.Status.BAD_REQUEST, "The repository parameter is required.");
         }
-        return switch (workspace.diff(repository)) {
+        Optional<String> listed = workspace.repositories().repositories().stream().filter(repository.strip()::equals)
+                .findFirst();
+        if (listed.isEmpty()) {
+            return error(Response.Status.NOT_FOUND, "That is not one of the listed repositories.");
+        }
+        return switch (workspace.diff(listed.get())) {
             case WorkspaceDiff.Outcome.Found found -> answer(Response.Status.OK, found.view());
             case WorkspaceDiff.Outcome.Refused refused -> error(Response.Status.BAD_REQUEST, refused.reason());
             case WorkspaceDiff.Outcome.Missing missing -> error(Response.Status.NOT_FOUND, missing.reason());
