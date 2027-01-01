@@ -247,6 +247,44 @@ Adapt the stream selector to your deployment labels. Divide `no_match` plus `amb
 those failures plus `matched` to measure the exact-match rejection rate before considering a
 fuzzy strategy. A rejected batch is counted once even if earlier replacements would have matched.
 
+== Workspace changes
+
+You can read what changed in the git repositories under the workspace without opening a shell. The
+answers are read-only: nothing is staged, checked out or written in the repository, not even the index.
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/workspace/repositories
+curl -u qlawkus:$PASSWORD -G http://localhost:8080/api/admin/workspace/repositories/diff \
+  --data-urlencode repository=my-project
+----
+
+The first call lists the repositories as paths relative to the workspace (`.` is the workspace
+itself), down to six directories deep. Symbolic links are not followed. The second compares the
+work tree of one of them with its last commit, staged and unstaged changes together, and adds the
+untracked files that `.gitignore` does not exclude. Each file has its `path`, `oldPath` (for a
+rename), `status` (`ADDED`, `MODIFIED`, `DELETED`, `RENAMED`, `TYPE_CHANGED` or `UNTRACKED`),
+`binary`, `truncated` and `diff`, a unified diff.
+
+The model, or whoever wrote a repository, could have put anything in it, so:
+
+* The diff does not read the repository's own git settings. Git runs on an empty git directory made
+for the request and readable only by the user that runs it, which borrows the repository's objects and files and a copy of its index. No hook, external diff
+driver, textconv, filter or fsmonitor program from a `.git/config` can run. The command goes through
+the same run-as user as the shell tool, with no shell and with an environment made from nothing.
+* A repository, a `.git` file, a work tree link or a borrowed object store that leads outside the
+workspace is refused, even with `qlawkus.workspace.restrict-to-workspace=false`. A repository with
+`objects/info/alternates` is refused too.
+* Credentials are masked in paths and patches, before anything is cut.
+* One patch is cut at 64 KiB and the whole answer at 512 KiB, at most 500 files, with the content of
+at most 100 untracked files. `truncated` says so, on the file and on the answer. The request stops
+after 30 seconds.
+
+Because the repository's settings are ignored, a repository that relies on them can show changes that
+`git status` does not: files converted by `core.autocrlf` or stored with Git LFS are shown as
+modified. A nested repository or submodule is shown by its commit only, not by what changed inside
+it. A repository that uses a split index cannot be read. The host needs `git`.
+
 == Add a custom tool
 
 A custom tool is a CDI bean annotated with `@QlawTool`. The agent discovers methods annotated with LangChain4j's `@Tool` at build time; no manual tool registry is needed. There is one instance of a tool for the whole agent, shared by every conversation, unless the bean declares another scope.
