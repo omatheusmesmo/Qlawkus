@@ -22,6 +22,7 @@
   var sessionSelect = document.getElementById('chat-session');
   var sessionForm = document.getElementById('chat-session-form');
   var tierSelect = document.getElementById('chat-tier');
+  var planToggle = document.getElementById('chat-plan-toggle');
   var tierKey = 'qlawkus-chat-tier';
   if (sessionSelect && sessionForm) {
     sessionSelect.addEventListener('change', function () {
@@ -82,6 +83,64 @@
       .then(function (response) { return response.ok ? response.json() : { tiers: null }; })
       .then(function (body) { fillTiers(body && body.tiers); })
       .catch(function () { fillTiers(null); });
+  }
+  var planUrl = '/api/admin/plan/' + encodeURIComponent(sessionId || '');
+  var planVersion = null;
+  function readPlan() {
+    if (!planToggle || !sessionId) {
+      return Promise.resolve(null);
+    }
+    return fetch(planUrl, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+      .then(function (response) { return response.ok ? response.json() : null; })
+      .then(function (body) {
+        if (body) {
+          planToggle.checked = Boolean(body.enabled);
+        }
+        return body;
+      })
+      .catch(function () { return null; });
+  }
+  function planNotShown(error) {
+    console.error('The plan could not be shown', error);
+  }
+  function showNewPlan() {
+    readPlan().then(function (body) {
+      if (body && body.text && body.version !== planVersion) {
+        var message = addMessage('assistant');
+        var text = make('div', 'md');
+        message.bubble.appendChild(text);
+        QkMarkdown.render(text, body.text);
+        follow();
+      }
+      planVersion = body && body.version;
+    }).catch(planNotShown);
+  }
+  if (planToggle && sessionId) {
+    readPlan().then(function (body) { planVersion = body && body.version; }).catch(planNotShown);
+    planToggle.addEventListener('change', function () {
+      var wanted = planToggle.checked;
+      planToggle.disabled = true;
+      fetch(planUrl, {
+        method: wanted ? 'PUT' : 'DELETE',
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin'
+      })
+        .then(function (response) {
+          if (!response.ok) {
+            throw new Error('plan toggle failed');
+          }
+          return response.json();
+        })
+        .then(function (body) {
+          planToggle.checked = Boolean(body && body.enabled);
+        })
+        .catch(function () {
+          planToggle.checked = !wanted;
+        })
+        .finally(function () {
+          planToggle.disabled = false;
+        });
+    });
   }
   var streaming = false;
   var controller = null;
@@ -977,6 +1036,7 @@
       turnId = '';
       setStreaming(false);
       follow();
+      showNewPlan();
     });
   }
 

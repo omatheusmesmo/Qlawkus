@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.config;
 
+import java.time.Duration;
 import java.util.List;
 
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
@@ -96,6 +97,26 @@ public interface AgentConfig {
      * What the program adds to a reply when the last build or test run of the conversation is still red.
      */
     Verification verification();
+
+    /**
+     * Plan mode: record non-read tool calls instead of executing them, then run them only after owner approval.
+     */
+    Plan plan();
+
+    interface Plan {
+
+        /**
+         * How long a recorded plan waits for approval before expiring without running.
+         */
+        @WithDefault("30m")
+        Duration expiry();
+
+        /**
+         * Maximum number of steps recorded in one plan. Further non-read calls are refused instead of recorded.
+         */
+        @WithDefault("30")
+        int maxSteps();
+    }
 
     interface Verification {
 

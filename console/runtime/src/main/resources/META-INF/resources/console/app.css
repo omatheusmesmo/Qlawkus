@@ -1285,9 +1285,11 @@ p.ov-label { margin: 0 0 8px; }
   content: ""; position: absolute; right: 16px; top: 50%; width: 6px; height: 6px; pointer-events: none;
   border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: translateY(-70%) rotate(45deg);
 }
+.plan-toggle::after { content: none; }
+.plan-toggle input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 .chat-session { width: auto; min-width: 0; max-width: 280px; min-height: 36px; padding-right: 36px; appearance: none; cursor: pointer; }
 
-.chat-gauge { display: grid; gap: 6px; width: min(280px, 100%); min-width: 0; font-size: 13px; color: var(--muted); }
+.chat-gauge { display: grid; gap: 6px; flex: 1 1 200px; max-width: 280px; min-width: 0; font-size: 13px; color: var(--muted); }
 .chat-gauge-text { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; line-height: 1.35; }
 .chat-gauge strong { font-family: var(--mono); font-weight: 600; color: var(--text); }
 .gauge-track { display: block; height: 6px; border-radius: 999px; background: var(--border); overflow: hidden; }
@@ -1476,7 +1478,7 @@ p.ov-label { margin: 0 0 8px; }
   .chat-head { padding: 10px 14px; }
   .session-pick { width: 100%; }
   .chat-session { flex: 1; max-width: none; }
-  .chat-gauge { width: 100%; }
+  .chat-gauge { flex-basis: 100%; max-width: none; }
   .chat-log { padding: 16px 14px 14px; gap: 16px; }
   .chat-error { margin: 0 14px 10px; }
   .chat-form { padding: 10px 14px 12px; }

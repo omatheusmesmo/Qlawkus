@@ -213,11 +213,11 @@ public final class ApprovalCards {
     }
 
     /** A lifetime as an owner reads it: "24 h", "90 min", "3 days" (or "3 dias"). */
-    static String relative(Duration lifetime, String language) {
+    public static String relative(Duration lifetime, String language) {
         return ApprovalMessages.of(language).lifetime(lifetime);
     }
 
-    static String relative(Duration lifetime) {
+    public static String relative(Duration lifetime) {
         return relative(lifetime, null);
     }
 

@@ -92,6 +92,7 @@ public class MeteredToolExecutor implements ToolExecutor {
             Duration elapsed = Duration.ofNanos(System.nanoTime() - startedAt);
             ToolOutcome outcome = outcomeOf(failure, result, isError, scope);
             scope.close();
+            ToolCallOutcome.notifyObserver(outcome);
             meters.tool(toolName, elapsed, outcome);
             if (failure == null) {
                 Log.infof("Tool call %s outcome=%s duration=%dms", toolName, outcome.tag(), elapsed.toMillis());

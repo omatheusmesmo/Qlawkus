@@ -10,6 +10,7 @@ import dev.langchain4j.invocation.InvocationContext;
 import dev.langchain4j.service.tool.ToolExecutionResult;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
+import dev.omatheusmesmo.qlawkus.plan.PlanMode;
 import dev.omatheusmesmo.qlawkus.tool.ToolSuccesses;
 import io.quarkiverse.langchain4j.runtime.tool.QuarkusToolExecutor;
 
@@ -25,11 +26,17 @@ public class StreamedToolWrapper implements QuarkusToolExecutor.Wrapper {
 
     private final StreamedToolContext streamed;
     private final ToolSuccesses successes;
+    private final PlanMode planMode;
 
     @Inject
-    public StreamedToolWrapper(StreamedToolContext streamed, ToolSuccesses successes) {
+    public StreamedToolWrapper(StreamedToolContext streamed, ToolSuccesses successes, PlanMode planMode) {
         this.streamed = streamed;
         this.successes = successes;
+        this.planMode = planMode;
+    }
+
+    public StreamedToolWrapper(StreamedToolContext streamed, ToolSuccesses successes) {
+        this(streamed, successes, null);
     }
 
     @Override
@@ -37,12 +44,22 @@ public class StreamedToolWrapper implements QuarkusToolExecutor.Wrapper {
             BiFunction<ToolExecutionRequest, InvocationContext, ToolExecutionResult> next,
             QuarkusToolExecutor executor) {
         try (StreamedToolContext.Entered ignored = streamed.enter(context.chatMemoryId())) {
+            if (planMode != null && planMode.isServiceTool(request.name())) {
+                planMode.rememberServiceExecutor(request.name(), executor);
+                if (planMode.shouldRecord(request.name(), context.chatMemoryId())) {
+                    String notice = planMode.record(context.chatMemoryId(), request.name(), request.arguments());
+                    return ToolExecutionResult.builder().resultText(notice).build();
+                }
+            }
             ToolExecutionResult result;
             boolean worked;
+            ToolOutcome outcome;
             try (ToolCallOutcome scope = ToolCallOutcome.open()) {
                 result = next.apply(request, context);
-                worked = !result.isError() && scope.reported().filter(outcome -> outcome != ToolOutcome.OK).isEmpty();
+                worked = !result.isError() && scope.reported().filter(reported -> reported != ToolOutcome.OK).isEmpty();
+                outcome = worked ? ToolOutcome.OK : scope.reported().orElse(ToolOutcome.ERROR);
             }
+            ToolCallOutcome.notifyObserver(outcome);
             if (worked) {
                 successes.announce(request.name());
             }
