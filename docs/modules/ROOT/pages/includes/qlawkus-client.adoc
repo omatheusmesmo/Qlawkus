@@ -1233,7 +1233,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-OpenAI-compatible provider profile for embeddings. When unset, follows `qlawkus.openai.kind`.
+OpenAI-compatible provider profile for embeddings. When unset, follows `qlawkus.openai.kind`, and a provider with no embeddings (groq, xai, openrouter) uses the local Ollama of the fallback tier.
 
 
 ifdef::add-copy-button-to-env-var[]

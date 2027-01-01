@@ -1,11 +1,15 @@
 package dev.omatheusmesmo.qlawkus.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import io.smallrye.config.PropertiesConfigSource;
 import io.smallrye.config.SmallRyeConfig;
@@ -221,5 +225,78 @@ class LlmKindConfigSourceFactoryTest {
                 LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY, "48000"));
         assertEquals("48000",
                 explicitProfileOverride.getConfigValue(LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY).getValue());
+    }
+
+    private static final String EMBEDDING_MODEL = "qlawkus.embedding.model-name";
+    private static final String EMBEDDING_API_KEY = "qlawkus.embedding.api-key";
+    private static final String EMBEDDING_SIZE = "qlawkus.embedding.vector-size";
+
+    /** The setup wizard offers every kind, so none of them may keep the application from starting. */
+    @ParameterizedTest
+    @EnumSource(ProviderKind.class)
+    void everyKindResolvesWithNothingElseSet(ProviderKind kind) {
+        SmallRyeConfig config = configWith(Map.of("LLM_KIND", kind.name(), "LLM_API_KEY", "chat-secret"));
+
+        for (String key : List.of(EMBEDDING_BASE_URL, EMBEDDING_MODEL, EMBEDDING_API_KEY, EMBEDDING_SIZE)) {
+            assertNotNull(config.getConfigValue(key).getValue(), key);
+        }
+    }
+
+    @Test
+    void aKindWithoutEmbeddingsUsesTheLocalOllamaAndKeepsItsKeyToItself() {
+        SmallRyeConfig config = configWith(Map.of("LLM_KIND", "groq", "LLM_API_KEY", "chat-secret"));
+
+        assertEquals("http://localhost:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("mxbai-embed-large", config.getConfigValue(EMBEDDING_MODEL).getValue());
+        assertEquals("1024", config.getConfigValue(EMBEDDING_SIZE).getValue());
+        assertEquals("no-key", config.getConfigValue(EMBEDDING_API_KEY).getValue());
+        assertNull(config.getConfigValue("qlawkus.embedding.dimensions").getValue());
+        assertEquals("chat-secret", config.getConfigValue(PRIMARY_API_KEY).getValue());
+    }
+
+    @Test
+    void theLocalEmbeddingsFollowTheOllamaOfTheFallbackTier() {
+        SmallRyeConfig config = configWith(Map.of("LLM_KIND", "xai",
+                "quarkus.langchain4j.ollama.\"fallback\".base-url", "http://ollama:11434/",
+                "quarkus.langchain4j.ollama.\"fallback\".embedding-model.model-name", "bge-m3",
+                "EMBEDDING_DIMENSION", "768"));
+
+        assertEquals("http://ollama:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("bge-m3", config.getConfigValue(EMBEDDING_MODEL).getValue());
+        assertEquals("768", config.getConfigValue(EMBEDDING_SIZE).getValue());
+    }
+
+    /** The way {@code application.properties} ties the documented variables to the keys of the fallback tier. */
+    @Test
+    void theLocalEmbeddingsReadTheVariablesOfTheFallbackTierThroughTheProperties() {
+        SmallRyeConfig config = configWith(Map.of("LLM_KIND", "groq",
+                "OLLAMA_FALLBACK_BASE_URL", "http://ollama:11434",
+                "OLLAMA_FALLBACK_EMBEDDING_MODEL", "bge-m3",
+                "quarkus.langchain4j.ollama.\"fallback\".base-url", "${OLLAMA_FALLBACK_BASE_URL:http://localhost:11434}",
+                "quarkus.langchain4j.ollama.\"fallback\".embedding-model.model-name",
+                "${OLLAMA_FALLBACK_EMBEDDING_MODEL:mxbai-embed-large}"));
+
+        assertEquals("http://ollama:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("bge-m3", config.getConfigValue(EMBEDDING_MODEL).getValue());
+    }
+
+    @Test
+    void theLocalEmbeddingsReadTheVariablesOfTheFallbackTierWithoutTheProperties() {
+        SmallRyeConfig config = configWith(Map.of("LLM_KIND", "groq",
+                "OLLAMA_FALLBACK_BASE_URL", "http://ollama:11434",
+                "OLLAMA_FALLBACK_EMBEDDING_MODEL", "bge-m3"));
+
+        assertEquals("http://ollama:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("bge-m3", config.getConfigValue(EMBEDDING_MODEL).getValue());
+    }
+
+    @Test
+    void anEmbeddingKindWinsOverTheLocalOllama() {
+        SmallRyeConfig config = configWith(Map.of("LLM_KIND", "openrouter", "LLM_EMBEDDING_KIND", "nvidia",
+                "LLM_EMBEDDING_API_KEY", "embedding-secret"));
+
+        assertEquals(NVIDIA_BASE_URL, config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("nvidia/nemotron-3.5-embed-1b", config.getConfigValue(EMBEDDING_MODEL).getValue());
+        assertEquals("embedding-secret", config.getConfigValue(EMBEDDING_API_KEY).getValue());
     }
 }

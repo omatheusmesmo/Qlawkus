@@ -39,6 +39,11 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
 
     private static final int ORDINAL = 90;
     private static final String NO_KEY_PLACEHOLDER = "no-key";
+    private static final String LOCAL_URL_KEY = "quarkus.langchain4j.ollama.\"fallback\".base-url";
+    private static final String LOCAL_URL = "http://localhost:11434";
+    private static final String LOCAL_EMBEDDING_MODEL_KEY = "quarkus.langchain4j.ollama.\"fallback\".embedding-model.model-name";
+    private static final String LOCAL_EMBEDDING_MODEL = "mxbai-embed-large";
+    private static final int LOCAL_EMBEDDING_DIMENSIONS = 1024;
     private static final String PRIMARY_API_KEY_REFERENCE = "${quarkus.langchain4j.openai.\"primary\".api-key}";
 
     /**
@@ -87,25 +92,24 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
 
         ProviderKind embKind = ProviderKind.of(
                 value(context, kind.name(), "qlawkus.openai.embedding.kind", "LLM_EMBEDDING_KIND"));
-        String embApiKey = value(context, apiKey, "LLM_EMBEDDING_API_KEY");
-        String embBaseUrlDefault = embKind == kind ? baseUrl : embKind.baseUrl();
-        String embBaseUrl = value(context, embBaseUrlDefault, "LLM_EMBEDDING_BASE_URL");
-
         // Note: we do NOT read the native quarkus embedding-model.model-name here — it carries the
         // extension's @WithDefault ("text-embedding-ada-002"), which would shadow the kind default.
         // Override the embedding model via LLM_EMBEDDING_MODEL.
         String embModel = value(context, null, "LLM_EMBEDDING_MODEL");
+        boolean localEmbeddings = embModel == null && !embKind.hasEmbeddings();
         if (embModel == null) {
-            embModel = embKind.embeddingModel().orElseThrow(() -> new IllegalArgumentException(
-                    ("Embedding kind '%s' provides no embeddings. Set LLM_EMBEDDING_KIND to a provider "
-                            + "that does (openai, nvidia, deepseek, mistral) or set LLM_EMBEDDING_MODEL.")
-                            .formatted(embKind)));
+            embModel = embKind.embeddingModel().orElseGet(
+                    () -> value(context, LOCAL_EMBEDDING_MODEL, LOCAL_EMBEDDING_MODEL_KEY,
+                            "OLLAMA_FALLBACK_EMBEDDING_MODEL"));
         }
+        String embApiKey = value(context, localEmbeddings ? NO_KEY_PLACEHOLDER : apiKey, "LLM_EMBEDDING_API_KEY");
+        String embBaseUrlDefault = embKind == kind ? baseUrl : embKind.baseUrl();
+        String embBaseUrl = value(context, localEmbeddings ? localEmbeddingUrl(context) : embBaseUrlDefault,
+                "LLM_EMBEDDING_BASE_URL");
 
-        String embDimsDefault = embKind.embeddingDimensions() > 0
-                ? String.valueOf(embKind.embeddingDimensions())
-                : null;
-        String embDims = value(context, embDimsDefault, "EMBEDDING_DIMENSION");
+        int knownDimensions = localEmbeddings ? LOCAL_EMBEDDING_DIMENSIONS : embKind.embeddingDimensions();
+        String embDims = value(context, knownDimensions > 0 ? String.valueOf(knownDimensions) : null,
+                "EMBEDDING_DIMENSION");
         if (embDims == null) {
             throw new IllegalArgumentException(
                     "Embedding dimension is unknown for kind '%s'; set EMBEDDING_DIMENSION.".formatted(embKind));
@@ -137,6 +141,16 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
         embKind.embeddingInputType().ifPresent(type -> emitted.put("qlawkus.embedding.input-type", type));
 
         return List.of(new PropertiesConfigSource(emitted, "qlawkus-llm-kind", ORDINAL));
+    }
+
+    /**
+     * The OpenAI-compatible endpoint of the Ollama that serves the fallback tier. It serves the embeddings of a kind
+     * that has none, because this source runs before anything else: failing here would also take down the console
+     * where the owner chose that kind.
+     */
+    private static String localEmbeddingUrl(ConfigSourceContext context) {
+        String url = value(context, LOCAL_URL, LOCAL_URL_KEY, "OLLAMA_FALLBACK_BASE_URL").strip();
+        return (url.endsWith("/") ? url.substring(0, url.length() - 1) : url) + "/v1";
     }
 
     /**

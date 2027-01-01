@@ -212,6 +212,8 @@ echo "LLM_API_KEY=nvapi-xxxx" >> .env
 ./run.sh prod
 ----
 
+`groq`, `xai` and `openrouter` have no embedding model, which the memory search needs. With one of them, embeddings come from the local Ollama of the fallback tier (`OLLAMA_FALLBACK_BASE_URL` and `OLLAMA_FALLBACK_EMBEDDING_MODEL`), which `docker-compose.yml` and `docker-compose.local.yml` include and `docker-compose.files.yml` does not. Without an Ollama the agent still answers, but without that search. To use another provider for embeddings, set `LLM_EMBEDDING_KIND` and `LLM_EMBEDDING_API_KEY`.
+
 The container maps host port *8742* to container `8080` (the Google OAuth redirect URI expects 8742).
 
 For the native image (faster startup, lower memory; the native compile is heavy -- minutes and several GB of RAM):
