@@ -2,8 +2,13 @@
 <div class="chat-approval" id="chat-approval-{r.id}">
     {#include console/card card=r.card /}
     <div class="row-actions approval-actions">
+        {#if r.status == 'NEEDS_REVIEW'}
+        <button class="btn btn-primary btn-sm" hx-post="/api/admin/approvals/{r.id}/close" hx-target="#chat-approval-result" hx-swap="innerHTML" data-ok="Closed. The interrupted call was not run again.">Close</button>
+        <button class="btn btn-danger btn-sm" hx-post="/api/admin/approvals/{r.id}/rerun" data-confirm-action="Run again" data-confirm-target="{r.toolName}" data-confirm="The first try may already have had its effect. The stored call runs once more, with the same checks as the first time." hx-target="#chat-approval-result" hx-swap="innerHTML" data-ok="The stored call is running again.">Run again</button>
+        {#else}
         <button class="btn btn-primary btn-sm" hx-post="/api/admin/approvals/{r.id}/approve" data-confirm-action="Approve and run" data-confirm-target="{r.toolName}" data-confirm="The stored call runs once now, with the arguments shown in the card." hx-target="#chat-approval-result" hx-swap="innerHTML" data-ok="Approved. The agent resumes in this chat.">Approve</button>
         <button class="btn btn-danger btn-sm" hx-post="/api/admin/approvals/{r.id}/deny" hx-target="#chat-approval-result" hx-swap="innerHTML" data-ok="Denied. The action will not run.">Deny</button>
+        {/if}
     </div>
 </div>
 {/for}

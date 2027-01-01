@@ -48,13 +48,19 @@ public class ApprovalsConsoleResource {
                 .filter(request -> request.status() == ApprovalStatus.PENDING)
                 .map(this::row)
                 .toList();
+        List<ApprovalRow> review = requests.stream()
+                .filter(request -> request.status() == ApprovalStatus.NEEDS_REVIEW)
+                .map(this::row)
+                .toList();
         List<ApprovalRow> decided = requests.stream()
-                .filter(request -> request.status() != ApprovalStatus.PENDING)
+                .filter(request -> request.status() != ApprovalStatus.PENDING
+                        && request.status() != ApprovalStatus.NEEDS_REVIEW)
                 .map(this::row)
                 .toList();
         return approvals
                 .data("active", "approvals")
                 .data("pending", pending)
+                .data("review", review)
                 .data("decided", decided)
                 .data("pendingCount", pending.size())
                 .data("tally", ApprovalTally.of(requests.stream().map(ApprovalRequest::status).toList()));
@@ -70,7 +76,8 @@ public class ApprovalsConsoleResource {
         List<ApprovalRow> pending = sessionId == null || sessionId.isBlank()
                 ? List.of()
                 : store.list().stream()
-                        .filter(request -> request.status() == ApprovalStatus.PENDING)
+                        .filter(request -> request.status() == ApprovalStatus.PENDING
+                                || request.status() == ApprovalStatus.NEEDS_REVIEW)
                         .filter(request -> sessionId.strip().equals(request.memoryId()))
                         .map(this::row)
                         .toList();

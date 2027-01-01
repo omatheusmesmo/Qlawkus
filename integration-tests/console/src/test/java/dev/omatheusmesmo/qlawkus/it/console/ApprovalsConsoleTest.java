@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.net.URL;
+import java.time.Instant;
 import java.util.List;
 
 import jakarta.inject.Inject;
@@ -16,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStore;
 import io.quarkus.test.common.http.TestHTTPResource;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -31,6 +33,9 @@ class ApprovalsConsoleTest {
 
     @Inject
     ApprovalService approvals;
+
+    @Inject
+    ApprovalStore store;
 
     @TestHTTPResource
     URL base;
@@ -131,6 +136,22 @@ class ApprovalsConsoleTest {
     }
 
     @Test
+    void aNeedsReviewRequestOffersCloseAndRunAgainAndNotTheOldApproveButton() {
+        String id = needsReview("review-owner@example.com");
+
+        ConsoleAuth.session()
+                .when().get("/console/approvals")
+                .then().statusCode(200)
+                .body(containsString("id=\"approval-" + id + "\""))
+                .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/close\""))
+                .body(containsString("hx-post=\"/api/admin/approvals/" + id + "/rerun\""))
+                .body(containsString("data-confirm="))
+                .body(containsString("first try may already have had its effect"))
+                .body(not(containsString("hx-post=\"/api/admin/approvals/" + id + "/approve\"")))
+                .body(not(containsString("hx-post=\"/api/admin/approvals/" + id + "/deny\"")));
+    }
+
+    @Test
     void aDecidedRequestIsListedInTheHistoryWithItsStatus() {
         String id = pendingId("history-owner@example.com");
         approvals.deny(id, "console-test");
@@ -202,5 +223,15 @@ class ApprovalsConsoleTest {
                 .findFirst()
                 .map(ApprovalRequest::id)
                 .orElseThrow();
+    }
+
+    private String needsReview(String recipient) {
+        String id = pendingId(recipient);
+        Instant now = Instant.now();
+        store.transition(id, ApprovalStatus.PENDING, request -> request.decide(ApprovalStatus.APPROVED, now, "test")
+                .settle(ApprovalStatus.EXECUTING, "running"));
+        store.transition(id, ApprovalStatus.EXECUTING,
+                request -> request.settle(ApprovalStatus.NEEDS_REVIEW, "interrupted"));
+        return id;
     }
 }

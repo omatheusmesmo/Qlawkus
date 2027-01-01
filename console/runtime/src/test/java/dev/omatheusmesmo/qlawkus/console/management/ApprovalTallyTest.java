@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.console.management;
 
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.APPROVED;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.CLOSED;
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.DENIED;
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTED;
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTING;
@@ -25,7 +26,7 @@ class ApprovalTallyTest {
 
     @Test
     void failedAndReviewRequestsAreInTheHistoryButInNoTile() {
-        assertEquals(new ApprovalTally(0, 0, 0, 0), ApprovalTally.of(List.of(FAILED, NEEDS_REVIEW)));
+        assertEquals(new ApprovalTally(0, 0, 0, 0), ApprovalTally.of(List.of(FAILED, NEEDS_REVIEW, CLOSED)));
     }
 
     @Test

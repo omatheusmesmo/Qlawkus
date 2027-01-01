@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.rest;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 
 import jakarta.inject.Inject;
 import jakarta.ws.rs.GET;
@@ -19,11 +20,11 @@ import dev.omatheusmesmo.qlawkus.dto.ApprovalView;
 import io.quarkus.security.Authenticated;
 
 /**
- * The owner's view of the approval queue. Inspection and the two decisions are the only operations:
- * there is deliberately no endpoint that runs a tool, so a decision can only release a call the owner
- * already saw recorded. A successful decision answers 204 and the record is read back with GET; a refused
- * one answers 409 and an unknown id 404, both with an {@code error} message. Every endpoint is
- * {@code @Authenticated}; the model has no route to any of them.
+ * The owner's view of the approval queue. Inspection, the two decisions, and the two review actions
+ * are the only operations: there is deliberately no endpoint that runs a tool by name, so a decision
+ * can only release a call the owner already saw recorded. A successful decision answers 204 and the
+ * record is read back with GET; a refused one answers 409 and an unknown id 404, both with an
+ * {@code error} message. Every endpoint is {@code @Authenticated}; the model has no route to any of them.
  */
 @Path("/api/admin/approvals")
 @Authenticated
@@ -67,14 +68,34 @@ public class ApprovalAdminResource {
         return decide(id, security, false);
     }
 
+    @POST
+    @Path("{id}/close")
+    public Response close(@PathParam("id") String id, @Context SecurityContext security) {
+        return review(id, security, true);
+    }
+
+    @POST
+    @Path("{id}/rerun")
+    public Response rerun(@PathParam("id") String id, @Context SecurityContext security) {
+        return review(id, security, false);
+    }
+
     private Response decide(String id, SecurityContext security, boolean approve) {
+        return finish(id, security, actor -> approve ? approvals.approve(id, actor) : approvals.deny(id, actor));
+    }
+
+    private Response review(String id, SecurityContext security, boolean close) {
+        return finish(id, security, actor -> close ? approvals.close(id, actor) : approvals.runAgain(id, actor));
+    }
+
+    private Response finish(String id, SecurityContext security, Function<String, ApprovalService.Decision> action) {
         if (!ApprovalRequest.isValidId(id)) {
             return error(Response.Status.BAD_REQUEST, "Approval ids are 32 lower-case hex characters");
         }
         String actor = security.getUserPrincipal() == null
                 ? ADMIN_ACTOR
                 : ADMIN_ACTOR + ":" + security.getUserPrincipal().getName();
-        ApprovalService.Decision decision = approve ? approvals.approve(id, actor) : approvals.deny(id, actor);
+        ApprovalService.Decision decision = action.apply(actor);
         if (decision.request() == null) {
             return error(Response.Status.NOT_FOUND, decision.message());
         }

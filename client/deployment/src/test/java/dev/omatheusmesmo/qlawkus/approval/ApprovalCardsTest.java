@@ -82,6 +82,8 @@ class ApprovalCardsTest {
                 "Expired without a decision, so nothing ran.");
         assertSettled(prompt, pending, ApprovalStatus.NEEDS_REVIEW, CardState.NEEDS_YOU,
                 "Interrupted by a restart; check whether it ran.");
+        assertSettled(prompt, pending, ApprovalStatus.CLOSED, CardState.DONE,
+                "Review closed; the call was not run again.");
     }
 
     private static void assertSettled(MessageCard prompt, ApprovalRequest pending, ApprovalStatus status,

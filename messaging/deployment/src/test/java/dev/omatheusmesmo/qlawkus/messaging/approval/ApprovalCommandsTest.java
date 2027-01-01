@@ -54,6 +54,22 @@ class ApprovalCommandsTest {
     }
 
     @Test
+    void anOldApproveCommandStillUsesApproveAndNeverAReviewAction() {
+        ApprovalService approvals = Mockito.mock(ApprovalService.class);
+        when(approvals.approve(ID, "messaging:telegram:42"))
+                .thenReturn(new ApprovalService.Decision(false, null,
+                        "Approval request is already needs_review; nothing was run."));
+        ApprovalCommands commands = new ApprovalCommands(approvals);
+
+        String reply = commands.handle(message("/approve " + ID), message -> true);
+
+        verify(approvals).approve(ID, "messaging:telegram:42");
+        Mockito.verify(approvals, Mockito.never()).close(anyString(), anyString());
+        Mockito.verify(approvals, Mockito.never()).runAgain(anyString(), anyString());
+        assertTrue(reply.contains("needs_review"));
+    }
+
+    @Test
     void aDenyDecisionUsesTheDenyPath() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
         when(approvals.deny(ID, "messaging:telegram:42"))

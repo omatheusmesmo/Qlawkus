@@ -60,6 +60,34 @@
     <div id="approval-result" class="result"></div>
 </section>
 
+{#if review}
+<section class="panel" aria-labelledby="approval-review-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">Needs you</p>
+            <h2 id="approval-review-title">Interrupted calls</h2>
+        </div>
+        <span class="pill pill-warn">{review.size} to review</span>
+    </div>
+    <p class="muted">A restart cut these calls. Close the request, or run the stored call again. The first try may already have had its effect.</p>
+    <ul class="approval-grid">
+    {#for r in review}
+        <li class="approval-item" id="approval-{r.id}">
+            {#include console/card card=r.card /}
+            <div class="approval-meta">
+                <p class="approval-tool-line"><span class="approval-label">Tool</span> <span class="mono approval-tool">{r.toolName}</span></p>
+                <pre class="approval-preview mono">{r.preview}</pre>
+            </div>
+            <div class="row-actions approval-actions">
+                <button class="btn btn-primary btn-sm" hx-post="/api/admin/approvals/{r.id}/close" hx-target="#approval-result" hx-swap="innerHTML" data-ok="Closed. The interrupted call was not run again.">Close</button>
+                <button class="btn btn-danger btn-sm" hx-post="/api/admin/approvals/{r.id}/rerun" data-confirm-action="Run again" data-confirm-target="{r.toolName}" data-confirm="The first try may already have had its effect. The stored call runs once more, with the same checks as the first time." hx-target="#approval-result" hx-swap="innerHTML" data-ok="The stored call is running again.">Run again</button>
+            </div>
+        </li>
+    {/for}
+    </ul>
+</section>
+{/if}
+
 <section class="panel" aria-labelledby="approval-history-title">
     <div class="section-heading">
         <div>

@@ -117,6 +117,7 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
             case EXECUTED -> request.resultSummary();
             case FAILED -> "The change was not applied: " + request.resultSummary();
             case DENIED -> "The change was denied and nothing changed.";
+            case CLOSED -> "The review was closed and the change was not applied again.";
             default -> "The change is " + request.status().name().toLowerCase(Locale.ROOT) + ".";
         };
         resultEvent.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.REPLY, request.providerId(), request.chatId(),

@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.APPROVED;
+import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.CLOSED;
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.DENIED;
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTED;
 import static dev.omatheusmesmo.qlawkus.approval.ApprovalStatus.EXECUTING;
@@ -72,6 +73,7 @@ public class ApprovalService implements ApprovalGate {
     private static final String DENIED_SUMMARY = "denied by the owner; not run";
     private static final String EXPIRED_SUMMARY = "expired without a decision; not run";
     private static final String REVIEW_SUMMARY = "the process stopped before the outcome was recorded; not replayed";
+    private static final String CLOSED_SUMMARY = "closed by the owner after review; not run again";
     private static final String RUNNING_SUMMARY = "running";
     private static final HexFormat HEX = HexFormat.of();
 
@@ -270,31 +272,13 @@ public class ApprovalService implements ApprovalGate {
             return alreadyDecided(id);
         }
         ApprovalRequest settled = decided.get();
-        if (settled.status() == EXPIRED || settled.status() == FAILED) {
-            notifier.changed(settled);
-        }
         if (settled.status() == EXPIRED) {
+            notifier.changed(settled);
             meters.approvalDecision(AgentMeters.DECISION_EXPIRED);
             notifier.notifyOrigin(settled, expiredNotice(settled));
             return new Decision(false, settled, "Approval request " + id + " expired; nothing was run.");
         }
-        if (settled.status() == FAILED) {
-            meters.approvalDecision(AgentMeters.DECISION_REFUSED);
-            notifier.notifyOrigin(settled, bindingNotice(settled));
-            return new Decision(false, settled, "Refused: the arguments no longer match request " + id
-                    + "; nothing was run.");
-        }
-        Optional<ApprovalRequest> running = store.transition(id, APPROVED, request -> request.settle(EXECUTING,
-                RUNNING_SUMMARY));
-        if (running.isEmpty()) {
-            return alreadyDecided(id);
-        }
-        meters.approvalDecision(AgentMeters.DECISION_APPROVED);
-        Log.infof("Approval request %s approved; running tool %s", id, settled.toolName());
-        ApprovalRequest started = running.get();
-        notifier.changed(started);
-        executor.execute(() -> execute(started));
-        return new Decision(true, started, "Approval accepted; the action is running and its outcome will follow.");
+        return release(settled, "approved", "Approval accepted; the action is running and its outcome will follow.");
     }
 
     /** Refuses a pending request. A denied request can never be approved or run afterwards. */
@@ -340,6 +324,68 @@ public class ApprovalService implements ApprovalGate {
         meters.approvalDecision(AgentMeters.DECISION_DENIED);
         Log.infof("Approval request %s denied", id);
         return new Decision(true, settled, "Denied; the action will not run.");
+    }
+
+    /**
+     * Closes a request a restart left for review. Nothing runs. {@code approve} and {@code deny} stay on
+     * {@code PENDING}, so an old card cannot finish this review.
+     */
+    public Decision close(String id, String actor) {
+        if (store.find(id).isEmpty()) {
+            return notFound();
+        }
+        Instant now = clock.instant();
+        Optional<ApprovalRequest> decided = store.transition(id, NEEDS_REVIEW,
+                request -> request.decide(CLOSED, now, actor).settle(CLOSED, CLOSED_SUMMARY));
+        if (decided.isEmpty()) {
+            return alreadyDecided(id);
+        }
+        ApprovalRequest settled = decided.get();
+        notifier.changed(settled);
+        notifier.decided(settled);
+        Log.infof("Approval request %s closed after review", id);
+        return new Decision(true, settled, "Closed; the interrupted call was not run again.");
+    }
+
+    /**
+     * Runs again the stored call of a request a restart left for review. The binding is checked as on the
+     * first approval. The first try may already have had its effect, so this is a distinct owner action.
+     */
+    public Decision runAgain(String id, String actor) {
+        if (store.find(id).isEmpty()) {
+            return notFound();
+        }
+        Instant now = clock.instant();
+        Optional<ApprovalRequest> decided = store.transition(id, NEEDS_REVIEW,
+                request -> approveIfBound(request, now, actor));
+        if (decided.isEmpty()) {
+            return alreadyDecided(id);
+        }
+        return release(decided.get(), "run again after review",
+                "The stored call is running again and its outcome will follow.");
+    }
+
+    /** Runs the stored call of a request just decided, unless its arguments no longer match what was asked. */
+    private Decision release(ApprovalRequest settled, String how, String message) {
+        String id = settled.id();
+        if (settled.status() == FAILED) {
+            notifier.changed(settled);
+            meters.approvalDecision(AgentMeters.DECISION_REFUSED);
+            notifier.notifyOrigin(settled, bindingNotice(settled));
+            return new Decision(false, settled, "Refused: the arguments no longer match request " + id
+                    + "; nothing was run.");
+        }
+        Optional<ApprovalRequest> running = store.transition(id, APPROVED, request -> request.settle(EXECUTING,
+                RUNNING_SUMMARY));
+        if (running.isEmpty()) {
+            return alreadyDecided(id);
+        }
+        meters.approvalDecision(AgentMeters.DECISION_APPROVED);
+        Log.infof("Approval request %s %s; running tool %s", id, how, settled.toolName());
+        ApprovalRequest started = running.get();
+        notifier.changed(started);
+        executor.execute(() -> execute(started));
+        return new Decision(true, started, message);
     }
 
     public List<ApprovalRequest> list() {
@@ -462,6 +508,10 @@ public class ApprovalService implements ApprovalGate {
         if (isExpired(request, now)) {
             return expire(request, now);
         }
+        return approveIfBound(request, now, actor);
+    }
+
+    private ApprovalRequest approveIfBound(ApprovalRequest request, Instant now, String actor) {
         if (!ApprovalBinding.hash(request.toolName(), request.arguments()).equals(request.bindingHash())) {
             return request.decide(FAILED, now, actor).settle(FAILED, BINDING_SUMMARY);
         }

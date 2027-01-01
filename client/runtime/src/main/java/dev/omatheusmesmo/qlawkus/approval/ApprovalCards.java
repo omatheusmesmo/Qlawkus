@@ -184,7 +184,7 @@ public final class ApprovalCards {
         return switch (status) {
             case PENDING, NEEDS_REVIEW -> CardState.NEEDS_YOU;
             case APPROVED, EXECUTING -> CardState.WORKING;
-            case EXECUTED, DENIED -> CardState.DONE;
+            case EXECUTED, DENIED, CLOSED -> CardState.DONE;
             case FAILED, EXPIRED -> CardState.FAILED;
         };
     }

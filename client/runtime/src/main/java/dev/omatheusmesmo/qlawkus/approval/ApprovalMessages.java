@@ -123,6 +123,8 @@ final class ApprovalMessages {
                     : "Expired without a decision, so nothing ran.";
             case NEEDS_REVIEW -> portuguese ? "Interrompido por uma reinicialização; confira se foi executado."
                     : "Interrupted by a restart; check whether it ran.";
+            case CLOSED -> portuguese ? "Revisão encerrada; a chamada não foi executada de novo."
+                    : "Review closed; the call was not run again.";
         };
     }
 
