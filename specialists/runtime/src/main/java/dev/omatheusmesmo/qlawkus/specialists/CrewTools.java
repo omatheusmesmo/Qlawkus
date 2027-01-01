@@ -199,6 +199,9 @@ public class CrewTools implements ApprovalSummary, FollowUpTools {
         for (CrewWorker worker : crew.workers()) {
             text.append("\n- ").append(worker.name()).append(": ").append(worker.state()).append(" [")
                     .append(worker.grant().describe()).append(", model ").append(worker.model().word());
+            if (worker.specialist() != null) {
+                text.append(", role ").append(worker.specialist());
+            }
             text.append(", tokens ").append(worker.tokens());
             if (!worker.after().isEmpty()) {
                 text.append(", after ").append(String.join(", ", worker.after()));

@@ -17,7 +17,8 @@ public record CrewTemplateTask(
         SpecialistsConfig.Tier model,
         List<String> after,
         boolean requiresSuccess,
-        String worktree) {
+        String worktree,
+        String specialist) {
 
     public CrewTemplateTask {
         access = access == null ? CrewAccess.READ : access;
@@ -25,14 +26,21 @@ public record CrewTemplateTask(
         model = model == null ? SpecialistsConfig.Tier.DEFAULT : model;
         after = after == null ? List.of() : List.copyOf(after);
         worktree = worktree == null || worktree.isBlank() ? null : worktree.strip();
+        specialist = specialist == null || specialist.isBlank() ? null : specialist.strip();
+    }
+
+    public CrewTemplateTask(String name, String brief, CrewAccess access, List<String> tools,
+            SpecialistsConfig.Tier model, List<String> after, boolean requiresSuccess, String worktree) {
+        this(name, brief, access, tools, model, after, requiresSuccess, worktree, null);
     }
 
     public CrewTemplateTask(String name, String brief, CrewAccess access, List<String> tools,
             SpecialistsConfig.Tier model, List<String> after, boolean requiresSuccess) {
-        this(name, brief, access, tools, model, after, requiresSuccess, null);
+        this(name, brief, access, tools, model, after, requiresSuccess, null, null);
     }
 
     CrewTask toCrewTask() {
-        return new CrewTask(name, brief, access.word(), tools, model.word(), after, requiresSuccess, null, worktree);
+        return new CrewTask(name, brief, access.word(), tools, model.word(), after, requiresSuccess, null, worktree,
+                specialist);
     }
 }

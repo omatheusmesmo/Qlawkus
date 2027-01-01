@@ -139,11 +139,13 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Reply with your findings only.
             """;
 
-    private String workerPromptPrefix() {
+    private String workerPromptPrefix(SpecialistDefinition role) {
         String workspaceLine = workspace == null ? ""
                 : "\nWorkspace root: " + workspace
                         + ". Omit workdir in shell tools to run here rather than guessing a path.\n";
-        return PROMPT + workspaceLine + "\nTask:\n";
+        String roleSection = role == null ? ""
+                : "\nSpecialist role (" + role.id() + "):\n" + role.instructions() + "\n";
+        return PROMPT + workspaceLine + roleSection + "\nTask:\n";
     }
 
     private final SpecialistsConfig.CrewSettings settings;
@@ -169,6 +171,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final ActivityLog activityLog;
     private final AutonomyGate autonomy;
     private final GitWorktrees worktrees;
+    private final SpecialistCatalog catalog;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private final Map<String, Crew> running = new LinkedHashMap<>();
@@ -191,14 +194,14 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies,
             Event<CrewQuestionPromptEvent> questionPrompts, Event<CrewQuestionSettledEvent> questionSettled,
             WorkloadGuards workloads, AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery,
-            ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees) {
+            ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees, SpecialistCatalog catalog) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, liveCards::fireAsync, replies::fireAsync, questionPrompts::fireAsync,
                 questionSettled::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
-                CrewTracing.of(tracer), originDelivery, activityLog, autonomy, worktrees);
+                CrewTracing.of(tracer), originDelivery, activityLog, autonomy, worktrees, catalog);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -360,6 +363,20 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
             CrewOriginDelivery originDelivery, ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees) {
+        this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, questionPrompts,
+                questionSettled, redactor, clock, bulkhead, timers, meters, permitted, tracing, originDelivery,
+                activityLog, autonomy, worktrees, null);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            Consumer<CrewQuestionPromptEvent> questionPrompts, Consumer<CrewQuestionSettledEvent> questionSettled,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
+            CrewOriginDelivery originDelivery, ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees,
+            SpecialistCatalog catalog) {
+        this.catalog = catalog;
         this.worktrees = worktrees;
         this.autonomy = autonomy;
         this.workspace = workspace;
@@ -427,6 +444,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         requireAutonomy();
         validate(title, tasks);
+        List<ResolvedRole> resolvedRoles = tasks.stream()
+                .map(task -> resolveTaskRole(task, catalog, permitted))
+                .toList();
         requireRepositories(tasks);
         boolean starts = running.size() < settings.maxActive();
         if (!starts && waiting.size() >= settings.maxQueued()) {
@@ -435,10 +455,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
         var now = clock.instant();
         String suffix = inputsFrame == null || inputsFrame.isEmpty() ? "" : "\n\n" + inputsFrame;
-        Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false,
-                tasks.stream().map(task -> CrewWorker.queued(task.name(), task.brief() + suffix, grantOf(task),
-                        modelOf(task), afterOf(task), task.requiresSuccess(), now).withWorktree(worktreeOf(task)))
-                        .toList(),
+        List<CrewWorker> workers = new ArrayList<>(tasks.size());
+        for (int i = 0; i < tasks.size(); i++) {
+            CrewTask task = tasks.get(i);
+            ResolvedRole resolved = resolvedRoles.get(i);
+            workers.add(CrewWorker.queued(task.name(), task.brief() + suffix, grantOf(task), resolved.model(),
+                    afterOf(task), task.requiresSuccess(), now)
+                    .withWorktree(worktreeOf(task))
+                    .withSpecialist(resolved.specialist()));
+        }
+        Crew crew = new Crew(newId(), title.strip(), Principals.OWNER, now, origin, false, workers,
                 0, request == null || request.isBlank() ? null : bounded(request, MAX_REQUEST), null);
         store.save(crew);
         if (starts) {
@@ -1097,9 +1123,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             }
             var now = clock.instant();
             CrewTracing.Run trace = traceOf(crew.id());
-            String prompt = CrewResultFrame.workerPrompt(workerPromptPrefix(), crew, next);
-            Job job = new Job(crew.id(), next.name(), prompt, crew.origin(), now, next.model(), trace,
-                    next.worktree());
+            String body = CrewResultFrame.workerPrompt("", crew, next);
+            Job job = new Job(crew.id(), next.name(), body, crew.origin(), now, next.model(), trace,
+                    next.worktree(), next.specialist());
             long timeoutMillis = settings.workerTimeout().toMillis();
             job.remainingTimeoutMillis = timeoutMillis;
             Crew updated = crew.update(next.name(), worker -> worker.started(now));
@@ -1164,6 +1190,8 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 } else if (job.halted
                         || FailureChain.first(failure, ModelScope.BudgetExhausted.class).isPresent()) {
                     finished = settle(job, WorkerState.CANCELLED, null, null);
+                } else if (failure instanceof MissingRoleException missingRole) {
+                    finished = settle(job, WorkerState.FAILED, null, missingRole.getMessage());
                 } else if (failure instanceof WorktreeException refused) {
                     finished = settle(job, WorkerState.FAILED, null, "no worktree: " + refused.getMessage());
                 } else {
@@ -1204,10 +1232,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
     }
 
-    /** The prompt of the worker, with the worktree its task asked for made first and named in it. */
+    /** The prompt of the worker, with any specialist role and worktree added next to the prefix. */
     private String prepared(Job job) {
+        SpecialistDefinition role = job.specialist == null ? null : resolveRoleForDispatch(job.specialist);
+        String prompt = workerPromptPrefix(role) + job.prompt;
         if (job.worktree == null) {
-            return job.prompt;
+            return prompt;
         }
         if (worktrees == null) {
             throw new WorktreeException("There is no git here.");
@@ -1219,7 +1249,18 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             record(job.crewId, job.name,
                     new CrewWorktree(job.worktree.repository(), held.path(), held.branch()));
         }
-        return job.prompt + WORKTREE_PROMPT.formatted(held.path(), held.branch());
+        return prompt + WORKTREE_PROMPT.formatted(held.path(), held.branch());
+    }
+
+    private SpecialistDefinition resolveRoleForDispatch(String roleId) {
+        if (catalog == null) {
+            throw new MissingRoleException("role '" + roleId + "' is no longer available");
+        }
+        try {
+            return catalog.resolveEnabled(roleId);
+        } catch (SpecialistProblem unavailable) {
+            throw new MissingRoleException("role '" + roleId + "' is no longer available");
+        }
     }
 
     private static String holder(String crewId, String name) {
@@ -1293,7 +1334,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         }
     }
 
-    private static String servedName(SpecialistsConfig.Tier tier) {
+    static String servedName(SpecialistsConfig.Tier tier) {
         return switch (tier) {
             case DEFAULT -> null;
             case FALLBACK -> ServedTier.FALLBACK;
@@ -1819,7 +1860,13 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 throw SpecialistProblem.invalid("Each brief must be 1 to " + MAX_BRIEF + " characters.");
             }
             CrewAccess.parse(task.access());
-            SpecialistsConfig.Tier.requirePermitted(permitted, modelOf(task));
+            String roleId = specialistOf(task);
+            if (roleId != null && !SpecialistDefinition.validId(roleId)) {
+                throw SpecialistProblem.invalid("Each specialist id must match [a-z][a-z0-9-]{0,31}.");
+            }
+            if (hasModel(task) || roleId == null) {
+                SpecialistsConfig.Tier.requirePermitted(permitted, modelOf(task));
+            }
             CrewGrant grant = grantOf(task);
             if (grant.tools().size() > MAX_TOOLS
                     || grant.tools().stream().anyMatch(name -> !TOOL_NAME.matcher(name).matches())) {
@@ -1891,9 +1938,36 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return task.after() == null ? List.of() : task.after().stream().distinct().toList();
     }
 
+    record ResolvedRole(String specialist, SpecialistsConfig.Tier model) {
+    }
+
+    static ResolvedRole resolveTaskRole(CrewTask task, SpecialistCatalog catalog,
+            List<SpecialistsConfig.Tier> permitted) {
+        String roleId = specialistOf(task);
+        if (roleId == null) {
+            SpecialistsConfig.Tier tier = modelOf(task);
+            SpecialistsConfig.Tier.requirePermitted(permitted, tier);
+            return new ResolvedRole(null, tier);
+        }
+        if (catalog == null) {
+            throw new SpecialistProblem(409, "Choose specialists that exist and are enabled.");
+        }
+        SpecialistDefinition role = catalog.resolveEnabled(roleId);
+        SpecialistsConfig.Tier tier = hasModel(task) ? modelOf(task) : role.model();
+        SpecialistsConfig.Tier.requirePermitted(permitted, tier);
+        return new ResolvedRole(role.id(), tier);
+    }
+
+    static boolean hasModel(CrewTask task) {
+        return task.model() != null && !task.model().isBlank();
+    }
+
+    static String specialistOf(CrewTask task) {
+        return task.specialist() == null || task.specialist().isBlank() ? null : task.specialist().strip();
+    }
+
     static SpecialistsConfig.Tier modelOf(CrewTask task) {
-        return task.model() == null || task.model().isBlank() ? SpecialistsConfig.Tier.DEFAULT
-                : SpecialistsConfig.Tier.parse(task.model());
+        return !hasModel(task) ? SpecialistsConfig.Tier.DEFAULT : SpecialistsConfig.Tier.parse(task.model());
     }
 
     static CrewGrant grantOf(CrewTask task) {
@@ -1934,6 +2008,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private final SpecialistsConfig.Tier model;
         private final CrewTracing.Run trace;
         private final CrewWorktree worktree;
+        private final String specialist;
         private boolean holds;
         private boolean settled;
         private boolean halted;
@@ -1944,8 +2019,9 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         private Instant deadlineArmedAt;
 
         private Job(String crewId, String name, String prompt, CrewOrigin origin, Instant startedAt,
-                SpecialistsConfig.Tier model, CrewTracing.Run trace, CrewWorktree worktree) {
+                SpecialistsConfig.Tier model, CrewTracing.Run trace, CrewWorktree worktree, String specialist) {
             this.worktree = worktree;
+            this.specialist = specialist;
             this.crewId = crewId;
             this.name = name;
             this.prompt = prompt;
@@ -2602,6 +2678,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             }
         }
         return -1;
+    }
+
+    private static final class MissingRoleException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        private MissingRoleException(String message) {
+            super(message);
+        }
     }
 
     private record MessageRefKey(String providerId, String chatId, String messageId) {

@@ -178,6 +178,9 @@ public class CrewTemplateStore {
             task.after().forEach(after::add);
             entry.put("requiresSuccess", task.requiresSuccess());
             entry.put("worktree", task.worktree());
+            if (task.specialist() != null) {
+                entry.put("specialist", task.specialist());
+            }
         }
         return node;
     }
@@ -211,7 +214,7 @@ public class CrewTemplateStore {
             List<String> after = stringList(taskNode.path("after"));
             boolean requiresSuccess = taskNode.path("requiresSuccess").asBoolean(false);
             tasks.add(new CrewTemplateTask(name, brief, access, tools, model, after, requiresSuccess,
-                    text(taskNode, "worktree")));
+                    text(taskNode, "worktree"), text(taskNode, "specialist")));
         }
         List<String> placeholders = stringList(node.path("placeholders"));
         boolean confirmed = node.path("confirmed").asBoolean(false);
