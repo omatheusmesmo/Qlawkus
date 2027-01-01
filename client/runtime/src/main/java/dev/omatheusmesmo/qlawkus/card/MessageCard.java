@@ -15,7 +15,7 @@ public record MessageCard(CardKind kind, CardState state, String title, List<Car
         List<CardField> fields, Optional<CardProgress> progress, List<CardAction> actions, Optional<String> footer,
         String language) {
 
-    public static final int MAX_LINES = 3;
+    public static final int MAX_LINES = 4;
     public static final int MAX_ACTIONS = 12;
 
     public MessageCard {

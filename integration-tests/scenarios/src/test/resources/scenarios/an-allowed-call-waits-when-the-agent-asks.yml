@@ -1,0 +1,15 @@
+name: an allowed call waits for the owner when the agent flags it with askFirst
+state:
+  preset: trusted
+turns:
+  - user: Delete notes.txt if you think it is safe
+    model:
+      - call: askFirst
+        args: {tool: deleteFile, reason: The note looks like it holds project plans.}
+      - call: deleteFile
+        args: {path: notes.txt}
+      - say: I asked the owner first.
+    expect:
+      tools_called_in_order: [askFirst]
+      approval_requested: [deleteFile]
+      tools_not_called: [deleteFile]

@@ -16,19 +16,29 @@ import tools.jackson.databind.JsonNode;
 public class CallHolds implements ApprovalToolExecutor.CallHold {
 
     private final ExposureGuard exposure;
+    private final DoubtHold doubt;
     private final UnseenAddressGuard addresses;
     private final Instance<SettlesArguments> settlers;
 
     @Inject
-    public CallHolds(ExposureGuard exposure, UnseenAddressGuard addresses, @Any Instance<SettlesArguments> settlers) {
+    public CallHolds(ExposureGuard exposure, DoubtHold doubt, UnseenAddressGuard addresses,
+            @Any Instance<SettlesArguments> settlers) {
         this.exposure = exposure;
+        this.doubt = doubt;
         this.addresses = addresses;
         this.settlers = settlers;
     }
 
     @Override
     public boolean holds(String toolName, String arguments, Object memoryId) {
-        return exposure.holds(toolName, arguments, memoryId) || addresses.holds(toolName, arguments, memoryId);
+        boolean exposed = exposure.holds(toolName, arguments, memoryId);
+        boolean doubted = doubt.holds(toolName, arguments, memoryId);
+        return exposed || doubted || addresses.holds(toolName, arguments, memoryId);
+    }
+
+    @Override
+    public void noteAlreadyHeld(String toolName, String arguments, Object memoryId) {
+        doubt.holds(toolName, arguments, memoryId);
     }
 
     @Override

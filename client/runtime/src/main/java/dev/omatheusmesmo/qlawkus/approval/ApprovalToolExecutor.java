@@ -41,6 +41,10 @@ public final class ApprovalToolExecutor implements ToolExecutor {
 
         boolean holds(String toolName, String arguments, Object memoryId);
 
+        /** Attaches a hold note to a call already held by a guard, without running other guards. */
+        default void noteAlreadyHeld(String toolName, String arguments, Object memoryId) {
+        }
+
         /** The arguments to queue for a call that waits. See {@link SettlesArguments}. */
         default String settle(String toolName, String arguments, String memoryId) {
             return arguments;
@@ -93,7 +97,11 @@ public final class ApprovalToolExecutor implements ToolExecutor {
     /** The guards first, so that a grant is only asked about a call that waits for nothing but a rule of the owner. */
     private ApprovalPolicy.Wait waitFor(ToolExecutionRequest request, Object memoryId) {
         ApprovalPolicy.Wait wait = rule.apply(toolName);
-        if (wait == ApprovalPolicy.Wait.GUARD || hold.holds(toolName, request.arguments(), memoryId)) {
+        if (wait == ApprovalPolicy.Wait.GUARD) {
+            hold.noteAlreadyHeld(toolName, request.arguments(), memoryId);
+            return ApprovalPolicy.Wait.GUARD;
+        }
+        if (hold.holds(toolName, request.arguments(), memoryId)) {
             return ApprovalPolicy.Wait.GUARD;
         }
         return wait == ApprovalPolicy.Wait.OWNER_RULE && grants.covers(toolName, asText(memoryId))

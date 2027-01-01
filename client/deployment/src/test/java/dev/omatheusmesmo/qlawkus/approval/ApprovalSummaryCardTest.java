@@ -23,6 +23,7 @@ import dev.langchain4j.service.tool.ToolExecutor;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
+import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionChangeAction;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
@@ -238,6 +239,48 @@ class ApprovalSummaryCardTest {
         service.requestApproval("sendEmail", "{\"to\":\"b@c.d\"}", "telegram:42", ORIGIN);
         assertEquals("Asked in chat. Held because the agent read content from outside before asking for this.",
                 cards.get(1).lines().get(1).value());
+    }
+
+    @Test
+    void theCardShowsTheAgentsReasonAsUntrustedRedactedAndBoundedText() {
+        UnattendedHolds.recordDoubt("This uses SECRET-token-123\nfrom the draft.");
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Asked in chat. Held because the agent asked to check with you first.",
+                card.lines().get(1).value());
+        assertTrue(card.lines().get(2) instanceof UntrustedText);
+        String reason = card.lines().get(2).value();
+        assertFalse(reason.contains("SECRET"), reason);
+        assertTrue(reason.contains("[redacted]"), reason);
+        assertFalse(reason.contains("\n"), reason);
+        assertTrue(reason.contains("from the draft."), reason);
+
+        UnattendedHolds.recordDoubt("r".repeat(BOUND * 3));
+        service.requestApproval("sendEmail", "{\"to\":\"b@c.d\"}", "telegram:42", ORIGIN);
+        String bounded = cards.get(1).lines().get(2).value();
+        assertEquals(BOUND, bounded.length());
+        assertTrue(bounded.endsWith("..."));
+    }
+
+    @Test
+    void anAlreadyHeldCallKeepsItsContextAndAddsTheAgentsReasonInPortuguese() {
+        languages = memoryId -> "pt";
+        UnattendedHolds.recordExposure(AgentMeters.disabled(), "sendEmail", Optional.of("getEmail"));
+        UnattendedHolds.recordDoubt("remetente desconhecido");
+
+        service.requestApproval("sendEmail", ARGS, "telegram:42", ORIGIN);
+
+        MessageCard card = cards.get(0);
+        assertEquals("Solicitado no chat. Retido porque o agente leu conteúdo de fora (getEmail) antes de pedir isto.",
+                card.lines().get(1).value());
+        assertTrue(card.lines().get(2) instanceof UntrustedText);
+        assertEquals("Motivo do agente: remetente desconhecido", card.lines().get(2).value());
+
+        MessageCard settled = ApprovalCards.settled(card,
+                service.list().get(0).settle(ApprovalStatus.DENIED, "denied"), "pt");
+        assertEquals("Motivo do agente: remetente desconhecido", settled.lines().get(2).value());
+        assertEquals("Negado, então nada foi executado.", settled.lines().get(3).value());
     }
 
     @Test

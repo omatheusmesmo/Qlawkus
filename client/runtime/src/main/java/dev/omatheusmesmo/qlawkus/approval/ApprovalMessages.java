@@ -111,6 +111,15 @@ final class ApprovalMessages {
                 : "Held because the agent read content from outside" + read + " before asking for this.";
     }
 
+    String heldBecauseAgentAsked() {
+        return portuguese ? "Retido porque o agente pediu para confirmar antes."
+                : "Held because the agent asked to check with you first.";
+    }
+
+    String agentReason(String reason) {
+        return (portuguese ? "Motivo do agente: " : "Agent's reason: ") + reason;
+    }
+
     String ownerActionWaits() {
         return portuguese ? "Uma mudança como essa sempre espera por você." : "A change like this always waits for you.";
     }

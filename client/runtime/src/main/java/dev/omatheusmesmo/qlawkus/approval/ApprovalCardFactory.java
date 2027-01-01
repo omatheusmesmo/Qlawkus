@@ -37,8 +37,9 @@ final class ApprovalCardFactory {
 
     MessageCard prompt(ApprovalRequest request, Optional<UnattendedHolds.Hold> hold, boolean matrixAsks,
             String language, Optional<Duration> grantFor) {
+        ApprovalMessages messages = ApprovalMessages.of(language);
         return ApprovalCards.prompt(request, effectOf(request, language).map(this::sanitised),
-                context(request, hold, matrixAsks, ApprovalMessages.of(language)), language, grantFor);
+                context(request, hold, matrixAsks, messages), note(hold, messages), language, grantFor);
     }
 
     private Optional<ApprovalEffect> effectOf(ApprovalRequest request, String language) {
@@ -75,9 +76,22 @@ final class ApprovalCardFactory {
     }
 
     private ApprovalEffect sanitised(ApprovalEffect effect) {
-        String shown = redactor.apply(effect.summary()).replaceAll("\\s+", " ").strip();
-        return effect.withSummary(shown.length() <= maxChars ? shown
-                : shown.substring(0, maxChars - ELLIPSIS.length()) + ELLIPSIS);
+        return effect.withSummary(bound(clean(effect.summary())));
+    }
+
+    private Optional<String> note(Optional<UnattendedHolds.Hold> hold, ApprovalMessages messages) {
+        return hold.map(UnattendedHolds.Hold::note)
+                .map(this::clean)
+                .filter(text -> !text.isEmpty())
+                .map(text -> bound(messages.agentReason(text)));
+    }
+
+    private String clean(String text) {
+        return redactor.apply(text).replaceAll("\\s+", " ").strip();
+    }
+
+    private String bound(String text) {
+        return text.length() <= maxChars ? text : text.substring(0, maxChars - ELLIPSIS.length()) + ELLIPSIS;
     }
 
     private static JsonNode arguments(String canonical) {
@@ -110,6 +124,7 @@ final class ApprovalCardFactory {
                 case AgentMeters.UNATTENDED_REASON_READ_ONLY -> messages.heldReadOnly();
                 case AgentMeters.UNATTENDED_REASON_UNCLASSIFIED -> messages.heldUnclassified();
                 case UnattendedHolds.REASON_OUTSIDE_CONTENT -> messages.heldAfterReading(hold.get().readWith());
+                case UnattendedHolds.REASON_AGENT_DOUBT -> messages.heldBecauseAgentAsked();
                 default -> messages.heldUnattended();
             };
         }
