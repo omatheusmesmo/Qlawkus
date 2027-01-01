@@ -48,9 +48,10 @@ class WorkspaceAdminResourceTest {
     }
 
     @Test
-    void aPathOutsideTheWorkspaceIsRefused() {
-        owner().queryParam("repository", "../..").when().get(BASE + "/diff").then().statusCode(400)
+    void onlyAListedRepositoryIsOpened() {
+        owner().queryParam("repository", "../..").when().get(BASE + "/diff").then().statusCode(404)
                 .body("error", notNullValue());
+        owner().queryParam("repository", "src/../" + REPOSITORY).when().get(BASE + "/diff").then().statusCode(404);
     }
 
     @Test
