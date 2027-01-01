@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.triggers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -39,9 +40,23 @@ class TriggersConfigTest {
                 .named().get("form");
 
         assertEquals(TriggerAuthMode.BEARER, trigger.auth());
+        assertEquals(TriggerKind.GENERIC, trigger.kind());
+        assertEquals(Optional.empty(), trigger.github().repositories());
         assertEquals(16384, trigger.maxBodyBytes());
         assertEquals(6, trigger.perMinute());
         assertEquals(Optional.empty(), trigger.secret());
+    }
+
+    @Test
+    void aGithubTriggerReadsItsKindAndRepositories() {
+        NamedTrigger trigger = config(Map.of(
+                "qlawkus.triggers.\"github-events\".prompt", "Summarize the event.",
+                "qlawkus.triggers.\"github-events\".kind", "github",
+                "qlawkus.triggers.\"github-events\".github.repositories", "acme/app,acme/api"))
+                .named().get("github-events");
+
+        assertEquals(TriggerKind.GITHUB, trigger.kind());
+        assertEquals(Optional.of(List.of("acme/app", "acme/api")), trigger.github().repositories());
     }
 
     @Test

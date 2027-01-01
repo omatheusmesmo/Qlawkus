@@ -99,7 +99,7 @@ endif::add-copy-button-to-config-props[]
 
 [.description]
 --
-Longest request body accepted, in bytes. A larger body is refused.
+Longest request body accepted, in bytes. A larger body is refused. A `github` trigger always accepts 1 MiB and uses this only to limit the text the model is given.
 
 
 ifdef::add-copy-button-to-env-var[]
@@ -132,6 +132,48 @@ endif::add-copy-button-to-env-var[]
 --
 |int
 |`+++6+++`
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-kind]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-kind[`+++qlawkus.triggers."named".kind+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".kind+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+`generic` accepts any body; `github` verifies `X-Hub-Signature-256` and filters GitHub events.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__KIND+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__KIND+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`generic`, `github`
+|`+++generic+++`
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-github-repositories]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-github-repositories[`+++qlawkus.triggers."named".github.repositories+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".github.repositories+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Repositories allowed as `owner/name`, compared without regard to ASCII case. When absent or empty, every GitHub event is ignored.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__GITHUB_REPOSITORIES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__GITHUB_REPOSITORIES+++`
+endif::add-copy-button-to-env-var[]
+--
+|list of string
+|
 
 |===
 

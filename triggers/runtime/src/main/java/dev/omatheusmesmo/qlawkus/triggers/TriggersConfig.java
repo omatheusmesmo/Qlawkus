@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.triggers;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -46,7 +47,10 @@ public interface TriggersConfig {
         @WithDefault("bearer")
         TriggerAuthMode auth();
 
-        /** Longest request body accepted, in bytes. A larger body is refused. */
+        /**
+         * Longest request body accepted, in bytes. A larger body is refused. A {@code github} trigger always accepts 1 MiB and
+         * uses this only to limit the text the model is given.
+         */
         @WithDefault("16384")
         @Min(1)
         @Max(1_048_576)
@@ -57,5 +61,21 @@ public interface TriggersConfig {
         @Min(1)
         @Max(600)
         int perMinute();
+
+        /** {@code generic} accepts any body; {@code github} verifies {@code X-Hub-Signature-256} and filters GitHub events. */
+        @WithDefault("generic")
+        TriggerKind kind();
+
+        /** Settings used when {@code kind} is {@code github}. */
+        GithubConfig github();
+    }
+
+    interface GithubConfig {
+
+        /**
+         * Repositories allowed as {@code owner/name}, compared without regard to ASCII case. When absent or empty,
+         * every GitHub event is ignored.
+         */
+        Optional<List<String>> repositories();
     }
 }

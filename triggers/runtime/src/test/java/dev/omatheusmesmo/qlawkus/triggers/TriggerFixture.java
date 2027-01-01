@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.triggers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -10,6 +11,7 @@ import java.util.Set;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
+import dev.omatheusmesmo.qlawkus.triggers.TriggersConfig.GithubConfig;
 import dev.omatheusmesmo.qlawkus.triggers.TriggersConfig.NamedTrigger;
 
 /** One trigger and one set of owner chats, for the tests of the ingress. */
@@ -71,6 +73,16 @@ final class TriggerFixture {
     }
 
     record Named(String prompt, Optional<String> provider, Optional<String> secret, TriggerAuthMode auth, int maxBodyBytes,
-            int perMinute) implements NamedTrigger {
+            int perMinute, TriggerKind kind, GithubConfig github) implements NamedTrigger {
+
+        Named(String prompt, Optional<String> provider, Optional<String> secret, TriggerAuthMode auth, int maxBodyBytes,
+                int perMinute) {
+            this(prompt, provider, secret, auth, maxBodyBytes, perMinute, TriggerKind.GENERIC, Optional::empty);
+        }
+
+        static Named github(String secret, TriggerAuthMode auth, List<String> repositories, int perMinute) {
+            return new Named(PROMPT, Optional.of("telegram"), Optional.ofNullable(secret), auth, 16384, perMinute,
+                    TriggerKind.GITHUB, () -> Optional.ofNullable(repositories));
+        }
     }
 }
