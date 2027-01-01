@@ -66,11 +66,13 @@ makeDirectory	CREATE	DECLARED	own	stays
 mcpAuthorizationStatus	READ	DECLARED	own	stays
 modifyEmailLabels	UPDATE	DECLARED	own	stays
 noteToCrew	UPDATE	DECLARED	own	stays
+openPullRequest	SEND	DECLARED	own	leaves
 openToolkit	READ	DECLARED	own	stays
 previewSkill	READ	DECLARED	outside	stays	view of remote skill
 proposeCrewTemplate	READ	DECLARED	own	stays
 proposePermissionChange	READ	DECLARED	own	stays
 publishSkill	CREATE	DECLARED	own	leaves
+pullRequestChecks	READ	DECLARED	own	stays
 queryLogs	READ	INFERRED	own	stays
 queryMetrics	READ	INFERRED	own	stays
 readFile	READ	INFERRED	own	stays	view of file
