@@ -1,5 +1,11 @@
 {#include console/base}
 {#title}Qlawkus Console - Activity{/title}
+{#head}
+    <link rel="stylesheet" href="/_static/at/xterm/xterm/css/xterm.css">
+    <script src="/_static/at/xterm/xterm/lib/xterm.js" defer></script>
+    <script src="/_static/at/xterm/addon-fit/lib/addon-fit.js" defer></script>
+    <script src="/console/terminals.js" defer></script>
+{/head}
 <header class="content-head">
     <h1>Activity</h1>
     <p class="lede">One timeline of everything the agent ran in the background ({taskZone}).</p>
@@ -11,6 +17,19 @@
         <p class="muted">Loading...</p>
     </div>
     <div id="job-result" class="result"></div>
+    <h3 class="act-subhead">Terminal sessions</h3>
+    <div id="activity-terminals" hx-get="/console/activity/terminals" hx-trigger="load, every 5s [document.visibilityState=='visible']" hx-swap="innerHTML">
+        <p class="muted">Loading...</p>
+    </div>
+    <div id="terminal-viewer" class="term-viewer" hidden>
+        <div class="term-viewer-head">
+            <span class="term-viewer-title mono" id="terminal-viewer-title"></span>
+            <span class="pill" id="terminal-viewer-state">connecting</span>
+            <span class="muted term-viewer-note" id="terminal-viewer-note" hidden></span>
+            <button type="button" class="btn btn-secondary btn-sm" id="terminal-viewer-close">Close</button>
+        </div>
+        <div class="term-screen" id="terminal-screen" aria-label="Terminal output, read only"></div>
+    </div>
 </section>
 
 <section class="panel">

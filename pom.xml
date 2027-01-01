@@ -56,6 +56,8 @@
     <quarkus-wiremock.version>2.0.0</quarkus-wiremock.version>
     <quarkus-playwright.version>4.0.1</quarkus-playwright.version>
     <mvnpm-mermaid.version>13.0.0</mvnpm-mermaid.version>
+    <mvnpm-xterm.version>6.0.0</mvnpm-xterm.version>
+    <mvnpm-xterm-addon-fit.version>0.11.0</mvnpm-xterm-addon-fit.version>
     <skipITs>true</skipITs>
     <surefire-plugin.version>3.7.0</surefire-plugin.version>
     <qlawkus.composition.fail-on-pom-drift>false</qlawkus.composition.fail-on-pom-drift>

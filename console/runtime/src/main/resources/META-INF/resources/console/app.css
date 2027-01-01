@@ -1767,6 +1767,13 @@ p.ov-label { margin: 0 0 8px; }
 .act-job-command { display: block; padding: 8px 10px; border-radius: 8px; background: var(--code-bg); color: var(--code-text); font-family: var(--mono); font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .act-job-foot { margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; }
 .act-job .row-actions { margin-top: 2px; }
+.act-subhead { margin: 18px 0 8px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); }
+.term-viewer { margin-top: 12px; display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
+.term-viewer[hidden] { display: none; }
+.term-viewer-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.term-viewer-title { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; flex: 1 1 auto; }
+.term-viewer-note { font-size: 13px; }
+.term-screen { min-height: 240px; border-radius: 8px; overflow: hidden; background: var(--code-bg); padding: 6px; }
 .act-empty { margin: 0; padding: 4px 0 0; }
 
 .act-timeline { list-style: none; margin: 0; padding: 0; }

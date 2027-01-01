@@ -1,0 +1,21 @@
+{#if terminals.isEmpty}
+<p class="muted act-empty">No interactive terminal sessions.</p>
+{#else}
+<ul class="act-jobs">
+    {#for term in terminals}
+    <li class="act-job" id="terminal-{term.sessionId}" data-state="{term.status}">
+        <div class="act-job-head">
+            <span class="act-job-label mono">{term.sessionId}</span>
+            <span class="pill{#if term.statusTone == 'ok'} pill-ok{#else if term.statusTone == 'err'} pill-err{/if}">{term.status}</span>
+        </div>
+        <code class="act-job-command">{term.command}</code>
+        <p class="act-job-foot muted">
+            <span>Last activity {#include console/time t=term.lastActivity /}</span>
+        </p>
+        <div class="row-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-watch-terminal="{term.sessionId}" data-terminal-command="{term.command}">Watch</button>
+        </div>
+    </li>
+    {/for}
+</ul>
+{/if}

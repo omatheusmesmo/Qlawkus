@@ -27,6 +27,7 @@ import com.pty4j.WinSize;
 import dev.omatheusmesmo.qlawkus.config.ShellConfig;
 import dev.omatheusmesmo.qlawkus.dto.SessionInfo;
 import dev.omatheusmesmo.qlawkus.dto.SessionOutput;
+import dev.omatheusmesmo.qlawkus.dto.WatchedSessionOutput;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import io.quarkus.logging.Log;
 import io.quarkus.runtime.ImageMode;
@@ -230,6 +231,21 @@ public class PtySessionManager {
         session.clearPromptDetected();
 
         return new SessionOutput(lines, hasMore, offset + lines.size(), promptDetected);
+    }
+
+    /**
+     * Reads redacted output for an owner watcher without disturbing the idle clock or clearing the
+     * prompt flag the model waits for, and masks the planted secret as well as configured ones.
+     */
+    public WatchedSessionOutput watch(String sessionId, int offset) {
+        PtySession session = requireSession(sessionId);
+        session.updateStatus();
+
+        RollingBuffer.Snapshot snapshot = session.getOutputBuffer().snapshotFrom(offset);
+        List<String> lines = snapshot.lines().stream()
+                .map(secretRedactor::redact)
+                .toList();
+        return new WatchedSessionOutput(lines, snapshot.nextOffset(), snapshot.droppedLines(), session.getStatus());
     }
 
     public void sendInput(String sessionId, String input) throws IOException {

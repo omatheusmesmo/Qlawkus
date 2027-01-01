@@ -59,6 +59,28 @@
             </exclusions>
         </dependency>
         <dependency>
+            <groupId>org.mvnpm.at.xterm</groupId>
+            <artifactId>xterm</artifactId>
+            <version>${mvnpm-xterm.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.mvnpm.at.xterm</groupId>
+            <artifactId>addon-fit</artifactId>
+            <version>${mvnpm-xterm-addon-fit.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
             <groupId>io.quarkus</groupId>
             <artifactId>quarkus-smallrye-health</artifactId>
             <optional>true</optional>
