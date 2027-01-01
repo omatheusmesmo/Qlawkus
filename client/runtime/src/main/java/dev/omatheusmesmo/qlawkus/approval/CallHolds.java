@@ -6,6 +6,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.guard.ExposureGuard;
+import dev.omatheusmesmo.qlawkus.session.SessionMessageHold;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -17,14 +18,16 @@ public class CallHolds implements ApprovalToolExecutor.CallHold {
 
     private final ExposureGuard exposure;
     private final DoubtHold doubt;
+    private final SessionMessageHold sessionMessages;
     private final UnseenAddressGuard addresses;
     private final Instance<SettlesArguments> settlers;
 
     @Inject
-    public CallHolds(ExposureGuard exposure, DoubtHold doubt, UnseenAddressGuard addresses,
-            @Any Instance<SettlesArguments> settlers) {
+    public CallHolds(ExposureGuard exposure, DoubtHold doubt, SessionMessageHold sessionMessages,
+            UnseenAddressGuard addresses, @Any Instance<SettlesArguments> settlers) {
         this.exposure = exposure;
         this.doubt = doubt;
+        this.sessionMessages = sessionMessages;
         this.addresses = addresses;
         this.settlers = settlers;
     }
@@ -33,7 +36,8 @@ public class CallHolds implements ApprovalToolExecutor.CallHold {
     public boolean holds(String toolName, String arguments, Object memoryId) {
         boolean exposed = exposure.holds(toolName, arguments, memoryId);
         boolean doubted = doubt.holds(toolName, arguments, memoryId);
-        return exposed || doubted || addresses.holds(toolName, arguments, memoryId);
+        boolean sessionHeld = sessionMessages.holds(toolName, arguments, memoryId);
+        return exposed || doubted || sessionHeld || addresses.holds(toolName, arguments, memoryId);
     }
 
     @Override

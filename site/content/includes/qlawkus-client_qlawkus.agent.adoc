@@ -112,6 +112,27 @@ endif::add-copy-button-to-env-var[]
 |int
 |`+++30+++`
 
+a| [[qlawkus-client_qlawkus-agent-session-reply-timeout]] [.property-path]##link:#qlawkus-client_qlawkus-agent-session-reply-timeout[`+++qlawkus.agent.session.reply-timeout+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.agent.session.reply-timeout+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How long a session waits for a reply after sending a message with `expectReply=true`. When the time runs out without a reply, one note is left in the sender's mailbox and one line is sent to the owner's chat.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_AGENT_SESSION_REPLY_TIMEOUT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_AGENT_SESSION_REPLY_TIMEOUT+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-agent[icon:question-circle[title=More information about the Duration format]]
+|`+++15M+++`
+
 a| [[qlawkus-client_qlawkus-agent-shared-context-enabled]] [.property-path]##link:#qlawkus-client_qlawkus-agent-shared-context-enabled[`+++qlawkus.agent.shared-context.enabled+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.agent.shared-context.enabled+++[]

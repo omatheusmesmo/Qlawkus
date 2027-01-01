@@ -10,6 +10,7 @@ import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolMemoryId;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalEffect;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalSummary;
+import dev.omatheusmesmo.qlawkus.approval.SettlesArguments;
 import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.session.SessionMessages.NotSent;
@@ -22,7 +23,7 @@ import tools.jackson.databind.JsonNode;
 /** Lets a session write to another one. It is offered only while the owner has more than one open. */
 @QlawTool
 @ApplicationScoped
-public class SessionMessageTool implements ConditionalTool, ApprovalSummary {
+public class SessionMessageTool implements ConditionalTool, ApprovalSummary, SettlesArguments {
 
     static final String SEND = "sendToSession";
 
@@ -42,17 +43,31 @@ public class SessionMessageTool implements ConditionalTool, ApprovalSummary {
 
     @ToolEgress(false)
     @OutlivesTheTurn
-    @Tool("Send a message to another open session of the owner, a separate conversation, when the owner asks for it. That "
-            + "session acts on it and answers the owner in its own chat, so no answer comes back here.")
+    @Tool("Send a message to another open session of the owner when asked. Set expectReply when one answer should come back.")
     public String sendToSession(@P("Title or id of the session. An unknown one returns the open ones.") String session,
             @P("What it has to know, complete: it does not see this conversation") String message,
+            @P(value = "Expect one reply back from that session.", required = false) Boolean expectReply,
             @ToolMemoryId Object memoryId) {
         try {
-            return "Sent to \"" + messages.send(String.valueOf(memoryId), session, message) + "\".";
+            return "Sent to \"" + messages.send(String.valueOf(memoryId), session, message, Boolean.TRUE.equals(expectReply))
+                    + "\".";
         } catch (NotSent refused) {
             ToolCallOutcome.report(ToolOutcome.REFUSED);
             return refused.getMessage();
         }
+    }
+
+    @Override
+    public JsonNode settle(String toolName, JsonNode arguments, String memoryId) {
+        if (!SEND.equals(toolName) || memoryId == null || !arguments.path("expectReply").asBoolean(false)) {
+            return arguments;
+        }
+        String target = arguments.path("session").asString("");
+        Optional<Session> resolved = mailbox.resolve(memoryId, target);
+        if (resolved.isPresent() && mailbox.expectsReply(resolved.get().id(), memoryId)) {
+            throw new IllegalArgumentException(SessionMessages.REPLY_TO_REPLY_REFUSAL);
+        }
+        return arguments;
     }
 
     @Override

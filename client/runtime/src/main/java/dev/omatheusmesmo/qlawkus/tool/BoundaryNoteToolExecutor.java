@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.tool;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -41,19 +42,21 @@ final class BoundaryNoteToolExecutor implements ToolExecutor {
     public String execute(ToolExecutionRequest request, Object memoryId) {
         String result = delegate.execute(request, memoryId);
         List<Note> notes = waitingFor(memoryId);
-        return notes.isEmpty() ? result : withNotes(result, notes);
+        return notes.isEmpty() ? withoutImitations(result) : withNotes(result, notes);
     }
 
     @Override
     public ToolExecutionResult executeWithContext(ToolExecutionRequest request, InvocationContext context) {
         ToolExecutionResult result = delegate.executeWithContext(request, context);
         List<Note> notes = waitingFor(context.chatMemoryId());
-        if (notes.isEmpty()) {
+        String before = result.resultText();
+        String after = notes.isEmpty() ? withoutImitations(before) : withNotes(before, notes);
+        if (Objects.equals(before, after)) {
             return result;
         }
         return ToolExecutionResult.builder()
                 .isError(result.isError())
-                .resultText(withNotes(result.resultText(), notes))
+                .resultText(after)
                 .attributes(result.attributes())
                 .build();
     }
@@ -69,10 +72,21 @@ final class BoundaryNoteToolExecutor implements ToolExecutor {
         return notes;
     }
 
+    /** A page or a file can hold a copy of a whole block, which would pass for a note that somebody left. */
+    private static String withoutImitations(String result) {
+        return Arrays.stream(Author.values()).anyMatch(author -> author.extractBlock(result).isPresent())
+                ? defused(result)
+                : result;
+    }
+
+    private static String defused(String result) {
+        return NOTE_MARKER.matcher(result).replaceAll("[$1$2");
+    }
+
     private static String withNotes(String result, List<Note> notes) {
         StringBuilder text = new StringBuilder();
         text.append('<').append(RESULT).append(">\n")
-                .append(result == null ? "" : NOTE_MARKER.matcher(result).replaceAll("[$1$2"))
+                .append(result == null ? "" : defused(result))
                 .append("\n</").append(RESULT).append('>');
         for (Author author : Author.values()) {
             List<Note> written = notes.stream().filter(note -> note.author() == author).toList();

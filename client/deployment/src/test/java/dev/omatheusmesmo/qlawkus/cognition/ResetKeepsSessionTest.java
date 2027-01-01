@@ -44,7 +44,7 @@ class ResetKeepsSessionTest {
         TaskLedgers ledgers = mock(TaskLedgers.class);
         ConversationLifecycle lifecycle = new ConversationLifecycle(store,
                 new SessionLifecycle(config, store, sessions, (previous, history) -> "unused", ledgers,
-                        mock(PermissionService.class)),
+                        mock(PermissionService.class), new SessionMailbox(sessions)),
                 ledgers, new SessionMailbox(sessions), mock(PermissionService.class));
 
         ClearOutcome outcome = lifecycle.clear(ConversationId.SHARED);

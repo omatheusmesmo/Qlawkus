@@ -91,25 +91,28 @@ public class SessionLifecycle {
     private final SessionSummarizer summarizer;
     private final TaskLedgers ledgers;
     private final PermissionService permissions;
+    private final SessionMailbox mailbox;
     private final Executor background;
     private final ConcurrentHashMap<String, Object> locks = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Object> summaries = new ConcurrentHashMap<>();
 
     @Inject
     public SessionLifecycle(AgentConfig config, WorkingMemoryStore store, SessionStore sessions,
-            SessionSummarizer summarizer, TaskLedgers ledgers, PermissionService permissions) {
-        this(config, store, sessions, summarizer, ledgers, permissions,
+            SessionSummarizer summarizer, TaskLedgers ledgers, PermissionService permissions, SessionMailbox mailbox) {
+        this(config, store, sessions, summarizer, ledgers, permissions, mailbox,
                 task -> Infrastructure.getDefaultWorkerPool().execute(task));
     }
 
     SessionLifecycle(AgentConfig config, WorkingMemoryStore store, SessionStore sessions,
-            SessionSummarizer summarizer, TaskLedgers ledgers, PermissionService permissions, Executor background) {
+            SessionSummarizer summarizer, TaskLedgers ledgers, PermissionService permissions, SessionMailbox mailbox,
+            Executor background) {
         this.config = config;
         this.store = store;
         this.sessions = sessions;
         this.summarizer = summarizer;
         this.ledgers = ledgers;
         this.permissions = permissions;
+        this.mailbox = mailbox;
         this.background = background;
     }
 
@@ -172,6 +175,8 @@ public class SessionLifecycle {
         store.archiveMessages(memoryId);
         ledgers.clear(memoryId);
         permissions.endConversation(memoryId);
+        permissions.closeSession(memoryId);
+        mailbox.closeSession(memoryId);
         Log.infof("SessionLifecycle: conversation id=%s idle >= %d min, context reset", memoryId,
                 config.contextTtlMinutes());
         return new TurnStart(Change.EXPIRED, idle, null, 0);

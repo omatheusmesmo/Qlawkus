@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
+import dev.omatheusmesmo.qlawkus.permission.SessionPair;
 import dev.omatheusmesmo.qlawkus.permission.TemporaryGrants;
 import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressHosts;
 import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressStartup;
@@ -109,6 +110,7 @@ public class PermissionsConsoleResource {
                 .data("currentPreset", overview.preset() == null ? "custom" : overview.preset())
                 .data("toolOverrides", tools)
                 .data("grants", permissions.grants().stream().map(GrantRow::of).toList())
+                .data("sessionPairs", permissions.sessionPairs().stream().map(PairRow::of).toList())
                 .data("asksAfterReading", exposure.exposure() == ExposureConfig.Exposure.ASK)
                 .data("reach", network.reach().map(Enum::name).orElse("UNKNOWN"))
                 .data("hosts", hosts.list())
@@ -177,6 +179,14 @@ public class PermissionsConsoleResource {
 
         private static GrantRow of(TemporaryGrants.Grant grant) {
             return new GrantRow(grant.id(), grant.tool(), grant.conversation(), grant.expiresAt().toString());
+        }
+    }
+
+    /** What the page shows of one granted session pair. */
+    public record PairRow(String first, String second) {
+
+        private static PairRow of(SessionPair pair) {
+            return new PairRow(pair.first(), pair.second());
         }
     }
 }

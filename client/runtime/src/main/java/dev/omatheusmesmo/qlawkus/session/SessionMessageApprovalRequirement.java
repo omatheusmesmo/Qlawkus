@@ -31,7 +31,8 @@ public class SessionMessageApprovalRequirement implements ApprovalRequirement {
     public boolean requires(String toolName) {
         String conversation = delivery.memoryId();
         if (!SessionMessageTool.SEND.equals(toolName) || ConversationId.isUnattended(conversation)
-                || !delivery.unattended() && mailbox.hopsOf(conversation) == 0) {
+                || !delivery.unattended() && mailbox.hopsOf(conversation) == 0
+                || mailbox.hasAnyReplyExemption(conversation)) {
             return false;
         }
         UnattendedHolds.record(meters, conversation, AgentMeters.UNATTENDED_REASON_FLOOR);

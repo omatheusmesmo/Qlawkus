@@ -42,7 +42,7 @@ public final class ApprovalBinding {
         }
     }
 
-    static JsonNode parse(String rawArguments) {
+    public static JsonNode parse(String rawArguments) {
         if (rawArguments == null || rawArguments.isBlank()) {
             return JSON.createObjectNode();
         }
