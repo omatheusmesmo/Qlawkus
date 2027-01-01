@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -149,6 +150,36 @@ class ImportBrowserTest {
         assertFalse(parts(download()).contains("\"conversations\""));
         page.check("#export-form input[value=conversations]");
         assertTrue(parts(download()).contains("\"conversations\""));
+    }
+
+    @Test
+    void anArchiveWithAPassphraseIsAskedForItAndComesBack() throws IOException {
+        assertEquals("new-password", page.getAttribute("#export-form input[name=passphrase]", "autocomplete"));
+        assertThat(page.locator("#import-form input[name=passphrase]")).isHidden();
+        page.fill("#export-form input[name=passphrase]", "example passphrase");
+        Path archive = download();
+        facts.purgeBySource(SOURCE);
+        assertTrue(new String(Files.readAllBytes(archive), StandardCharsets.ISO_8859_1).startsWith("age-encryption.org/v1\n"));
+
+        choose(archive);
+        assertThat(page.locator("#import-form input[name=passphrase]")).isVisible();
+        check();
+        assertThat(result()).containsText("This archive is encrypted");
+        page.fill("#import-form input[name=passphrase]", "another passphrase");
+        check();
+        assertThat(result()).containsText("The passphrase is wrong");
+        assertFalse(isThere(KEPT));
+
+        page.fill("#import-form input[name=passphrase]", "example passphrase");
+        check();
+        assertThat(result()).containsText("Nothing has changed yet");
+        go("Import").click();
+        assertThat(result()).containsText("Done.");
+        assertTrue(isThere(KEPT));
+
+        choose(Files.writeString(directory.resolve("notes.zip"), "not a zip"));
+        assertThat(page.locator("#import-form input[name=passphrase]")).isHidden();
+        assertEquals("", page.inputValue("#import-form input[name=passphrase]"));
     }
 
     private static String parts(Path archive) throws IOException {

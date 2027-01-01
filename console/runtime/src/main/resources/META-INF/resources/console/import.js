@@ -7,6 +7,8 @@
 
     const result = document.getElementById("import-result");
     const report = document.getElementById("import-report");
+    const passphraseField = document.getElementById("import-passphrase");
+    const ENCRYPTED = "age-encryption.org/v1\n";
     const limit = Number(form.dataset.uploadLimit);
     const COLUMNS = [["imported", "Imported"], ["unchanged", "Unchanged"], ["removedCount", "Removed"],
         ["skippedCount", "Skipped"], ["failedCount", "Failed"]];
@@ -22,9 +24,22 @@
         result.replaceChildren(element("div", text, "result-msg " + kind));
     }
 
+    async function isEncrypted(file) {
+        return !!file && await file.slice(0, ENCRYPTED.length).text() === ENCRYPTED;
+    }
+
     function choices() {
         const data = new FormData(form);
-        return {file: data.get("archive"), replace: data.get("mode") === "replace", include: data.getAll("include")};
+        return {file: data.get("archive"), passphrase: data.get("passphrase"), replace: data.get("mode") === "replace",
+            include: data.getAll("include")};
+    }
+
+    function payload(choice) {
+        if (!choice.encrypted) return {headers: {"Content-Type": "application/zip"}, body: choice.file};
+        const body = new FormData();
+        body.append("archive", choice.file);
+        body.append("passphrase", choice.passphrase);
+        return {body};
     }
 
     function address(choice, extra) {
@@ -37,8 +52,7 @@
         const controls = [...form.elements, ...report.querySelectorAll("button")];
         controls.forEach(control => control.disabled = true);
         try {
-            const response = await fetch(address(choice, extra),
-                {method: "POST", headers: {"Content-Type": "application/zip"}, body: choice.file});
+            const response = await fetch(address(choice, extra), {method: "POST", ...payload(choice)});
             const body = await response.json().catch(() => ({}));
             if (response.ok) return body;
             say("result-err", body.error || "The import failed with status " + response.status + ".");
@@ -125,6 +139,11 @@
     }
 
     form.addEventListener("change", forget);
+    form.elements.archive.addEventListener("change", async () => {
+        const file = form.elements.archive.files[0];
+        form.elements.passphrase.value = "";
+        passphraseField.hidden = !await isEncrypted(file);
+    });
     form.addEventListener("submit", async event => {
         event.preventDefault();
         forget();
@@ -132,6 +151,12 @@
         if (choice.file.size > limit) {
             say("result-err", "This archive has " + (choice.file.size / 1048576).toFixed(1) + " MB and the agent accepts "
                 + (limit / 1048576).toFixed(1) + " MB. Raise QUARKUS_HTTP_LIMITS_MAX_BODY_SIZE and try again.");
+            return;
+        }
+        choice.encrypted = await isEncrypted(choice.file);
+        if (choice.encrypted && !choice.passphrase) {
+            passphraseField.hidden = false;
+            say("result-err", "This archive is encrypted. Enter its passphrase.");
             return;
         }
         const trial = await send(choice, {dryRun: true});

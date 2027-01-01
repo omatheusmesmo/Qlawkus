@@ -294,6 +294,19 @@ class ClientProcessor {
     }
 
     /**
+     * Each of these classes of the age library keeps a static {@code SecureRandom}. One made at image build time would
+     * carry its seed inside the image, so the native build refuses it.
+     */
+    @BuildStep
+    void runtimeInitArchiveCipherRandom(BuildProducer<RuntimeInitializedClassBuildItem> classes) {
+        Stream.of("com.exceptionfactory.jagged.FileKey",
+                "com.exceptionfactory.jagged.scrypt.ScryptRecipientStanzaWriter",
+                "com.exceptionfactory.jagged.framework.crypto.PayloadNonceKey")
+                .map(RuntimeInitializedClassBuildItem::new)
+                .forEach(classes::produce);
+    }
+
+    /**
      * Refuses a bean that takes a model tier straight from the provider: with {@code qlawkus.redaction} on, it would send
      * the values as they are. Tests are left out: they are beans too, and one that talks to a provider directly is right
      * to.

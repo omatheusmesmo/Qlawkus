@@ -37,6 +37,9 @@ final class ImportSource implements AutoCloseable {
      * @throws ImportRefusedException when the archive is not whole, not safe or from a newer release
      */
     static ImportSource open(Path file, Limits limits) throws IOException {
+        if (ArchiveCipher.isEncrypted(file)) {
+            throw new ImportRefusedException("This archive is encrypted. Send it as multipart/form-data with its passphrase.");
+        }
         SafeArchive archive = SafeArchive.open(file, limits);
         try {
             return new ImportSource(archive);

@@ -371,8 +371,8 @@ Choose both days and *Export these days* downloads those messages as one Markdow
 
 `/console/cognition` copies what the agent knows and brings it back:
 
-* *Export* downloads one zip of readable files. Tick *Conversations too* to add them.
-* *Import* takes such a zip, from this agent or another one. *Check archive* changes nothing and shows, part by part, what would be imported, removed or skipped and why. The button that does it appears only under that report, and goes away when you change a choice. *Add what is missing here* never overwrites anything. *Replace what is here* also removes what the archive does not have, so it asks once more, and the agent first exports itself to a file that the result names. Conversations and settings come in only when you tick them.
+* *Export* downloads one zip of readable files. Tick *Conversations too* to add them. A *Passphrase* encrypts the file, and a lost one cannot be recovered (see xref:storage.adoc#_encrypt_an_archive[Encrypt an archive]).
+* *Import* takes such a zip, from this agent or another one. *Check archive* changes nothing and shows, part by part, what would be imported, removed or skipped and why. The button that does it appears only under that report, and goes away when you change a choice. *Add what is missing here* never overwrites anything. *Replace what is here* also removes what the archive does not have, so it asks once more, and the agent first exports itself to a file that the result names. Conversations and settings come in only when you tick them. When the file you choose is encrypted, the page asks for its passphrase.
 
 An archive larger than an upload can be (10 MB unless you changed it) is refused before it is sent. xref:storage.adoc#_import_an_export[Import an export] says what each part does and what never comes in.
 

@@ -1,4 +1,7 @@
 com.cronutils:cron-utils
+com.exceptionfactory.jagged:jagged-api
+com.exceptionfactory.jagged:jagged-framework
+com.exceptionfactory.jagged:jagged-scrypt
 com.fasterxml.jackson.core:jackson-annotations
 com.fasterxml.jackson.core:jackson-core
 com.fasterxml.jackson.core:jackson-databind

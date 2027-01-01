@@ -43,6 +43,7 @@
     <compiler-plugin.version>3.16.0</compiler-plugin.version>
     <!-- 1.7.25 accepts null application_id on Discord voice channels. Keep Discord4J on Reactor Netty 1.1. -->
     <discord-json.version>1.7.27</discord-json.version>
+    <jagged.version>1.0.0</jagged.version>
     <maven.compiler.release>25</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
@@ -65,6 +66,16 @@
 
   <dependencyManagement>
     <dependencies>
+      <dependency>
+        <groupId>com.exceptionfactory.jagged</groupId>
+        <artifactId>jagged-framework</artifactId>
+        <version>${jagged.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.exceptionfactory.jagged</groupId>
+        <artifactId>jagged-scrypt</artifactId>
+        <version>${jagged.version}</version>
+      </dependency>
       <dependency>
         <groupId>com.discord4j</groupId>
         <artifactId>discord-json</artifactId>

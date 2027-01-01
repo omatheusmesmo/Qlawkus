@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -25,8 +26,10 @@ import com.github.tomakehurst.wiremock.client.WireMock;
 
 import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.export.ExportPart;
 import dev.omatheusmesmo.qlawkus.export.ExportSink;
+import dev.omatheusmesmo.qlawkus.export.ImportService;
 import dev.omatheusmesmo.qlawkus.skill.SkillOrigin;
 import dev.omatheusmesmo.qlawkus.skill.SkillStore;
 import dev.omatheusmesmo.qlawkus.store.SessionStore;
@@ -47,12 +50,16 @@ class ExportMarkdownTest {
     private static final String SECRET = "s3cr3t-from-keystore";
     private static final String PATH = "/api/admin/export";
     private static final String IMPORT = "/api/admin/import";
+    private static final String PASSPHRASE = "example passphrase";
     private static final String CREW_CHAT = ConversationId.crew("0123456789abcdef", "example");
 
     WireMock wiremock;
 
     @Inject
     SkillStore skills;
+
+    @Inject
+    AgentConfig config;
 
     @Inject
     WorkingMemoryStore messages;
@@ -176,6 +183,73 @@ class ExportMarkdownTest {
     private static JsonNode load(byte[] archive, String query, int status) {
         return JsonMapper.shared().readTree(asOwner().contentType("application/zip").body(archive).post(IMPORT + query)
                 .then().statusCode(status).extract().asString());
+    }
+
+    @Test
+    void anArchiveWithAPassphraseShowsNothingAndComesBackOnlyWithIt() throws IOException {
+        Response response = asOwner().formParam("passphrase", PASSPHRASE).formParam("include", "conversations").post(PATH);
+        response.then().statusCode(200).header("Cache-Control", "no-store");
+        assertTrue(response.header("Content-Disposition").matches("attachment; filename=\"qlawkus-[0-9-]{10}\\.zip\\.age\""));
+        byte[] archive = response.asByteArray();
+        String bytes = new String(archive, StandardCharsets.ISO_8859_1);
+        assertTrue(bytes.startsWith("age-encryption.org/v1\n"));
+        assertFalse(bytes.contains("manifest.json"));
+        assertFalse(bytes.contains("facts/"));
+        scenario.clean();
+        List<Path> before = importFiles();
+
+        String refused = loadEncrypted(archive, "not the passphrase", "", 400).path("error").asString();
+        assertTrue(refused.startsWith("The passphrase is wrong"), refused);
+        assertFalse(refused.contains("not the passphrase"));
+        byte[] changed = archive.clone();
+        changed[changed.length - 1] ^= 1;
+        assertEquals(refused, loadEncrypted(changed, PASSPHRASE, "", 400).path("error").asString());
+        assertTrue(skills.get(ExportScenario.SKILL).isEmpty(), "nothing was written");
+        assertTrue(load(archive, "", 400).path("error").asString().contains("encrypted"));
+
+        JsonNode trial = loadEncrypted(archive, PASSPHRASE, "?include=conversations&dryRun=true", 200);
+        JsonNode report = loadEncrypted(archive, PASSPHRASE, "?include=conversations", 200);
+
+        assertEquals(ExportScenario.count(trial, "imported"), ExportScenario.count(report, "imported"));
+        assertFalse(skills.get(ExportScenario.SKILL).isEmpty());
+        assertEquals(before, importFiles(), "no decrypted file stays");
+    }
+
+    private List<Path> importFiles() throws IOException {
+        Path directory = Path.of(config.state().root(), ImportService.DIRECTORY);
+        if (!Files.isDirectory(directory)) {
+            return List.of();
+        }
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.sorted().toList();
+        }
+    }
+
+    @Test
+    void aReplacementFromAnEncryptedArchiveIsConfirmedAsAPlainOne() {
+        byte[] archive = asOwner().formParam("passphrase", PASSPHRASE).post(PATH).asByteArray();
+
+        String token = loadEncrypted(archive, PASSPHRASE, "?mode=replace&dryRun=true", 200).path("token").asString();
+
+        JsonNode report = loadEncrypted(archive, PASSPHRASE, "?mode=replace&confirm=" + token, 200);
+        assertTrue(report.path("backup").asString().endsWith(".zip"), report.toString());
+    }
+
+    @Test
+    void anEmptyPassphraseGivesAPlainArchiveAndAPlainOneTakesNone() throws IOException {
+        Response response = asOwner().formParam("passphrase", "").post(PATH);
+
+        assertTrue(response.header("Content-Disposition").endsWith(".zip\""));
+        byte[] archive = response.asByteArray();
+        assertTrue(ExportScenario.read(archive).containsKey(ExportScenario.MANIFEST));
+        loadEncrypted(archive, "", "?dryRun=true", 200);
+        assertTrue(loadEncrypted(archive, PASSPHRASE, "", 400).path("error").asString().startsWith("The passphrase is wrong"));
+        given().formParam("passphrase", PASSPHRASE).post(PATH).then().statusCode(401);
+    }
+
+    private static JsonNode loadEncrypted(byte[] archive, String passphrase, String query, int status) {
+        return JsonMapper.shared().readTree(asOwner().multiPart("archive", "archive.zip.age", archive)
+                .multiPart("passphrase", passphrase).post(IMPORT + query).then().statusCode(status).extract().asString());
     }
 
     @Test

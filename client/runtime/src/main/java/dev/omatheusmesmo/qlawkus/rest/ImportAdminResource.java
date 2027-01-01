@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -23,6 +24,7 @@ import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.export.ArchiveCipher;
 import dev.omatheusmesmo.qlawkus.export.ForeignImportService;
 import dev.omatheusmesmo.qlawkus.export.ForeignResult;
 import dev.omatheusmesmo.qlawkus.export.ForeignSelection;
@@ -61,6 +63,31 @@ public class ImportAdminResource {
     public Response load(InputStream body, @QueryParam("dryRun") boolean dryRun,
             @QueryParam("mode") @DefaultValue("add") String mode, @QueryParam("confirm") String confirm,
             @QueryParam("include") List<String> include) throws IOException {
+        return requested(dryRun, mode, confirm, include, request -> received(body, archive -> run(archive, request)));
+    }
+
+    /** An encrypted archive, with its passphrase in the body. An empty passphrase takes a plain archive. */
+    @POST
+    @Consumes(MediaType.MULTIPART_FORM_DATA)
+    @Produces(MediaType.APPLICATION_JSON)
+    public Response loadWithPassphrase(@RestForm("archive") FileUpload archive, @RestForm("passphrase") String passphrase,
+            @QueryParam("dryRun") boolean dryRun, @QueryParam("mode") @DefaultValue("add") String mode,
+            @QueryParam("confirm") String confirm, @QueryParam("include") List<String> include) throws IOException {
+        if (archive == null) {
+            return error(Response.Status.BAD_REQUEST, "Send the archive as a file.");
+        }
+        File uploaded = archive.uploadedFile().toFile();
+        return requested(dryRun, mode, confirm, include, request -> reported(
+                () -> passphrase == null || passphrase.isEmpty() ? run(uploaded, request)
+                        : decrypted(uploaded, passphrase.toCharArray(), request)));
+    }
+
+    private interface Requested {
+        Response run(ImportRequest request) throws IOException;
+    }
+
+    private Response requested(boolean dryRun, String mode, String confirm, List<String> include, Requested work)
+            throws IOException {
         Set<String> known = service.onlyWhenAsked();
         if (!known.containsAll(include)) {
             return error(Response.Status.BAD_REQUEST, "include can be: " + String.join(", ", new TreeSet<>(known)));
@@ -68,11 +95,27 @@ public class ImportAdminResource {
         if (!MODES.contains(mode)) {
             return error(Response.Status.BAD_REQUEST, "mode can be: " + String.join(", ", MODES));
         }
-        ImportRequest request = new ImportRequest(dryRun, mode.equals(REPLACE), confirm, Set.copyOf(include));
-        return received(body, archive -> {
-            ImportReport report = service.run(archive.toPath(), request);
-            return answer(report.isComplete(), report.document());
-        });
+        return work.run(new ImportRequest(dryRun, mode.equals(REPLACE), confirm, Set.copyOf(include)));
+    }
+
+    private Response run(File archive, ImportRequest request) throws IOException {
+        ImportReport report = service.run(archive.toPath(), request);
+        return answer(report.isComplete(), report.document());
+    }
+
+    private Response decrypted(File archive, char[] passphrase, ImportRequest request) throws IOException {
+        File plain = temporary("decrypted");
+        try {
+            ArchiveCipher.decrypt(archive.toPath(), passphrase, plain.toPath());
+            return run(plain, request);
+        } finally {
+            Arrays.fill(passphrase, '\0');
+            Files.deleteIfExists(plain.toPath());
+        }
+    }
+
+    private File temporary(String prefix) throws IOException {
+        return Files.createTempFile(Files.createDirectories(directory.toPath()), prefix, ".zip").toFile();
     }
 
     /** What the archive of another agent holds, for the owner to pick from. Writes nothing. */
@@ -110,7 +153,7 @@ public class ImportAdminResource {
     }
 
     private Response received(InputStream body, ArchiveImport work) throws IOException {
-        File archive = Files.createTempFile(Files.createDirectories(directory.toPath()), "received", ".zip").toFile();
+        File archive = temporary("received");
         try {
             Files.copy(body, archive.toPath(), StandardCopyOption.REPLACE_EXISTING);
             return reported(() -> work.run(archive));
