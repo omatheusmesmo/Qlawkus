@@ -466,7 +466,7 @@ The resumed turn lists the other gated calls of its conversation, by request id,
 
 Pending requests are stored on disk before the model is told about them, so a restart leaves them decidable. The owner can still approve or deny one after the agent comes back.
 
-A request that was `APPROVED` or `EXECUTING` when the process stopped is different. Whether its external effect happened is unknown, so it is never run again. At boot it becomes `NEEDS_REVIEW`, the owner is told, and the queue shows it until a person looks at it. Nothing is replayed automatically.
+A request that was `APPROVED` or `EXECUTING` when the process stopped is different. Whether its external effect happened is unknown, so it is never run again. At boot it becomes `NEEDS_REVIEW`, the owner is told, and it stays in the list with that state. Nothing is replayed automatically. See xref:architecture.adoc#interrupted-work[Work interrupted by a restart] for the reason.
 
 Expired requests are swept every 60 seconds and reported to the chat that asked.
 
