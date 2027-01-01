@@ -31,10 +31,6 @@ public final class ClientDeadline {
     /** Where the deadline sits after the client timeout: inside the retry's sleep, which is 500 ms or more. */
     static final Duration MARGIN = Duration.ofMillis(400);
 
-    private static final String OPENAI_TIMEOUT = "quarkus.langchain4j.openai.\"%s\".timeout";
-    private static final String OPENAI_DEFAULT_TIMEOUT = "quarkus.langchain4j.openai.timeout";
-    private static final String DEFAULT_TIMEOUT = "quarkus.langchain4j.timeout";
-    private static final Duration EXTENSION_TIMEOUT = Duration.ofSeconds(10);
     private static final String PROVIDER = "quarkus.langchain4j.\"%s\".chat-model.provider";
     private static final String OPENAI = "openai";
 
@@ -59,10 +55,7 @@ public final class ClientDeadline {
         if (!openAi) {
             return new ClientDeadline(null, null);
         }
-        Duration timeout = config.getOptionalValue(OPENAI_TIMEOUT.formatted(modelName), Duration.class)
-                .or(() -> config.getOptionalValue(OPENAI_DEFAULT_TIMEOUT, Duration.class))
-                .or(() -> config.getOptionalValue(DEFAULT_TIMEOUT, Duration.class))
-                .orElse(EXTENSION_TIMEOUT);
+        Duration timeout = ActiveModel.of(config).timeout(modelName);
         long millis = timeout.plus(MARGIN).toMillis();
         return new ClientDeadline(TypedGuard.create(ChatResponse.class)
                 .withTimeout().duration(millis, ChronoUnit.MILLIS).done()

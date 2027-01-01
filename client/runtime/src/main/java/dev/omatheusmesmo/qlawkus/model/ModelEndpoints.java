@@ -3,7 +3,6 @@ package dev.omatheusmesmo.qlawkus.model;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -20,11 +19,6 @@ import dev.omatheusmesmo.qlawkus.egress.EgressEndpoints;
 @ApplicationScoped
 public class ModelEndpoints implements EgressEndpoints {
 
-    private static final String OLLAMA = "ollama";
-
-    /** Where the Ollama client goes when it has no address. */
-    private static final String OLLAMA_ADDRESS = "http://localhost:11434";
-
     private final List<URI> endpoints;
 
     @Inject
@@ -36,9 +30,10 @@ public class ModelEndpoints implements EgressEndpoints {
         if (fallback.fallbackEnabled()) {
             tiers.add(ServedTier.FALLBACK);
         }
+        ActiveModel active = ActiveModel.of(config);
         this.endpoints = EgressEndpoints.addresses(Stream.concat(
                 tiers.stream().flatMap(tier -> Stream.of("chat-model", "embedding-model")
-                        .flatMap(kind -> address(config, tier, kind).stream())),
+                        .flatMap(kind -> active.endpoint(tier, kind).stream())),
                 config.getOptionalValue("qlawkus.embedding.base-url", String.class).stream()));
     }
 
@@ -47,10 +42,4 @@ public class ModelEndpoints implements EgressEndpoints {
         return endpoints;
     }
 
-    private static Optional<String> address(Config config, String tier, String kind) {
-        return config.getOptionalValue("quarkus.langchain4j.\"%s\".%s.provider".formatted(tier, kind), String.class)
-                .flatMap(provider -> config
-                        .getOptionalValue("quarkus.langchain4j.%s.\"%s\".base-url".formatted(provider, tier), String.class)
-                        .or(() -> OLLAMA.equals(provider) ? Optional.of(OLLAMA_ADDRESS) : Optional.empty()));
-    }
 }

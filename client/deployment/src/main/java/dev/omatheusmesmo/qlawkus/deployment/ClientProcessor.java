@@ -51,10 +51,11 @@ import dev.omatheusmesmo.qlawkus.metrics.StoreMeterInterceptor;
 import dev.omatheusmesmo.qlawkus.model.CompactionSummaryChatModel;
 import dev.omatheusmesmo.qlawkus.model.FallbackEmbeddingModel;
 import dev.omatheusmesmo.qlawkus.model.LlmKindConfigBuilder;
+import dev.omatheusmesmo.qlawkus.model.OpenAiTierSource;
 import dev.omatheusmesmo.qlawkus.model.PrimaryEmbedding;
 import dev.omatheusmesmo.qlawkus.model.ReplyLanguageModel;
 import dev.omatheusmesmo.qlawkus.ops.StartupWorkShutdownListener;
-import dev.omatheusmesmo.qlawkus.redaction.ModelTiers;
+import dev.omatheusmesmo.qlawkus.session.ModelSessionSummarizer;
 import dev.omatheusmesmo.qlawkus.skill.BundledSkills;
 import dev.omatheusmesmo.qlawkus.skill.Skill;
 import dev.omatheusmesmo.qlawkus.skill.SkillsRecorder;
@@ -116,9 +117,6 @@ class ClientProcessor {
             DotName.createSimple(StreamingChatModel.class), DotName.createSimple(EmbeddingModel.class));
     private static final DotName MODEL_NAME = DotName.createSimple(ModelName.class);
     private static final DotName PRIMARY_EMBEDDING = DotName.createSimple(PrimaryEmbedding.class);
-    private static final Set<DotName> REDACTING_BEANS = Set.of(DotName.createSimple(ModelTiers.class),
-            DotName.createSimple(FallbackEmbeddingModel.class));
-    private static final Set<String> MODEL_TIERS = Set.of("primary", "secondary", "fallback");
 
     @BuildStep
     FeatureBuildItem feature() {
@@ -288,6 +286,13 @@ class ClientProcessor {
                 "io.smallrye.faulttolerance.api.Spi");
     }
 
+    @BuildStep
+    List<BareModelBuildItem> beansThatMayTakeABareModel() {
+        return List.of(new BareModelBuildItem(OpenAiTierSource.class.getName()),
+                new BareModelBuildItem(ModelSessionSummarizer.class.getName()),
+                new BareModelBuildItem(FallbackEmbeddingModel.class.getName()));
+    }
+
     /**
      * Refuses a bean that takes a model tier straight from the provider: with {@code qlawkus.redaction} on, it would send
      * the values as they are. Tests are left out: they are beans too, and one that talks to a provider directly is right
@@ -295,12 +300,13 @@ class ClientProcessor {
      */
     @BuildStep
     void requireModelTiers(ValidationPhaseBuildItem validation, LaunchModeBuildItem launch,
-            BuildProducer<ValidationErrorBuildItem> errors) {
+            List<BareModelBuildItem> declared, BuildProducer<ValidationErrorBuildItem> errors) {
         if (launch.isTest()) {
             return;
         }
+        Set<String> allowed = declared.stream().map(BareModelBuildItem::beanClass).collect(Collectors.toSet());
         for (InjectionPointInfo point : validation.getContext().getInjectionPoints()) {
-            if (MODELS.contains(point.getRequiredType().name()) && takesABareTier(point)) {
+            if (MODELS.contains(point.getRequiredType().name()) && takesABareModel(point, allowed)) {
                 errors.produce(new ValidationErrorBuildItem(new IllegalStateException(point.getTargetInfo()
                         + " takes a model tier straight from the provider, so qlawkus.redaction would not reach it. Use "
                         + "@ModelTier for a chat model, and EmbeddingModel with no qualifier for embeddings.")));
@@ -308,13 +314,17 @@ class ClientProcessor {
         }
     }
 
-    private static boolean takesABareTier(InjectionPointInfo point) {
-        boolean bare = point.getRequiredQualifiers().stream().anyMatch(qualifier -> PRIMARY_EMBEDDING.equals(qualifier.name())
-                || MODEL_NAME.equals(qualifier.name()) && MODEL_TIERS.contains(qualifier.value().asString()));
-        return bare && point.getTargetBean()
+    private static boolean takesABareModel(InjectionPointInfo point, Set<String> allowed) {
+        String beanClass = point.getTargetBean()
                 .map(bean -> bean.isClassBean() ? bean : bean.getDeclaringBean())
-                .map(bean -> !REDACTING_BEANS.contains(bean.getBeanClass()))
-                .orElse(true);
+                .map(bean -> bean.getBeanClass().toString())
+                .orElse("");
+        return refusesModel(point.getRequiredQualifiers().stream().map(AnnotationInstance::name).toList(), beanClass,
+                allowed);
+    }
+
+    static boolean refusesModel(List<DotName> qualifiers, String beanClass, Set<String> allowed) {
+        return (qualifiers.contains(MODEL_NAME) || qualifiers.contains(PRIMARY_EMBEDDING)) && !allowed.contains(beanClass);
     }
 
     /**

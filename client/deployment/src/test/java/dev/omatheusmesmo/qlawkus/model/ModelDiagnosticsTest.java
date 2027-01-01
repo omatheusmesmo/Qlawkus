@@ -106,6 +106,6 @@ class ModelDiagnosticsTest {
         PrimaryCircuit circuit = mock(PrimaryCircuit.class);
         when(circuit.isOpen()).thenReturn(circuitOpen);
 
-        return new ModelDiagnostics(config, fallbackConfig, circuit).lines().get(0);
+        return new ModelDiagnostics(ActiveModel.of(config), fallbackConfig, circuit).lines().get(0);
     }
 }
