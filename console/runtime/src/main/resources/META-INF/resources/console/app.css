@@ -1878,3 +1878,43 @@ p.ov-label { margin: 0 0 8px; }
 .voice-layer-head h2 { margin: 0; font-size: 18px; }
 .voice-layer-body { flex: 1; padding: 0 28px 28px; }
 .voice-layer .voice { margin-top: 20px; }
+
+.changes-picker { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.changes-picker-field { flex: 1 1 240px; min-width: 0; margin: 0; }
+.changes-note { margin: 10px 0 0; }
+.changes-files { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.changes-file-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.changes-file-link { color: var(--text); text-decoration-color: var(--border-strong); text-underline-offset: 3px; overflow-wrap: anywhere; }
+.changes-file-link:hover { color: var(--accent-ink); text-decoration-color: currentColor; }
+.changes-counts { font-size: 13px; }
+.changes-add { color: var(--up); }
+.changes-del { color: var(--danger); }
+.changes-status-up { background: var(--up-soft); color: var(--up); }
+.changes-status-danger { background: var(--danger-soft); color: var(--danger); }
+.changes-status-neutral { background: var(--bg); color: var(--muted); }
+.changes-status-warn { background: var(--accent-soft); color: var(--warn-ink); }
+.changes-status-accent { background: var(--accent-soft); color: var(--accent-ink); }
+.diff-file { margin-top: 16px; }
+.diff-file-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.diff-file-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; min-width: 0; }
+.diff-file-path { color: var(--text); text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+.diff-file-old { font-size: 13px; text-transform: none; letter-spacing: normal; overflow-wrap: anywhere; }
+.diff-file-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.diff-scroll { overflow-x: auto; max-width: 100%; }
+.diff-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12.5px; line-height: 1.5; }
+.diff-hunk td { padding: 6px 12px; background: var(--bg); color: var(--muted); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); white-space: pre; }
+.diff-line td { padding: 0 8px; line-height: 24px; vertical-align: top; }
+.diff-num { width: 3rem; text-align: right; color: var(--muted); user-select: none; white-space: nowrap; }
+.diff-marker { width: 1.5rem; text-align: center; user-select: none; color: var(--muted); }
+.diff-code { white-space: pre; color: var(--text); }
+.diff-line-added { background: var(--up-soft); }
+.diff-line-added .diff-marker { color: var(--up); }
+.diff-line-removed { background: var(--danger-soft); }
+.diff-line-removed .diff-marker { color: var(--danger); }
+.diff-line-note { color: var(--muted); font-style: italic; }
+.diff-comment-act { width: 1%; white-space: nowrap; text-align: right; }
+.diff-comment-btn { min-height: 24px; padding: 0 8px; border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); font-family: var(--font); font-size: 12px; line-height: 22px; }
+.diff-line:hover .diff-comment-btn, .diff-comment-btn:focus-visible { border-color: var(--border-strong); background: var(--surface); color: var(--text); }
+.diff-comment-row td { padding: 12px; background: var(--surface); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); font-family: var(--font); }
+.diff-comment-form { display: grid; gap: 10px; max-width: 44rem; }
+.diff-comment-form .field { margin: 0; }

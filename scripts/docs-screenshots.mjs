@@ -51,6 +51,7 @@ const PAGES = [
     ["approvals", "/console/approvals"],
     ["permissions", "/console/permissions"],
     ["crews", "/console/crews"],
+    ["changes", "/console/changes"],
     ["activity", "/console/activity"],
     ["voice", "/console/chat?mode=voice"],
     ["specialists", "/console/specialists"],

@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.console.auth.LoginResource;
 import dev.omatheusmesmo.qlawkus.console.management.ActivityConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ApprovalsConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ArtifactsConsoleResource;
+import dev.omatheusmesmo.qlawkus.console.management.ChangesConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ChatConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.CognitionConsoleResource;
 import dev.omatheusmesmo.qlawkus.console.management.ConfigConsoleResource;
@@ -103,7 +104,7 @@ class ConsoleProcessor {
                         ConsoleAutonomy.class, ConsoleFeatures.class, McpConsoleResource.class,
                         ArtifactsConsoleResource.class, SpecialistsConsoleResource.class,
                         OverviewConsoleResource.class, FirstTasks.class, FirstTasksConsoleResource.class,
-                        WaitingConsoleResource.class)
+                        WaitingConsoleResource.class, ChangesConsoleResource.class)
                 .setUnremovable()
                 .build();
     }

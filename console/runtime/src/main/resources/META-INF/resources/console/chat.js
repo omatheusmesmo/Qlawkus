@@ -1038,6 +1038,15 @@
       input.focus();
     }
   });
+  var draftKey = 'qlawkus-chat-draft';
+  try {
+    var pendingDraft = window.sessionStorage.getItem(draftKey);
+    if (pendingDraft) {
+      window.sessionStorage.removeItem(draftKey);
+      input.value = input.value ? input.value + '\n' + pendingDraft : pendingDraft;
+    }
+  } catch (ignored) {
+  }
   if (input.value) {
     fitInput();
     input.setSelectionRange(input.value.length, input.value.length);
