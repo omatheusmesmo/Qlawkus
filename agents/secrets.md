@@ -93,3 +93,7 @@ Background jobs (`BackgroundJobTool`, `JobRegistry`, `JobOutputFile` in `client/
 - **Two redactions.** What a command prints is masked for good before the model or a log sees it (`CredentialPatterns`). What goes to a model provider is replaced with placeholders that are restored in the answer (`redaction.Redaction`, off by default, see [llm-configuration.md](llm-configuration.md)). The second reuses the token shapes of the first.
 
 User-facing guide: `site/content/secrets.adoc`.
+
+## Reading the workspace's repositories
+
+`tool/shell/WorkspaceDiff` answers the owner's diff endpoint (`site/content/architecture.adoc`). Never point `git diff` at a repository's own git directory: `--no-ext-diff` and `--no-textconv` do not stop `filter.<name>.clean`, whose name the attacker picks, so overriding keys with `-c` cannot be complete. It runs on a throwaway git directory that the command user makes with `mktemp -d` (never the agent's own process: the two users would then need a folder that everyone can read, and the index names every file), with `GIT_OBJECT_DIRECTORY` borrowing the repository's objects and `GIT_INDEX_FILE` pointing at a copy of its index: porcelain `git diff` saves a refreshed index even with `GIT_OPTIONAL_LOCKS=0`. Only `rev-parse` reads the real one, and it runs nothing. `--ignore-submodules=dirty` is part of the same rule: without it git starts a `status` inside a nested repository, under that repository's settings.
