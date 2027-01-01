@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 public final class UnattendedHolds {
 
     static final String REASON_OUTSIDE_CONTENT = "outside_content";
+    static final String REASON_AGENT_DOUBT = "agent_doubt";
 
     private static final ThreadLocal<Hold> CURRENT = new ThreadLocal<>();
 
@@ -25,11 +26,20 @@ public final class UnattendedHolds {
      * The conversation kind that made the call and the reason it was held.
      *
      * @param readWith the tool that read the outside content the call was held for, or {@code null}
+     * @param note the model's untrusted reason when it flagged the call with {@code askFirst}, or {@code null}
      */
-    public record Hold(String source, String reason, String readWith) {
+    public record Hold(String source, String reason, String readWith, String note) {
 
         public Hold(String source, String reason) {
-            this(source, reason, null);
+            this(source, reason, null, null);
+        }
+
+        public Hold(String source, String reason, String readWith) {
+            this(source, reason, readWith, null);
+        }
+
+        Hold withNote(String note) {
+            return new Hold(source, reason, readWith, note);
         }
     }
 
@@ -47,6 +57,12 @@ public final class UnattendedHolds {
     public static void recordExposure(AgentMeters meters, String toolName, Optional<String> readWith) {
         meters.exposureAsk(toolName);
         CURRENT.set(new Hold(null, REASON_OUTSIDE_CONTENT, readWith.orElse(null)));
+    }
+
+    /** Keeps the model's reason on the current hold, or opens one when nothing else held the call. */
+    public static void recordDoubt(String note) {
+        Hold existing = CURRENT.get();
+        CURRENT.set(existing != null ? existing.withNote(note) : new Hold(null, REASON_AGENT_DOUBT, null, note));
     }
 
     static Optional<Hold> take() {

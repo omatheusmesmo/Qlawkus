@@ -6,7 +6,7 @@
 
 An autonomous agent needs a boundary the model cannot cross on its own. Owner approvals are that boundary for the tools you name: a call to one of them is recorded, shown to the owner, and does not run until the owner approves it. The model cannot approve its own request, and a confirmation it writes into the conversation is never treated as one.
 
-Gating a tool is **opt-in**: with no tool named, tools run without asking. Two checks are on from the start and look at the call instead of the tool: one that could send data out after the agent read something another person wrote (see <<After reading content from outside>>), and one that would open a web address the agent put together itself (see <<Addresses the agent put together>>).
+Gating a tool is **opt-in**: with no tool named, tools run without asking. Two checks are on from the start and look at the call instead of the tool: one that could send data out after the agent read something another person wrote (see <<After reading content from outside>>), and one that would open a web address the agent put together itself (see <<Addresses the agent put together>>). The agent can also ask before a single allowed step it doubts (see <<When the agent asks first>>).
 
 == What is gated
 
@@ -20,6 +20,19 @@ qlawkus.approval.tools=sendEmail,deleteFile
 An extension asks for the gate by publishing an `ApprovalRequirement` bean (`boolean requires(String toolName)`). The Skill Hub does so for its writing tools and the MCP client for `configureMcpConnection`, both only while their own `approval-mode` is `hitl` (see <<The hitl modes of Skill Hub and MCP>>). The skill scripts do the same for `runInstalledSkillScript`: every run of a script that a Skill Hub install wrote is gated whatever the hub's mode is (see xref:skills.adoc#_skills_with_scripts[Skills with scripts]). A requirement can only add tools to the gated set, never remove one the operator named. The permission matrix (see <<Tool permissions>>) is a third source: a tool whose cell says `ask` is gated the same way, and like the other two it can only add. The Google Calendar and Drive extensions used to publish a requirement for `updateEvent`, `deleteEvent` and `trashFile`; they now suggest matrix defaults instead, with the same switches (`qlawkus.google.calendar.require-approval` and `qlawkus.google.drive.trash-needs-approval`).
 
 Tools declared directly on the AI service (`rememberFact`, the memory searches and the skill tools) are **not gated**. The gate sits in the tool chain of each `@QlawTool`, so a tool that must be approved has to be one of those. Gating is by name, not by the kind of action: nothing is gated by default, and reads and reversible local operations stay unguarded unless you name them.
+
+== When the agent asks first
+
+Your permission settings may allow a step that the agent itself doubts. When that happens, it can call `askFirst(tool, reason)` before making the call.
+
+The next call to that tool in the same conversation then waits for you like any held call, and the card shows the agent's reason as untrusted text, redacted and cut to 200 characters.
+
+* It can only add a hold. It never skips a gate, widens access, or reaches a hidden tool, because the real call still goes through the normal tool chain.
+* It lasts for the first matching call in the same conversation, or until the turn ends.
+* It is not lifted by a temporary grant.
+* The reason is never written to logs.
+* If the call was already gated, it stays gated and the card shows the agent's reason line too.
+* A name that is not one of the agent's tools, or a tool that is <<What is gated,never gated>>, is refused, so the agent is not told that something waits when it does not.
 
 == After reading content from outside
 
@@ -360,7 +373,7 @@ Request 5a1f...
 
 * **Title.** Names the effect and ends in a question. A call with no summary reads "Approval needed".
 * **Summary.** One line, the sentence the tool wrote for the call. Every tool that deletes, sends, cancels, disconnects, applies a patch or submits a review writes one. A call with no summary reads "Run <tool>"; the raw JSON of the arguments is never the headline. The exact arguments stay one step away: `GET /api/admin/approvals/{id}` and the `/console/approvals` page show them.
-* **Context.** Who asked (a chat turn, the heartbeat or a crew worker) and why the call was held (your permission settings, the unattended floor that holds deleting and sending when nobody is watching, a read-only conversation, or a tool that is not classified).
+* **Context.** Who asked (a chat turn, the heartbeat or a crew worker) and why the call was held (your permission settings, the unattended floor that holds deleting and sending when nobody is watching, a read-only conversation, a tool that is not classified, content read from outside, or the agent asking to check with you first). When the agent flagged the call with `askFirst`, its reason follows on its own line, redacted and cut to 200 characters.
 * **Expiry.** Relative to when the request was made: "Expires in 24 h", "Expires in 90 min", "Expires in 3 days". The model is told the same lifetime ("pending for up to 24 h"), never a UTC timestamp.
 * **Buttons.** Named after the effect (Delete and Keep, Send and Don't send), falling back to Approve and Deny. The labels are the only thing a summary changes: the payloads, the `/approve <id>` and `/deny <id>` commands and every rule below are the same for every card. A call a temporary grant may cover has a third, *Allow for 1 h* (see <<Temporary grants>>).
 * **Request id.** Shown once, so it can be typed. On a channel with buttons it is the footer. On a channel without buttons the card is sent as text, and its closing line names the two commands with the id, so the footer is left out and the id still reads once.

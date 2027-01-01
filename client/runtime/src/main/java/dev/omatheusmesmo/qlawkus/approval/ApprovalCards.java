@@ -60,6 +60,11 @@ public final class ApprovalCards {
      */
     public static MessageCard prompt(ApprovalRequest request, Optional<ApprovalEffect> effect, String context,
             String language, Optional<Duration> grantFor) {
+        return prompt(request, effect, context, Optional.empty(), language, grantFor);
+    }
+
+    public static MessageCard prompt(ApprovalRequest request, Optional<ApprovalEffect> effect, String context,
+            Optional<String> note, String language, Optional<Duration> grantFor) {
         ApprovalMessages messages = ApprovalMessages.of(language);
         String title = effect.map(ApprovalEffect::title).orElseGet(messages::genericTitle);
         MessageCard.Builder card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, title)
@@ -68,6 +73,7 @@ public final class ApprovalCards {
         if (!context.isBlank()) {
             card.line(new OwnedText(context));
         }
+        note.ifPresent(text -> card.line(new UntrustedText(text)));
         card.language(language)
                 .line(new OwnedText(messages.expiresIn(messages.lifetime(Duration.between(request.createdAt(),
                         request.expiresAt())))))

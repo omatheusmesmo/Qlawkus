@@ -2,6 +2,7 @@ addAchievement	CREATE	INFERRED	own	stays
 analyzeCodeQuality	READ	INFERRED	own	stays
 appendRows	CREATE	DECLARED	own	stays
 applyPatch	DELETE	DECLARED	own	stays
+askFirst	READ	DECLARED	own	stays
 askOwner	READ	DECLARED	own	stays
 authorizeMcpConnection	CREATE	DECLARED	own	stays
 cancelCrew	UPDATE	DECLARED	own	stays
