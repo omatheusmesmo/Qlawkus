@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.ProgramMessage;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
@@ -194,7 +195,8 @@ public class SessionMessages {
     }
 
     private void say(SessionBinding place, String text) {
-        results.fireAsync(new WorkflowResultReadyEvent(place.providerId(), place.chatId(), place.threadId(), text));
+        results.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.SESSION_MESSAGE, place.providerId(), place.chatId(),
+                place.threadId(), text));
     }
 
     private static String name(Session session) {

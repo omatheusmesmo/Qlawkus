@@ -14,10 +14,13 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryReport;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryStatus;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
+import dev.omatheusmesmo.qlawkus.messaging.outbox.Outboxes;
+import dev.omatheusmesmo.qlawkus.messaging.outbox.ProactiveDelivery;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import io.smallrye.mutiny.Uni;
 
@@ -29,8 +32,8 @@ class WorkflowResultDeliveryListenerThreadTest {
     @BeforeEach
     void setUp() {
         notifications = mock(NotificationService.class);
-        listener = new WorkflowResultDeliveryListener(notifications, mock(TaskAudit.class),
-                mock(CompositeCardDeliveryTarget.class));
+        listener = new WorkflowResultDeliveryListener(Outboxes.open(new ProactiveDelivery(notifications,
+                mock(TaskAudit.class), mock(CompositeCardDeliveryTarget.class))));
         when(notifications.sendTracked(eq("discord"), eq("42"), anyString(), any()))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null)));
         threadReply(DeliveryStatus.SENT);
@@ -47,8 +50,10 @@ class WorkflowResultDeliveryListenerThreadTest {
         when(notifications.sendTracked(anyString(), anyString(), any(), anyString(), any()))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null)));
 
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("slack", "C123", "1700.0002", "done"));
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("telegram", "101", "77", "done"));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "slack", "C123", "1700.0002", "done"));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "telegram", "101", "77", "done"));
 
         verify(notifications).sendTracked("slack", "C123", Optional.of("1700.0002"), "done", null);
         verify(notifications).sendTracked("telegram", "101", Optional.of("77"), "done", null);
@@ -56,7 +61,8 @@ class WorkflowResultDeliveryListenerThreadTest {
 
     @Test
     void aReplyForAThreadIsSentToTheThreadAndNotTheChat() {
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("discord", "42", "777", "done"));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "discord", "42", "777", "done"));
 
         verify(notifications).sendTracked("discord", "42", Optional.of("777"), "done", null);
         verify(notifications, never()).sendTracked(eq("discord"), eq("42"), anyString(), any());
@@ -64,7 +70,7 @@ class WorkflowResultDeliveryListenerThreadTest {
 
     @Test
     void aReplyWithNoThreadIsSentToTheChatAsBefore() {
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("discord", "42", "done"));
+        listener.onWorkflowResultReady(new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "discord", "42", "done"));
 
         verify(notifications).sendTracked("discord", "42", "done", null);
     }
@@ -73,7 +79,8 @@ class WorkflowResultDeliveryListenerThreadTest {
     void aThreadThatCannotBeReachedGetsTheReplyInTheChatInstead() {
         threadReply(DeliveryStatus.FAILED);
 
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("discord", "42", "777", "done"));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "discord", "42", "777", "done"));
 
         verify(notifications).sendTracked("discord", "42", Optional.of("777"), "done", null);
         verify(notifications).sendTracked("discord", "42", "done", null);
@@ -85,7 +92,8 @@ class WorkflowResultDeliveryListenerThreadTest {
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.PARTIAL, 1, 2, "TimeoutException",
                         null)));
 
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("discord", "42", "777", "done"));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "discord", "42", "777", "done"));
 
         verify(notifications, never()).sendTracked(eq("discord"), eq("42"), anyString(), isNull());
     }
@@ -95,7 +103,8 @@ class WorkflowResultDeliveryListenerThreadTest {
         when(notifications.sendTracked(eq("discord"), eq("42"), eq(Optional.of("777")), anyString(), any()))
                 .thenReturn(Uni.createFrom().failure(new IllegalStateException("thread is gone")));
 
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("discord", "42", "777", "done"));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "discord", "42", "777", "done"));
 
         verify(notifications).sendTracked("discord", "42", "done", null);
     }

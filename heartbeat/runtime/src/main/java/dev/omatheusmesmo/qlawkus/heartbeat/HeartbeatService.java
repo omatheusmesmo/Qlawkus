@@ -36,6 +36,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
@@ -349,7 +350,7 @@ public class HeartbeatService {
             return Outcome.TIMEOUT;
         }
         try {
-            delivery.send(destination, alertCard(message), budget);
+            delivery.send(MessageOrigin.HEARTBEAT, destination, alertCard(message), budget);
             return Outcome.NOTIFIED;
         } catch (RuntimeException failure) {
             return Outcome.DELIVERY_FAILED;

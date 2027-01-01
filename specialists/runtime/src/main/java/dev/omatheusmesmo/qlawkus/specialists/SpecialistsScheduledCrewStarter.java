@@ -42,8 +42,8 @@ public class SpecialistsScheduledCrewStarter implements ScheduledCrewStarter {
     public String start(String templateId, Map<String, String> values, String memoryId, TaskDestination destination) {
         try {
             CrewOrigin origin = TaskDestination.CONVERSATION.equals(destination)
-                    ? new CrewOrigin(memoryId, "rest", null)
-                    : new CrewOrigin(memoryId, destination.providerId(), destination.chatId());
+                    ? CrewOrigin.ofSchedule(memoryId, "rest", null)
+                    : CrewOrigin.ofSchedule(memoryId, destination.providerId(), destination.chatId());
             Crew crew = templates.run(templateId, values, origin, null, false);
             return crew.id();
         } catch (SpecialistProblem failure) {

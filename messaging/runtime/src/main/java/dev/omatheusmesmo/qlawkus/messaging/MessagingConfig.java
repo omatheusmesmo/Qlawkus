@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.messaging;
 
 import java.time.Duration;
 import java.util.Map;
+import java.util.Optional;
 
 import dev.omatheusmesmo.qlawkus.agent.ToolProgress;
 import io.quarkus.runtime.annotations.ConfigPhase;
@@ -26,9 +27,62 @@ public interface MessagingConfig {
     Duration providerReadyWait();
 
     /**
+     * Hours in which messages the agent sends by itself wait.
+     */
+    QuietHoursConfig quietHours();
+
+    /**
+     * Limit of the messages the agent sends by itself.
+     */
+    ProactiveConfig proactive();
+
+    /**
      * Tool activity shown in a status message while a turn runs.
      */
     ToolProgressConfig toolProgress();
+
+    /**
+     * Quiet hours. They are off until both times are given.
+     */
+    interface QuietHoursConfig {
+
+        /**
+         * When the quiet hours start, as {@code HH:mm} in {@code qlawkus.agent.timezone}, such as {@code 22:00}. Results
+         * of scheduled tasks, routines and heartbeat alerts are kept from then on.
+         */
+        Optional<String> start();
+
+        /**
+         * When the quiet hours end and the kept messages are sent, as {@code HH:mm}. A time before the start is on the
+         * next day.
+         */
+        Optional<String> end();
+    }
+
+    /**
+     * Limit of the messages nobody asked for in the chat they arrive in.
+     */
+    interface ProactiveConfig {
+
+        /**
+         * Most messages the agent sends by itself to one chat in one period. The next ones wait for a free place, and one
+         * notice says how many wait. {@code 0} turns the limit off.
+         */
+        @WithDefault("20")
+        int limit();
+
+        /**
+         * The period of the limit.
+         */
+        @WithDefault("1h")
+        Duration period();
+
+        /**
+         * Most messages that wait for one chat. When more arrive, the oldest of the origin that sent most are dropped.
+         */
+        @WithDefault("50")
+        int heldMax();
+    }
 
     /**
      * Tool-progress settings. {@code /verbose} changes the mode of one chat in memory only.

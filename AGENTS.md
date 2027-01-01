@@ -51,7 +51,7 @@ Read the page before changing the area. Each one holds implementation rationale 
 | MCP client | [agents/mcp-client.md](agents/mcp-client.md) | mcp.adoc |
 | Web fetch | [agents/web-fetch.md](agents/web-fetch.md) | web-fetch.adoc |
 | Owner approvals for gated tool calls | [agents/approvals.md](agents/approvals.md) | approvals.adoc |
-| Messaging adapters, attachments, voice clients | [agents/messaging.md](agents/messaging.md) | messaging.adoc |
+| Messaging adapters, quiet hours and the message limit, attachments, voice clients | [agents/messaging.md](agents/messaging.md) | messaging.adoc |
 | Persona, owner, facts, working memory, episodic journals | [agents/cognition-memory.md](agents/cognition-memory.md) | memory.adoc, storage.adoc |
 | Sessions: identity, lifetime, suspend and resume of a conversation | [agents/sessions.md](agents/sessions.md) | messaging.adoc, memory.adoc |
 | Skills and the remote Skill Hub | [agents/skills.md](agents/skills.md) | skills.adoc |

@@ -14,6 +14,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
@@ -87,7 +88,8 @@ public class ApprovalResumeListener {
             String prompt = ApprovalResumePrompt.render(request, related);
             String response = gate.exclusively(request.memoryId(), () -> agentRunner.chat(request.memoryId(), prompt));
             if (response != null && !response.isBlank()) {
-                resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(),
+                resultEvent.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.REPLY, request.providerId(), request.chatId(),
+                        request.threadId(),
                         response));
             }
             Log.infof("Approval request %s resumed the agent, responseLen=%d", request.id(),
@@ -115,7 +117,8 @@ public class ApprovalResumeListener {
             }
         }
         if (request.providerId() != null && request.chatId() != null) {
-            resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(),
+            resultEvent.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.REPLY, request.providerId(), request.chatId(),
+                    request.threadId(),
                     crewOutcome(request)));
         }
     }

@@ -28,6 +28,111 @@ endif::add-copy-button-to-env-var[]
 |link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-messaging_qlawkus-messaging[icon:question-circle[title=More information about the Duration format]]
 |`+++60S+++`
 
+a| [[qlawkus-messaging_qlawkus-messaging-quiet-hours-start]] [.property-path]##link:#qlawkus-messaging_qlawkus-messaging-quiet-hours-start[`+++qlawkus.messaging.quiet-hours.start+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.quiet-hours.start+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+When the quiet hours start, as `HH:mm` in `qlawkus.agent.timezone`, such as `22:00`. Results of scheduled tasks, routines and heartbeat alerts are kept from then on.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_QUIET_HOURS_START+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_QUIET_HOURS_START+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
+a| [[qlawkus-messaging_qlawkus-messaging-quiet-hours-end]] [.property-path]##link:#qlawkus-messaging_qlawkus-messaging-quiet-hours-end[`+++qlawkus.messaging.quiet-hours.end+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.quiet-hours.end+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+When the quiet hours end and the kept messages are sent, as `HH:mm`. A time before the start is on the next day.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_QUIET_HOURS_END+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_QUIET_HOURS_END+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
+a| [[qlawkus-messaging_qlawkus-messaging-proactive-limit]] [.property-path]##link:#qlawkus-messaging_qlawkus-messaging-proactive-limit[`+++qlawkus.messaging.proactive.limit+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.proactive.limit+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most messages the agent sends by itself to one chat in one period. The next ones wait for a free place, and one notice says how many wait. `0` turns the limit off.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_PROACTIVE_LIMIT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_PROACTIVE_LIMIT+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++20+++`
+
+a| [[qlawkus-messaging_qlawkus-messaging-proactive-period]] [.property-path]##link:#qlawkus-messaging_qlawkus-messaging-proactive-period[`+++qlawkus.messaging.proactive.period+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.proactive.period+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The period of the limit.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_PROACTIVE_PERIOD+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_PROACTIVE_PERIOD+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-messaging_qlawkus-messaging[icon:question-circle[title=More information about the Duration format]]
+|`+++1H+++`
+
+a| [[qlawkus-messaging_qlawkus-messaging-proactive-held-max]] [.property-path]##link:#qlawkus-messaging_qlawkus-messaging-proactive-held-max[`+++qlawkus.messaging.proactive.held-max+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.messaging.proactive.held-max+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most messages that wait for one chat. When more arrive, the oldest of the origin that sent most are dropped.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_MESSAGING_PROACTIVE_HELD_MAX+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_MESSAGING_PROACTIVE_HELD_MAX+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++50+++`
+
 a| [[qlawkus-messaging_qlawkus-messaging-tool-progress-mode]] [.property-path]##link:#qlawkus-messaging_qlawkus-messaging-tool-progress-mode[`+++qlawkus.messaging.tool-progress.mode+++`]##
 ifdef::add-copy-button-to-config-props[]
 config_property_copy_button:+++qlawkus.messaging.tool-progress.mode+++[]

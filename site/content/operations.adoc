@@ -683,7 +683,7 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 |`outcome`
 
 |`qlawkus.task.delivery`
-|Provider acknowledgement for a scheduled message or a failure notice, with values `sent`, `partial`, `failed`, `no_provider`, `notice_sent` and `notice_failed`.
+|Provider acknowledgement for a scheduled message or a failure notice, with values `held`, `sent`, `partial`, `failed`, `no_provider`, `notice_sent` and `notice_failed`. A `held` message gets a second value when it is sent.
 |`outcome`
 
 |`qlawkus.heartbeat.runs`
@@ -694,6 +694,10 @@ The meters above arrive from upstream. These are the ones Qlawkus emits itself, 
 `qlawkus.autonomy.skipped`
 |Whether the owner paused autonomous work (`1`) or not (`0`), and how many runs did not start because of it. See xref:scheduler.adoc#pause[Pause all autonomous work].
 |`source` on `skipped` (`scheduled-task`, `routine`, `heartbeat`, `crew`, `session-message`)
+
+|`qlawkus.messaging.held`
+|Messages the agent sends by itself that had to wait. A `held` message later counts once more as `released`, `dropped` or `discarded`. See xref:messaging.adoc#proactive[Quiet hours and the message limit].
+|`origin` (such as `scheduled-task`, `routine`, `heartbeat` or `crew`), `outcome`
 
 |`qlawkus.approval.requests` +
 `qlawkus.approval.decisions` +

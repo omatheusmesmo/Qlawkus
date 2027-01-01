@@ -11,6 +11,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 
@@ -45,7 +46,8 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
         if (request.providerId() == null || request.chatId() == null) {
             return;
         }
-        resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(), text));
+        resultEvent.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.REPLY, request.providerId(), request.chatId(),
+                request.threadId(), text));
     }
 
     @Override
@@ -117,6 +119,7 @@ public class CdiApprovalNotifier implements ApprovalNotifier {
             case DENIED -> "The change was denied and nothing changed.";
             default -> "The change is " + request.status().name().toLowerCase(Locale.ROOT) + ".";
         };
-        resultEvent.fireAsync(new WorkflowResultReadyEvent(request.providerId(), request.chatId(), request.threadId(), text));
+        resultEvent.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.REPLY, request.providerId(), request.chatId(),
+                request.threadId(), text));
     }
 }

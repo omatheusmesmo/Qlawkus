@@ -20,10 +20,13 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.guard.canary.CanaryAlarm;
 import dev.omatheusmesmo.qlawkus.messaging.format.FormatterRegistry;
 import dev.omatheusmesmo.qlawkus.messaging.format.MessageFormatter;
+import dev.omatheusmesmo.qlawkus.messaging.outbox.Outboxes;
+import dev.omatheusmesmo.qlawkus.messaging.outbox.ProactiveDelivery;
 import dev.omatheusmesmo.qlawkus.messaging.session.SessionReplyPrefix;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
@@ -214,10 +217,12 @@ class NotificationServiceTest {
         when(provider.send("chat-1", Optional.empty(), "two"))
                 .thenReturn(Uni.createFrom().failure(new WebApplicationException(429)));
         var audit = mock(TaskAudit.class);
-        var listener = new WorkflowResultDeliveryListener(service, audit, null);
+        var listener = new WorkflowResultDeliveryListener(
+                Outboxes.open(new ProactiveDelivery(service, audit, null)));
         UUID run = UUID.randomUUID();
 
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("telegram", "chat-1", "hello", "task", run));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, "telegram", "chat-1", null, "hello", "task", run));
 
         verify(audit).record(new TaskAuditEvent("task", run, "telegram", TaskAuditEvent.Stage.DELIVERY_PARTIAL,
                 null, "WebApplicationException", 429, 1, 2));
@@ -242,7 +247,8 @@ class NotificationServiceTest {
         var registry = new ProviderRegistry(instanceOfProviders(), config);
         registry.init();
         var waiting = new NotificationService(registry, formatterRegistry, chunkingService, sessionPrefix, canary);
-        var listener = new WorkflowResultDeliveryListener(waiting, mock(TaskAudit.class), null);
+        var listener = new WorkflowResultDeliveryListener(
+                Outboxes.open(new ProactiveDelivery(waiting, mock(TaskAudit.class), null)));
         Thread connect = Thread.ofVirtual().start(() -> {
             try {
                 Thread.sleep(300);
@@ -252,7 +258,8 @@ class NotificationServiceTest {
             connected.set(true);
         });
 
-        listener.onWorkflowResultReady(new WorkflowResultReadyEvent("telegram", "chat-1", "Crew finished."));
+        listener.onWorkflowResultReady(
+                new WorkflowResultReadyEvent(MessageOrigin.CREW, "telegram", "chat-1", "Crew finished."));
 
         assertEquals(Boolean.TRUE, connectedWhenSent.get());
         verify(provider, times(1)).send("chat-1", Optional.empty(), "Crew finished.");
@@ -274,7 +281,8 @@ class NotificationServiceTest {
         when(provider.send("chat-1", notice))
                 .thenReturn(Uni.createFrom().failure(new IllegalStateException("test")));
         TaskAudit audit = mock(TaskAudit.class);
-        var listener = new WorkflowResultDeliveryListener(service, audit, null);
+        var listener = new WorkflowResultDeliveryListener(
+                Outboxes.open(new ProactiveDelivery(service, audit, null)));
         UUID run = UUID.randomUUID();
 
         listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("task", run, new TaskDestination("telegram", "chat-1"),

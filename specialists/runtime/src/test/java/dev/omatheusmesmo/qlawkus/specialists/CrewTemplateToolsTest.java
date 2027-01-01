@@ -498,7 +498,7 @@ class CrewTemplateToolsTest {
         await(() -> crews.status(crewId).settled());
         assertFalse(starter.isActive(crewId));
         assertFalse(starter.isActive("nonexistent-crew"));
-        assertEquals(new CrewOrigin("telegram:42", "telegram", "42"), crews.status(crewId).origin());
+        assertEquals(CrewOrigin.ofSchedule("telegram:42", "telegram", "42"), crews.status(crewId).origin());
 
         String localId = starter.start("sched-tpl", Map.of("repo", "acme/app"),
                 ConversationId.SHARED, TaskDestination.CONVERSATION);

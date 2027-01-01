@@ -30,6 +30,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
@@ -618,8 +619,9 @@ public class DynamicTaskScheduler {
                 return;
             }
             record(task, runId, Stage.QUEUED, null, null);
-            resultEvent.fireAsync(new WorkflowResultReadyEvent(destination.providerId(), destination.chatId(),
-                    destination.threadId(), response, task.id(), runId));
+            resultEvent.fireAsync(
+                    new WorkflowResultReadyEvent(MessageOrigin.SCHEDULED_TASK, destination.providerId(), destination.chatId(),
+                            destination.threadId(), response, task.id(), runId));
             run.count("outcome", "queued").finish();
             activityOutcome = "queued";
         } catch (RuntimeException e) {
