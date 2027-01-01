@@ -51,7 +51,7 @@ public class TranscriptArchiveObserver {
 
     void onMessagesAppended(@ObservesAsync MessagesAppendedEvent event) {
         if (!event.completesTurn() || !agentConfig.transcriptArchive().enabled()
-                || ConversationId.isCrew(event.memoryId())) {
+                || ConversationId.isCrew(event.memoryId()) || ConversationId.isTrigger(event.memoryId())) {
             return;
         }
         boolean readOutside = !event.messages().isEmpty() && !OutsideContent.isOfTheOwner(event.messages().getFirst())

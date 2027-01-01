@@ -61,9 +61,9 @@ public class ChatCompletionEmitter {
         chatCompleted.fireAsync(new ChatCompletedEvent(window));
     }
 
-    /** Heartbeat turns and crew workers run unattended, so nothing is learned from them. */
+    /** Heartbeat turns, crew workers and webhook triggers run unattended, so nothing is learned from them. */
     static boolean tracks(String memoryId) {
-        return !ConversationId.HEARTBEAT.equals(memoryId) && !ConversationId.isCrew(memoryId);
+        return !ConversationId.isUnattended(memoryId);
     }
 
     static boolean isTurnComplete(List<ChatMessage> appended) {

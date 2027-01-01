@@ -66,6 +66,9 @@ public final class UnattendedHolds {
         if (ConversationId.isCrew(memoryId)) {
             return AgentMeters.UNATTENDED_SOURCE_CREW;
         }
+        if (ConversationId.isTrigger(memoryId)) {
+            return AgentMeters.UNATTENDED_SOURCE_TRIGGER;
+        }
         return AgentMeters.UNATTENDED_SOURCE_OTHER;
     }
 }

@@ -27,7 +27,7 @@ The design assumes that *the model can be fooled*. A control counts here only if
 
 | You, the owner | Full. There is one owner. The admin password and the user ids in `qlawkus.messaging.auth.allowed-users` identify you.
 | Someone else in a chat | None. Their message is read as data (see xref:messaging.adoc[Messaging]).
-| Web pages, search results, emails, shared files, calendar events | None.
+| Web pages, search results, emails, shared files, calendar events, webhook bodies | None.
 | Remote MCP servers and skills written by others | None for what they say. Connecting a server or installing a skill is your decision, and it gives them a place in the agent's work.
 | The model | To do its job, not to keep a secret or to refuse an attacker.
 | The model provider | It receives every request in full: your messages, what was recalled about you and what the tools returned. Choose one you trust, or a local model. You can xref:redaction.adoc[hide card numbers, keys and other values] from it.

@@ -19,6 +19,12 @@ public final class ConversationId {
     /** The heartbeat turn, cleared around each run and kept out of post-turn extraction. */
     public static final String HEARTBEAT = "qlawkus-heartbeat";
 
+    /**
+     * Prefix of the conversation of one webhook trigger. Like a crew worker's it is unattended, emptied around
+     * each run, and nothing said in it is learned or archived.
+     */
+    public static final String TRIGGER_PREFIX = "qlawkus-trigger-";
+
     /** Isolated conversation for the REST API when shared context is disabled. */
     public static final String REST = "qlawkus-rest";
 
@@ -49,9 +55,19 @@ public final class ConversationId {
         return memoryId != null && memoryId.startsWith(CREW_PREFIX);
     }
 
-    /** Whether nobody watches {@code memoryId}: a crew worker's conversation or the heartbeat. */
+    /** The conversation of one named webhook trigger. */
+    public static String trigger(String name) {
+        return TRIGGER_PREFIX + name;
+    }
+
+    /** Whether {@code memoryId} is a webhook trigger conversation. */
+    public static boolean isTrigger(String memoryId) {
+        return memoryId != null && memoryId.startsWith(TRIGGER_PREFIX);
+    }
+
+    /** Whether nobody watches {@code memoryId}: a crew worker, the heartbeat or a webhook trigger. */
     public static boolean isUnattended(String memoryId) {
-        return HEARTBEAT.equals(memoryId) || isCrew(memoryId);
+        return HEARTBEAT.equals(memoryId) || isCrew(memoryId) || isTrigger(memoryId);
     }
 
     /** The crew a worker conversation belongs to, or {@code null} when {@code memoryId} is not one. */

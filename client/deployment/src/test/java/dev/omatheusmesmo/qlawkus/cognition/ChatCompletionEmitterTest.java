@@ -119,4 +119,9 @@ class ChatCompletionEmitterTest {
     void aCrewWorkerConversationIsNotMinedForFactsOrSkills() {
         assertFalse(ChatCompletionEmitter.tracks("qlawkus-crew-0123456789abcdef-research"));
     }
+
+    @Test
+    void aTriggerConversationIsNotMinedForFactsOrSkills() {
+        assertFalse(ChatCompletionEmitter.tracks(ConversationId.trigger("github-deploy")));
+    }
 }

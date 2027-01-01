@@ -8,7 +8,8 @@ public enum AutonomySource {
     ROUTINE,
     HEARTBEAT,
     CREW,
-    SESSION_MESSAGE;
+    SESSION_MESSAGE,
+    TRIGGER;
 
     /** The name used in the REST answer, the meter tag and the log. */
     public String label() {

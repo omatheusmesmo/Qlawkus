@@ -103,6 +103,7 @@ final class ActivityViews {
             case ROUTINE -> "Routine";
             case CREW -> "Crew";
             case JOB -> "Job";
+            case TRIGGER -> "Trigger";
         };
     }
 

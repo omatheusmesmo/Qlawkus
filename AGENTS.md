@@ -48,6 +48,7 @@ Read the page before changing the area. Each one holds implementation rationale 
 | Console, voice session, skill install panel | [agents/console.md](agents/console.md) | console.adoc, voice.adoc, skills.adoc |
 | Crews of background workers | [agents/crews.md](agents/crews.md) | architecture.adoc |
 | Scheduled tasks, heartbeat | [agents/scheduler.md](agents/scheduler.md) | scheduler.adoc |
+| Inbound webhook triggers | [agents/triggers.md](agents/triggers.md) | triggers.adoc |
 | MCP client | [agents/mcp-client.md](agents/mcp-client.md) | mcp.adoc |
 | Web fetch | [agents/web-fetch.md](agents/web-fetch.md) | web-fetch.adoc |
 | Owner approvals for gated tool calls | [agents/approvals.md](agents/approvals.md) | approvals.adoc |
@@ -90,6 +91,7 @@ Multi-module Maven monorepo with a Quarkus extension pattern (`client/deployment
 - **`integration-tests/`** - Per-feature integration test modules (smoke, cognition, markdown-only, google, terminal, brag, code-review, messaging, tool-access, guard, scenarios). Each is a standalone Quarkus app (`packaging=quarkus`), except `tool-access`. `markdown-only` is the proof of the database-free distribution (boots with no datasource); `cognition` depends on `cognition-pgvector` to exercise the Postgres path. `tool-access` is plain JUnit with no Quarkus app and pins the access class of every tool, see [agents/approvals.md](agents/approvals.md). `guard` runs whole prompt injection attacks against a model that obeys them, with the guards on and off: a new guard or a new way for data to leave needs a scenario there. `scenarios` plays the YAML conversations of `testing-internal`'s `ScenarioRunner` (`site/content/scenarios.adoc`). `image-no-database` is the published image as a test: pgvector, Brag and the Google tools on the classpath with no JDBC URL, which must boot on files with every database off.
 - **`testing-internal/`** - Shared test utilities (depends on `qlawkus-client`).
 - **`heartbeat/`** - Optional extension (runtime and deployment, capability `heartbeat`) that runs the owner's checklist as a periodic agent turn. Details: [agents/scheduler.md](agents/scheduler.md).
+- **`triggers/`** - Optional extension (runtime and deployment, capability `triggers`) that lets an outside system start an agent turn through `POST /api/triggers/{name}`: a shared secret from the keystore, the body as untrusted data, and the reply in the owner's chat. Details: [agents/triggers.md](agents/triggers.md).
 
 `app/` depends on `client`, `cognition-pgvector`, all `tools/*`, and `messaging` (core + discord + telegram). Slack and WhatsApp adapters are built but not in `app/` pom.
 

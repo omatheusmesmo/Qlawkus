@@ -1,0 +1,137 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-prompt]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-prompt[`+++qlawkus.triggers."named".prompt+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".prompt+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Instruction the agent runs when this trigger fires. The request body is attached to it as untrusted data.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__PROMPT+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__PROMPT+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|required icon:exclamation-circle[title=Configuration property is required]
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-provider]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-provider[`+++qlawkus.triggers."named".provider+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".provider+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Messaging provider whose most recent owner chat receives the reply. When absent, the owner's most recent chat on any provider is used.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__PROVIDER+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__PROVIDER+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-secret]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-secret[`+++qlawkus.triggers."named".secret+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".secret+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Shared secret every request is checked against. A trigger without one refuses every call.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__SECRET+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__SECRET+++`
+endif::add-copy-button-to-env-var[]
+--
+|string
+|
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-auth]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-auth[`+++qlawkus.triggers."named".auth+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".auth+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+`bearer` checks `Authorization: Bearer`; `hmac` checks `X-Hub-Signature-256`.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__AUTH+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__AUTH+++`
+endif::add-copy-button-to-env-var[]
+--
+a|`bearer`, `hmac`
+|`+++bearer+++`
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-max-body-bytes]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-max-body-bytes[`+++qlawkus.triggers."named".max-body-bytes+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".max-body-bytes+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Longest request body accepted, in bytes. A larger body is refused.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__MAX_BODY_BYTES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__MAX_BODY_BYTES+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++16384+++`
+
+a| [[qlawkus-triggers_qlawkus-triggers-named-per-minute]] [.property-path]##link:#qlawkus-triggers_qlawkus-triggers-named-per-minute[`+++qlawkus.triggers."named".per-minute+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.triggers."named".per-minute+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+Most requests this trigger accepts in one minute. Further requests are answered 429.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TRIGGERS__NAMED__PER_MINUTE+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TRIGGERS__NAMED__PER_MINUTE+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++6+++`
+
+|===
+

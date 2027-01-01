@@ -72,6 +72,10 @@ final class ApprovalMessages {
         return portuguese ? "Solicitado por um worker da crew" : "Asked by a crew worker";
     }
 
+    String askedByTrigger() {
+        return portuguese ? "Solicitado por um gatilho" : "Asked by a trigger";
+    }
+
     String askedInChat() {
         return portuguese ? "Solicitado no chat" : "Asked in chat";
     }

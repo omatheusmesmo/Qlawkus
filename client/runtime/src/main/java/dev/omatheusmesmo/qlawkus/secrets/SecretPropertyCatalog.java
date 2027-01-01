@@ -47,8 +47,9 @@ public final class SecretPropertyCatalog {
     /**
      * Whether {@code property} is a known secret property. TTS provider keys
      * ({@code qlawkus.messaging.tts.providers.<id>.api-key}) are matched by suffix since {@code <id>}
-     * is dynamic, and so is every entry of {@code qlawkus.shell.secret-env}, whose keys are whatever
-     * environment variable names the operator hands to the shell.
+     * is dynamic, and so are the secret of every webhook trigger and every entry of
+     * {@code qlawkus.shell.secret-env}, whose keys are whatever environment variable names the operator
+     * hands to the shell.
      */
     public static boolean isSecret(String property) {
         if (property == null) {
@@ -58,7 +59,12 @@ public final class SecretPropertyCatalog {
                 || property.equals(SHELL_SECRET_ENV)
                 || property.startsWith(SHELL_SECRET_ENV + ".")
                 || isMcpCredential(property)
+                || isTriggerSecret(property)
                 || (property.startsWith("qlawkus.messaging.tts.providers.") && property.endsWith(".api-key"));
+    }
+
+    private static boolean isTriggerSecret(String property) {
+        return property.startsWith("qlawkus.triggers.") && property.endsWith(".secret");
     }
 
     private static boolean isMcpCredential(String property) {

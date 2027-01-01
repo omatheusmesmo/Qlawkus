@@ -30,7 +30,7 @@ public final class UntrustedFrame {
     private static final Pattern BLOCK = Pattern.compile("<external-data kind=\"([^\"]*+)\".*?(?:</external-data>|\\z)",
             Pattern.DOTALL);
 
-    private static final Pattern MARKER = Pattern.compile("<\\s*(/?)\\s*(external-data|web-fetch-data|web-search-data"
+    private static final Pattern MARKER = Pattern.compile("<(?:\\s*(/))?\\s*(external-data|web-fetch-data|web-search-data"
             + "|mcp-data|telemetry-data|crew-result|crew-inputs|owner-note|agent-note|session-message|tool-result|turn-context"
             + "|task-ledger)",
             Pattern.CASE_INSENSITIVE);

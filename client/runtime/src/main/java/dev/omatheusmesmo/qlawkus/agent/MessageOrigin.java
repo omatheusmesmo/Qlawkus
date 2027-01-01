@@ -13,6 +13,7 @@ public enum MessageOrigin {
     SCHEDULED_TASK(true, true),
     ROUTINE(true, true),
     HEARTBEAT(true, true),
+    TRIGGER(true, true),
     /** A crew that a schedule started. */
     SCHEDULED_CREW(true, true),
     /** Something about the agent itself that can wait for the morning. */
