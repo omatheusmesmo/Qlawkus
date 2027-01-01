@@ -11,6 +11,7 @@ import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -33,7 +34,7 @@ import io.quarkus.paths.PathTree;
 class WebLibraryProcessorTest {
 
     private static final Pattern REFERENCE = Pattern.compile("/_static/([\\w./-]+)");
-    private static final Pattern LICENSE = Pattern.compile("[^/]+/(LICENSE.*|THIRD_PARTY_NOTICES)");
+    private static final Pattern LICENSE = Pattern.compile("(?:.+/)?(LICENSE.*|THIRD_PARTY_NOTICES)");
 
     @Test
     void theOnlyScriptsKeptAreTheOnesAConsolePageLoads() throws Exception {
@@ -49,9 +50,26 @@ class WebLibraryProcessorTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = { "mermaid", "dompurify", "marked" })
+    @ValueSource(strings = {
+            "org.mvnpm:mermaid",
+            "org.mvnpm:dompurify",
+            "org.mvnpm:marked",
+            "org.mvnpm.at.xterm:xterm",
+            "org.mvnpm.at.xterm:addon-fit" })
     void aLibraryKeepsItsLicense(String library) {
-        assertTrue(keptFiles(library).contains(library + "/LICENSE"), keptFiles(library).toString());
+        String license = staticPath(library) + "/LICENSE";
+        assertTrue(keptFiles(library).contains(license), keptFiles(library).toString());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "org.mvnpm.at.xterm:xterm", "org.mvnpm.at.xterm:addon-fit" })
+    void aScopedLibraryIsPublishedAtTheAddressThePagesUse(String library) {
+        Map<String, byte[]> published = WebLibraryProcessor.versionlessFiles(dependency(library));
+
+        assertEquals(keptFiles(library),
+                published.keySet().stream().map(address -> address.substring("/_static/".length()))
+                        .collect(Collectors.toCollection(TreeSet::new)));
+        assertTrue(published.values().stream().allMatch(content -> content.length > 0));
     }
 
     /** The files of a library that stay, without the version directory, as a page names them. */
@@ -72,18 +90,32 @@ class WebLibraryProcessorTest {
     }
 
     private static ResolvedDependency dependency(String library) {
+        int colon = library.indexOf(':');
+        String group = library.substring(0, colon);
+        String artifact = library.substring(colon + 1);
+        String segment = "/" + group.replace('.', '/') + "/" + artifact + "/";
         Path jar = Arrays.stream(System.getProperty("java.class.path").split(File.pathSeparator))
                 .map(Path::of)
-                .filter(path -> path.toString().replace(File.separatorChar, '/').contains("/org/mvnpm/" + library + "/"))
+                .filter(path -> path.toString().replace(File.separatorChar, '/').contains(segment))
                 .findFirst()
                 .orElseThrow();
         return ResolvedDependencyBuilder.newInstance()
-                .setGroupId("org.mvnpm")
-                .setArtifactId(library)
+                .setGroupId(group)
+                .setArtifactId(artifact)
                 .setVersion(jar.getParent().getFileName().toString())
                 .setResolvedPath(jar)
                 .setRuntimeCp()
                 .build();
+    }
+
+    private static String staticPath(String library) {
+        int colon = library.indexOf(':');
+        String group = library.substring(0, colon);
+        String artifact = library.substring(colon + 1);
+        String scope = group.length() > "org.mvnpm".length()
+                ? group.substring("org.mvnpm.".length()).replace('.', '/') + "/"
+                : "";
+        return scope + artifact;
     }
 
     private static Set<String> referencedByTheConsole() throws URISyntaxException {

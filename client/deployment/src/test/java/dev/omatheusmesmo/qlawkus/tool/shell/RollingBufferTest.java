@@ -133,4 +133,34 @@ class RollingBufferTest {
         assertEquals(List.of("second"), buffer.getLinesFrom(0));
         assertEquals(2, buffer.getTotalLinesAdded());
     }
+
+    @Test
+    void snapshotFrom_reportsDroppedLinesAndNextOffset() {
+        RollingBuffer buffer = new RollingBuffer(3);
+        buffer.addLine("a");
+        buffer.addLine("b");
+        buffer.addLine("c");
+        buffer.addLine("d");
+        buffer.addLine("e");
+
+        RollingBuffer.Snapshot fromStart = buffer.snapshotFrom(0);
+        assertEquals(List.of("c", "d", "e"), fromStart.lines());
+        assertEquals(2, fromStart.droppedLines());
+        assertEquals(5, fromStart.nextOffset());
+
+        RollingBuffer.Snapshot fromRetained = buffer.snapshotFrom(3);
+        assertEquals(List.of("d", "e"), fromRetained.lines());
+        assertEquals(0, fromRetained.droppedLines());
+        assertEquals(5, fromRetained.nextOffset());
+
+        RollingBuffer.Snapshot atEnd = buffer.snapshotFrom(5);
+        assertTrue(atEnd.lines().isEmpty());
+        assertEquals(0, atEnd.droppedLines());
+        assertEquals(5, atEnd.nextOffset());
+
+        RollingBuffer.Snapshot negative = buffer.snapshotFrom(-1);
+        assertTrue(negative.lines().isEmpty());
+        assertEquals(0, negative.droppedLines());
+        assertEquals(0, negative.nextOffset());
+    }
 }

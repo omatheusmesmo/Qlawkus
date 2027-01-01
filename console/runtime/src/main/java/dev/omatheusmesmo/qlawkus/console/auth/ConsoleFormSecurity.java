@@ -36,6 +36,7 @@ public class ConsoleFormSecurity {
                 "/console/voice-capture.js",
                 "/console/skill-install.js",
                 "/console/crews.js",
+                "/console/terminals.js",
                 "/console/fonts/*").permit();
         http.path("/console", "/console/*").form().authenticated();
     }
