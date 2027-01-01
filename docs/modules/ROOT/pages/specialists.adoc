@@ -165,6 +165,25 @@ The score says how many test answers were right. Each role is asked at least thr
 |15 of 15
 |===
 
+=== Business
+
+[cols="2,4,4,4,1",options="header"]
+|===
+|Role |Purpose |What to give it |What comes back |Score
+
+|`accessibility-reviewer`
+|Finds accessibility problems you can see in the markup
+|The HTML or template of one page or component
+|Up to 5 problems, each with who cannot use the element and corrected markup
+|15 of 15
+
+|`support-reply`
+|Drafts a first answer to a customer from your help material
+|The question and the pages that apply
+|A draft with numbered steps, and an INTERNAL line for what a person decides
+|15 of 15
+|===
+
 // roles end
 
 == What the score means
