@@ -44,8 +44,8 @@ class ShippedSpecialistFilesTest {
         files.collect("org.example:none", root.resolve("absent"));
         files.collect("org.example:second", root.resolve("second"));
 
-        assertEquals(List.of(new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null),
-                new ShippedSpecialist("risk-review", "Finds risks in a diff", BODY, null, null)), files.roles());
+        assertEquals(List.of(new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null, true),
+                new ShippedSpecialist("risk-review", "Finds risks in a diff", BODY, null, null, true)), files.roles());
     }
 
     @Test
@@ -62,7 +62,7 @@ class ShippedSpecialistFilesTest {
             files.collect(new ApplicationArchiveImpl(null, content, null));
         }
 
-        assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, null, null)), files.roles());
+        assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, null, null, true)), files.roles());
     }
 
     @Test
@@ -73,7 +73,17 @@ class ShippedSpecialistFilesTest {
         files.collect("org.example:first", root.resolve("first"));
 
         assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, "Engineering",
-                new ShippedScore("maker/model", "2027-01-02", 9, 10))), files.roles());
+                new ShippedScore("maker/model", "2027-01-02", 9, 10), true)), files.roles());
+    }
+
+    @Test
+    void readsARoleThatShipsSwitchedOff() throws IOException {
+        ship("first", "risk-review.md",
+                role("risk-review", "description: Finds risks\narea: Everyday\ndefault: off", BODY));
+
+        files.collect("org.example:first", root.resolve("first"));
+
+        assertFalse(files.roles().getFirst().enabledByDefault());
     }
 
     @Test

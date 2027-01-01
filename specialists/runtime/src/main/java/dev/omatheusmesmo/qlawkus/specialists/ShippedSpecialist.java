@@ -10,11 +10,14 @@ import java.util.HexFormat;
  *
  * @param area the kind of work it belongs to, or null
  * @param score how it did when it was measured, or null
+ * @param enabledByDefault whether a new instance offers the role before the owner turns it on
  */
-public record ShippedSpecialist(String id, String description, String instructions, String area, ShippedScore score) {
+public record ShippedSpecialist(String id, String description, String instructions, String area, ShippedScore score,
+        boolean enabledByDefault) {
 
     SpecialistDefinition definition() {
-        return new SpecialistDefinition(id, instructions, SpecialistsConfig.Tier.DEFAULT, true, description, null);
+        return new SpecialistDefinition(id, instructions, SpecialistsConfig.Tier.DEFAULT, enabledByDefault, description,
+                null);
     }
 
     String hash() {

@@ -165,6 +165,8 @@
         const meta = element("div", undefined, "spec-card-meta");
         meta.append(element("span", modelNames[specialist.model] ?? specialist.model, "chip"));
         if (originNames[specialist.origin]) meta.append(element("span", originNames[specialist.origin], "chip"));
+        const offByDefault = specialist.defaultOff && !specialist.enabled && specialist.origin === "SHIPPED";
+        if (offByDefault) meta.append(element("span", "Off until you turn it on", "chip"));
         if (specialist.shippedChanged) meta.append(element("span", "Shipped role has changed", "pill pill-warn"));
 
         const actions = element("div", undefined, "row-actions");
@@ -178,6 +180,11 @@
         item.append(top, meta);
         if (specialist.description) item.append(element("p", specialist.description, "spec-card-title"));
         item.append(element("p", specialist.instructions, "spec-card-body"));
+        if (offByDefault) {
+            item.append(element("p",
+                "This role came switched off. Read what it does before you enable it.",
+                "field-hint"));
+        }
         if (specialist.score) {
             const score = specialist.score;
             item.append(element("p", score.passed + " of " + score.runs + " test answers right with " + score.model

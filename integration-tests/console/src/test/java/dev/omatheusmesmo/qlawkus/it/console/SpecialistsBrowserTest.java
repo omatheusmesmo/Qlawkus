@@ -96,4 +96,21 @@ class SpecialistsBrowserTest {
         page.click("#qk-confirm-ok");
         assertThat(copy).hasCount(0);
     }
+
+    @Test
+    void aRoleShippedOffShowsItsNoticeUntilTheOwnerTurnsItOn() {
+        page.navigate(base + "console/specialists");
+        Locator card = page.locator("#specialist-library .spec-card",
+                new Page.LocatorOptions().setHasText("finance-statement-reviewer"));
+        assertThat(card.locator(".pill")).hasText("Disabled");
+        assertThat(card.locator(".chip:text-is('Off until you turn it on')")).isVisible();
+
+        card.locator("button:text-is('Enable')").click();
+        assertThat(card.locator(".pill")).hasText("Enabled");
+        assertThat(card.locator(".chip:text-is('Off until you turn it on')")).hasCount(0);
+
+        card.locator("button:text-is('Disable')").click();
+        assertThat(card.locator(".pill")).hasText("Disabled");
+        assertThat(card.locator(".chip:text-is('Off until you turn it on')")).isVisible();
+    }
 }

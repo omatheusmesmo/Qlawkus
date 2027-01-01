@@ -84,7 +84,7 @@ class SpecialistCatalogTest {
         var catalog = catalog(shipped("Find risks."));
 
         assertEquals(List.of(new SpecialistView("risk-review", "Finds risks", "Find risks.",
-                SpecialistsConfig.Tier.DEFAULT, true, SpecialistView.Origin.SHIPPED, false, "Engineering", SCORE)),
+                SpecialistsConfig.Tier.DEFAULT, true, SpecialistView.Origin.SHIPPED, false, "Engineering", SCORE, false)),
                 catalog.views());
         assertEquals("Find risks.", catalog.resolve(List.of("risk-review")).getFirst().instructions());
         assertFalse(Files.exists(directory.resolve("specialists.json")));
@@ -166,8 +166,8 @@ class SpecialistCatalogTest {
     void turnedOffShippedRolesDisappearAndTheOwnersChangesStay() {
         catalog(shipped("Find risks.")).update(role("Find risks in SQL.", true));
         var ships = new ShippedSpecialists(
-                List.of(new ShippedSpecialist("risk-review", "Finds risks", "Find risks.", null, null),
-                        new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null)));
+                List.of(new ShippedSpecialist("risk-review", "Finds risks", "Find risks.", null, null, true),
+                        new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null, true)));
 
         var catalog = catalog(TIERS.withShipped(false), ships);
 
@@ -191,7 +191,8 @@ class SpecialistCatalogTest {
 
     @Test
     void refusesToWriteACatalogTheNextReadWouldReject() throws Exception {
-        var ships = IntStream.range(0, 400).mapToObj(i -> new ShippedSpecialist("role-" + i, "A role", "Review.", null, null))
+        var ships = IntStream.range(0, 400)
+                .mapToObj(i -> new ShippedSpecialist("role-" + i, "A role", "Review.", null, null, true))
                 .toList();
         var catalog = catalog(TIERS, new ShippedSpecialists(ships));
         String text = "x".repeat(SpecialistDefinition.MAX_INSTRUCTIONS);
@@ -220,13 +221,52 @@ class SpecialistCatalogTest {
         assertEquals(edited, catalog.views().getFirst());
     }
 
+    @Test
+    void aRoleShippedOffStartsDisabledAndTurnsBackOffWhenRestored() throws Exception {
+        var catalog = catalog(shippedOff("Find risks."));
+        var initial = catalog.views().getFirst();
+        assertFalse(initial.enabled());
+        assertTrue(initial.defaultOff());
+        assertEquals(SpecialistView.Origin.SHIPPED, initial.origin());
+        assertEquals(409, assertThrows(SpecialistProblem.class, () -> catalog.resolve(List.of("risk-review"))).status());
+        assertEquals(409, assertThrows(SpecialistProblem.class, () -> catalog.resolveEnabled("risk-review")).status());
+
+        var enabled = catalog.update(role("Find risks.", true));
+        assertTrue(enabled.enabled());
+        assertTrue(enabled.defaultOff());
+        assertEquals(SpecialistView.Origin.OVERRIDDEN, enabled.origin());
+        assertEquals("Find risks.", catalog.resolve(List.of("risk-review")).getFirst().instructions());
+
+        var upgraded = catalog(shippedOff("Find risks and rank them."));
+        assertTrue(upgraded.get("risk-review").enabled());
+        assertEquals("Find risks and rank them.", upgraded.get("risk-review").instructions());
+        assertFalse(upgraded.views().getFirst().shippedChanged());
+
+        upgraded.delete("risk-review");
+        var restored = upgraded.views().getFirst();
+        assertFalse(restored.enabled());
+        assertEquals(SpecialistView.Origin.SHIPPED, restored.origin());
+        assertEquals(409, assertThrows(SpecialistProblem.class, () -> upgraded.resolve(List.of("risk-review"))).status());
+
+        upgraded.update(role("Find risks and rank them.", true));
+        var turnedOff = upgraded.update(role("Find risks and rank them.", false));
+        assertFalse(turnedOff.enabled());
+        assertEquals(SpecialistView.Origin.SHIPPED, turnedOff.origin());
+        assertEquals("[]", Files.readString(directory.resolve("specialists.json")));
+    }
+
     private static SpecialistDefinition role(String instructions, boolean enabled) {
         return new SpecialistDefinition("risk-review", instructions, SpecialistsConfig.Tier.DEFAULT, enabled);
     }
 
     private static ShippedSpecialists shipped(String instructions) {
         return new ShippedSpecialists(List.of(new ShippedSpecialist("risk-review", "Finds risks", instructions,
-                "Engineering", SCORE)));
+                "Engineering", SCORE, true)));
+    }
+
+    private static ShippedSpecialists shippedOff(String instructions) {
+        return new ShippedSpecialists(List.of(new ShippedSpecialist("risk-review", "Finds risks", instructions,
+                "Everyday", SCORE, false)));
     }
 
     private SpecialistCatalog catalog() {

@@ -79,7 +79,8 @@ final class ShippedSpecialistFiles {
             }
             Path score = path.resolveSibling(parsed.name() + SCORE_SUFFIX);
             return new ShippedSpecialist(parsed.name(), parsed.description(), parsed.instructions(), parsed.area(),
-                    Files.exists(score) ? ShippedScore.parse(Files.readString(score), parsed.instructions()) : null);
+                    Files.exists(score) ? ShippedScore.parse(Files.readString(score), parsed.instructions()) : null,
+                    parsed.enabledByDefault());
         } catch (IllegalArgumentException malformed) {
             throw refused(archive, file, malformed.getMessage());
         } catch (IOException failure) {

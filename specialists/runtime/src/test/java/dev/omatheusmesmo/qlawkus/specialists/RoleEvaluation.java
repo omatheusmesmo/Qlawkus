@@ -58,6 +58,10 @@ final class RoleEvaluation {
         };
         var catalog = new SpecialistCatalog(directory.resolve("specialists.json"), JsonMapper.shared(), config, redactor,
                 validator, new ShippedSpecialists(List.of(role)));
+        if (!role.enabledByDefault()) {
+            catalog.update(new SpecialistDefinition(role.id(), role.instructions(), SpecialistsConfig.Tier.DEFAULT, true,
+                    role.description(), null));
+        }
         var runner = new SpecialistRunner(catalog, executor, model, model, model, model, redactor, config);
         List<CaseScore> scores = new ArrayList<>();
         for (Case one : RoleCases.parse(casesFile).cases()) {
