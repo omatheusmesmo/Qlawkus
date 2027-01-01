@@ -48,4 +48,9 @@ public class SpecialistsCrewInteraction implements CrewInteraction {
     public Outcome sendNote(String crewId, String bodyAfterCrewId, String actor) {
         return crews.addNoteCommand(crewId, bodyAfterCrewId, actor);
     }
+
+    @Override
+    public Outcome retryWorker(String crewId, String workerName, String note, String actor) {
+        return crews.retryWorkerCommand(crewId, workerName, note, actor);
+    }
 }

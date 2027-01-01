@@ -37,6 +37,7 @@ import dev.omatheusmesmo.qlawkus.crew.CrewQuestionSettledEvent;
 import dev.omatheusmesmo.qlawkus.guard.OutsideMarks;
 import dev.omatheusmesmo.qlawkus.tool.BoundaryNotes;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.waiting.WaitingKind;
 import io.smallrye.config.WithDefault;
 
 class CrewTalkTest {
@@ -683,6 +684,210 @@ class CrewTalkTest {
 
         String secondRetry = tools.retryWorker(id, "a", null);
         assertTrue(secondRetry.startsWith("Error"), secondRetry);
+    }
+
+    @Test
+    void ownerCanRetryInterruptedWorkerAndAgentToolRefusesWithExplanation() {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger runs = new AtomicInteger();
+        var cfg = CrewFixtures.queueing(4, 1, 1, 3, true);
+        CrewStore store = new CrewStore(state.resolve("crews"));
+        CrewService before = new CrewService(cfg, store, null, (conversation, prompt, origin) -> {
+            if (runs.incrementAndGet() == 1) {
+                started.countDown();
+                try {
+                    release.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+                return "late";
+            }
+            return "retried:" + prompt.contains("check state first");
+        }, prompt -> "ok", executor, notice -> {
+        }, live -> {
+        }, reply -> {
+        }, prompts::add, settledEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+
+        String id = before.start("interrupted", List.of(new CrewTask("a", "do work")),
+                new CrewOrigin("telegram:42", "telegram", "42")).id();
+        await(() -> started.getCount() == 0);
+        before.stop();
+        release.countDown();
+        await(() -> runs.get() == 1);
+
+        CrewService after = new CrewService(cfg, store, null, (conversation, prompt, origin) -> {
+            runs.incrementAndGet();
+            return "retried:" + prompt.contains("check state first");
+        }, prompt -> "ok", executor, notice -> {
+        }, live -> {
+        }, reply -> {
+        }, prompts::add, settledEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+        after.recover();
+        assertEquals(WorkerState.INTERRUPTED, after.status(id).workers().getFirst().state());
+
+        CrewTools tools = new CrewTools(after, delivery, CrewFixtures.admin());
+        delivery.set("telegram:42", "telegram", "42");
+        String agentRefusal = tools.retryWorker(id, "a", null);
+        assertTrue(agentRefusal.startsWith("Error"), agentRefusal);
+        assertTrue(agentRefusal.contains("partly run"), agentRefusal);
+        assertTrue(agentRefusal.contains("owner"), agentRefusal);
+        assertEquals(WorkerState.INTERRUPTED, after.status(id).workers().getFirst().state());
+
+        CrewInteraction.Outcome outcome = after.retryWorkerCommand(null, null, null, "messaging:telegram:42");
+        assertTrue(outcome.accepted(), outcome.message());
+        assertTrue(outcome.message().contains("may have partly run"), outcome.message());
+        await(() -> after.status(id).settled());
+        assertEquals(WorkerState.DONE, after.status(id).workers().getFirst().state());
+        assertEquals(2, runs.get());
+    }
+
+    @Test
+    void retryCommandListsChoicesWhenMultipleWorkersCanBeRetried() {
+        var cfg = settings(Duration.ofSeconds(10), Duration.ofSeconds(10), 3, 4);
+        CrewStore store = new CrewStore(state.resolve("crews"));
+        Instant now = Instant.parse("2027-01-01T10:00:00Z");
+        Crew interruptedCrew = new Crew("0123456789abcdef", "First crew", Principals.OWNER, now,
+                new CrewOrigin("telegram:42", "telegram", "42"), true,
+                List.of(new CrewWorker("alpha", "brief", CrewGrant.READ_ONLY, SpecialistsConfig.Tier.DEFAULT,
+                        WorkerState.INTERRUPTED, now, now, now.plusSeconds(5), null, null, List.of())),
+                0, null, null);
+        Crew failedCrew = new Crew("fedcba9876543210", "Second crew", Principals.OWNER, now.plusSeconds(1),
+                new CrewOrigin("telegram:42", "telegram", "42"), true,
+                List.of(new CrewWorker("beta", "brief", CrewGrant.READ_ONLY, SpecialistsConfig.Tier.DEFAULT,
+                        WorkerState.FAILED, now, now, now.plusSeconds(5), null, "IllegalStateException", List.of())),
+                0, null, null);
+        store.save(interruptedCrew);
+        store.save(failedCrew);
+
+        CrewService service = newService(cfg, (conversation, prompt, origin) -> "ok");
+        CrewInteraction.Outcome outcome = service.retryWorkerCommand(null, null, null, "messaging:telegram:42");
+
+        assertFalse(outcome.accepted());
+        assertTrue(outcome.message().contains("0123456789abcdef alpha"), outcome.message());
+        assertTrue(outcome.message().contains("may have partly run"), outcome.message());
+        assertTrue(outcome.message().contains("fedcba9876543210 beta"), outcome.message());
+        assertEquals(WorkerState.INTERRUPTED, service.status("0123456789abcdef").workers().getFirst().state());
+        assertEquals(WorkerState.FAILED, service.status("fedcba9876543210").workers().getFirst().state());
+    }
+
+    @Test
+    void recoverCancelsPendingQuestionsOnWorkersThatWillNotRunAgainAndUpdatesCardsOnce() {
+        CountDownLatch asked = new CountDownLatch(1);
+        CountDownLatch stopped = new CountDownLatch(1);
+        AtomicReference<CrewService> beforeRef = new AtomicReference<>();
+        var cfg = CrewFixtures.queueing(4, 1, 1, 3, true);
+        CrewStore store = new CrewStore(state.resolve("crews"));
+        CrewService before = new CrewService(cfg, store, null, (conversation, prompt, origin) -> {
+            if (conversation.endsWith("-a")) {
+                asked.countDown();
+                beforeRef.get().askOwner(conversation, "Which path?", List.of("one", "two"));
+                stopped.countDown();
+                return "late";
+            }
+            return "resumed-b";
+        }, prompt -> "ok", executor, notice -> {
+        }, live -> {
+        }, reply -> {
+        }, prompts::add, settledEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+        beforeRef.set(before);
+
+        String id = before.start("questions",
+                List.of(new CrewTask("a", "first"), new CrewTask("b", "second")),
+                new CrewOrigin("telegram:42", "telegram", "42")).id();
+        await(() -> !prompts.isEmpty());
+        String questionId = prompts.getFirst().questionId();
+        before.recordQuestionMessageRef(questionId, "telegram", "42", "msg-77");
+        before.stop();
+        await(() -> stopped.getCount() == 0);
+        settledEvents.clear();
+
+        List<CrewQuestionSettledEvent> recoveredEvents = new CopyOnWriteArrayList<>();
+        CrewService after = new CrewService(cfg, store, null, (conversation, prompt, origin) -> "resumed-b",
+                prompt -> "ok", executor, notice -> {
+                }, live -> {
+                }, reply -> {
+                }, prompts::add, recoveredEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+        after.recover();
+        await(() -> after.status(id).settled());
+
+        CrewWorker workerA = store.find(id).orElseThrow().workers().getFirst();
+        assertEquals(WorkerState.INTERRUPTED, workerA.state());
+        assertEquals(QuestionState.CANCELLED, workerA.questions().getFirst().state());
+        assertTrue(CrewWaiting.items(List.of(store.find(id).orElseThrow())).stream()
+                .noneMatch(item -> item.kind() == WaitingKind.CREW_QUESTION));
+        assertEquals(1, recoveredEvents.size());
+        CrewQuestionSettledEvent settled = recoveredEvents.getFirst();
+        assertEquals(questionId, settled.questionId());
+        assertEquals(CardState.FAILED, settled.settledCard().state());
+        assertTrue(settled.settledCard().actions().isEmpty());
+        assertEquals("telegram", settled.providerId());
+        assertEquals("42", settled.chatId());
+        assertEquals("msg-77", settled.messageId());
+
+        after.recover();
+        assertEquals(1, recoveredEvents.size());
+    }
+
+    @Test
+    void activeCrewForTaskSurvivesRestartAndIgnoresInterruptedOnlyCrew() {
+        CountDownLatch started = new CountDownLatch(2);
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch afterRelease = new CountDownLatch(1);
+        var cfg = CrewFixtures.queueing(4, 2, 2, 3, true);
+        CrewStore store = new CrewStore(state.resolve("crews"));
+        CrewService before = new CrewService(cfg, store, null, (conversation, prompt, origin) -> {
+            started.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            return "late";
+        }, prompt -> "ok", executor, notice -> {
+        }, live -> {
+        }, reply -> {
+        }, prompts::add, settledEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+
+        String resumedId = before.start("scheduled-resumed",
+                List.of(new CrewTask("a", "first"),
+                        new CrewTask("b", "second", null, null, null, List.of("a"), false)),
+                CrewOrigin.ofSchedule("telegram:42", "telegram", "42", "qlawkus-task-1")).id();
+        String interruptedOnlyId = before.start("scheduled-interrupted",
+                List.of(new CrewTask("a", "only")),
+                CrewOrigin.ofSchedule("telegram:42", "telegram", "42", "qlawkus-task-2")).id();
+        await(() -> started.getCount() == 0);
+        before.stop();
+        release.countDown();
+
+        CrewService after = new CrewService(cfg, store, null, (conversation, prompt, origin) -> {
+            try {
+                afterRelease.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
+                Thread.currentThread().interrupt();
+            }
+            return "done";
+        }, prompt -> "ok", executor, notice -> {
+        }, live -> {
+        }, reply -> {
+        }, prompts::add, settledEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+        assertEquals(Optional.of(resumedId), after.activeCrewForTask("qlawkus-task-1"));
+        assertEquals(Optional.of(interruptedOnlyId), after.activeCrewForTask("qlawkus-task-2"));
+
+        after.recover();
+        assertEquals(Optional.of(resumedId), after.activeCrewForTask("qlawkus-task-1"));
+        assertEquals(Optional.empty(), after.activeCrewForTask("qlawkus-task-2"));
+        assertEquals("qlawkus-task-1", store.find(resumedId).orElseThrow().origin().scheduledTaskId());
+        after.stop();
+
+        CrewService restartedAgain = new CrewService(cfg, store, null, (conversation, prompt, origin) -> "done",
+                prompt -> "ok", executor, notice -> {
+                }, live -> {
+                }, reply -> {
+                }, prompts::add, settledEvents::add, SECRET_REDACTOR, Clock.systemUTC(), 0);
+        assertEquals(WorkerState.INTERRUPTED, store.find(resumedId).orElseThrow().workers().getFirst().state());
+        assertEquals(Optional.of(resumedId), restartedAgain.activeCrewForTask("qlawkus-task-1"));
+        afterRelease.countDown();
     }
 
     private CrewService newService(SpecialistsConfig.CrewSettings settings, CrewWorkerTurn turn) {

@@ -40,10 +40,16 @@ public class SpecialistsScheduledCrewStarter implements ScheduledCrewStarter {
 
     @Override
     public String start(String templateId, Map<String, String> values, String memoryId, TaskDestination destination) {
+        return start(templateId, values, memoryId, destination, null);
+    }
+
+    @Override
+    public String start(String templateId, Map<String, String> values, String memoryId, TaskDestination destination,
+            String taskId) {
         try {
             CrewOrigin origin = TaskDestination.CONVERSATION.equals(destination)
-                    ? CrewOrigin.ofSchedule(memoryId, "rest", null)
-                    : CrewOrigin.ofSchedule(memoryId, destination.providerId(), destination.chatId());
+                    ? CrewOrigin.ofSchedule(memoryId, "rest", null, taskId)
+                    : CrewOrigin.ofSchedule(memoryId, destination.providerId(), destination.chatId(), taskId);
             Crew crew = templates.run(templateId, values, origin, null, false);
             return crew.id();
         } catch (SpecialistProblem failure) {
@@ -54,6 +60,11 @@ public class SpecialistsScheduledCrewStarter implements ScheduledCrewStarter {
     @Override
     public boolean isActive(String crewId) {
         return crews.isActive(crewId);
+    }
+
+    @Override
+    public Optional<String> activeCrew(String taskId) {
+        return crews.activeCrewForTask(taskId);
     }
 
     @Override

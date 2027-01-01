@@ -137,7 +137,7 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
         next.add(note);
         List<CrewNote> bounded = next.subList(Math.max(0, next.size() - MAX_NOTES), next.size());
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
-                finishedAt, result, error, approvals, tokens, questions, bounded, retries, readOutside);
+                finishedAt, result, error, approvals, tokens, questions, bounded, retries, readOutside, worktree);
     }
 
     CrewWorker withDeliveredNotes(Instant at) {

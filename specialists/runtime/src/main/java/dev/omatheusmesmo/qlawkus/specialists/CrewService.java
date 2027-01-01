@@ -106,6 +106,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final String QUESTION_TIMEOUT_RETURN = "the owner did not answer; continue with your best judgement and say what you assumed";
     private static final String QUESTION_SECRET_REFUSED_RETURN = "the owner's answer was refused because it looked like a secret";
     private static final String OWNER_SECRET_REFUSED_NOTICE = "Your answer was refused because it looked like a secret; never send passwords or secrets to a worker.";
+    private static final String QUESTION_STOPPED_LINE = "Worker stopped before answering.";
     private static final String CREW_TIMEOUT_ERROR = "crew duration limit reached (qlawkus.specialists.crew.max-duration)";
     private static final Pattern TOOL_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.:-]{0,63}");
     private static final String TRUNCATED = "[truncated]";
@@ -613,8 +614,42 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return store.list();
     }
 
+    public enum RetryCaller {
+        OWNER,
+        AGENT
+    }
+
+    public static boolean canRetry(WorkerState state, RetryCaller caller) {
+        if (state == WorkerState.FAILED || state == WorkerState.TIMEOUT) {
+            return true;
+        }
+        return caller == RetryCaller.OWNER && state == WorkerState.INTERRUPTED;
+    }
+
     synchronized boolean isActive(String id) {
         return id != null && (running.containsKey(id) || waiting.containsKey(id));
+    }
+
+    synchronized Optional<String> activeCrewForTask(String taskId) {
+        if (taskId == null || taskId.isBlank()) {
+            return Optional.empty();
+        }
+        for (Crew crew : running.values()) {
+            if (taskId.equals(crew.origin().scheduledTaskId()) && !crew.settled()) {
+                return Optional.of(crew.id());
+            }
+        }
+        for (Crew crew : waiting.values()) {
+            if (taskId.equals(crew.origin().scheduledTaskId()) && !crew.settled()) {
+                return Optional.of(crew.id());
+            }
+        }
+        for (Crew crew : store.list()) {
+            if (taskId.equals(crew.origin().scheduledTaskId()) && !crew.settled()) {
+                return Optional.of(crew.id());
+            }
+        }
+        return Optional.empty();
     }
 
     /** Cancels what has not finished. A crew that is already over is returned as it is. */
@@ -704,13 +739,45 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return current;
     }
 
-    /** Retries a worker that ended {@code FAILED} or {@code TIMEOUT} with the same grant and an optional note. */
+    /**
+     * Retries a worker that ended {@code FAILED}, {@code TIMEOUT} or {@code INTERRUPTED} with the same grant and
+     * an optional note.
+     */
     public Crew retryWorker(String crewId, String workerName, String note) {
-        return retryWorker(crewId, workerName, note, Principals.OWNER, false);
+        return retryWorker(crewId, workerName, note, RetryCaller.OWNER, Principals.OWNER, false);
     }
 
-    /** The same for a note of {@code actor}, written after reading content from outside or not. */
-    Crew retryWorker(String crewId, String workerName, String note, String actor, boolean readOutside) {
+    /** The same with an explicit caller and note attribution, written after reading content from outside or not. */
+    Crew retryWorker(String crewId, String workerName, String note, RetryCaller caller, String actor,
+            boolean readOutside) {
+        return retryWithState(crewId, workerName, note, caller, actor, readOutside).crew();
+    }
+
+    /** Handles {@code /retry [<crew id> <worker> [note]]} for the owner without calling the coordinator model. */
+    CrewInteraction.Outcome retryWorkerCommand(String crewId, String workerName, String note, String actor) {
+        if (crewId == null || crewId.isBlank()) {
+            return retryOnlyCandidate(actor);
+        }
+        if (workerName == null || workerName.isBlank()) {
+            return new CrewInteraction.Outcome(false, false, "Usage: /retry [<crew id> <worker> [note]].");
+        }
+        try {
+            RetryResult retried = retryWithState(crewId, workerName, note, RetryCaller.OWNER, actor, false);
+            return new CrewInteraction.Outcome(true, false,
+                    retriedMessage(crewId, workerName, retried.previousState() == WorkerState.INTERRUPTED));
+        } catch (SpecialistProblem failure) {
+            return new CrewInteraction.Outcome(false, false, failure.getMessage());
+        }
+    }
+
+    private record RetryResult(Crew crew, WorkerState previousState) {
+    }
+
+    private record RetryCandidate(Crew crew, CrewWorker worker) {
+    }
+
+    private RetryResult retryWithState(String crewId, String workerName, String note, RetryCaller caller, String actor,
+            boolean readOutside) {
         if (workerName == null || workerName.isBlank()) {
             throw SpecialistProblem.invalid("Worker name must not be blank.");
         }
@@ -724,9 +791,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 fromStore = true;
             }
             CrewWorker target = findWorker(crew, workerName);
-            if (target.state() != WorkerState.FAILED && target.state() != WorkerState.TIMEOUT) {
+            WorkerState previousState = target.state();
+            if (!canRetry(previousState, caller)) {
+                if (previousState == WorkerState.INTERRUPTED) {
+                    throw SpecialistProblem.invalid("Worker '" + workerName
+                            + "' was interrupted by a restart and may have partly run. Only the owner can retry it"
+                            + " (with /retry or from the console).");
+                }
+                String allowed = caller == RetryCaller.OWNER ? "FAILED, TIMEOUT or INTERRUPTED" : "FAILED or TIMEOUT";
                 throw SpecialistProblem.invalid("Worker '" + workerName + "' cannot be retried from state "
-                        + target.state() + "; only FAILED or TIMEOUT workers can be retried.");
+                        + previousState + "; only " + allowed + " workers can be retried.");
             }
             if (target.worktree() != null && alive.stream()
                     .anyMatch(job -> job.crewId.equals(crewId) && job.name.equals(workerName))) {
@@ -749,11 +823,11 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     running.put(crewId, updated);
                     saveQuietly(updated);
                     dispatch();
-                    return running.getOrDefault(crewId, updated);
+                    return new RetryResult(running.getOrDefault(crewId, updated), previousState);
                 }
                 waiting.put(crewId, updated);
                 saveQuietly(updated);
-                return updated;
+                return new RetryResult(updated, previousState);
             }
             boolean starts = running.size() < settings.maxActive();
             if (!starts && waiting.size() >= settings.maxQueued()) {
@@ -766,11 +840,82 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             if (starts) {
                 run(reopened);
                 dispatch();
-                return running.getOrDefault(reopened.id(), reopened);
+                return new RetryResult(running.getOrDefault(reopened.id(), reopened), previousState);
             }
             waiting.put(reopened.id(), reopened);
-            return reopened;
+            return new RetryResult(reopened, previousState);
         }
+    }
+
+    private CrewInteraction.Outcome retryOnlyCandidate(String actor) {
+        List<RetryCandidate> candidates = retryableCandidates();
+        if (candidates.isEmpty()) {
+            return new CrewInteraction.Outcome(false, false,
+                    "No failed, timed out or interrupted worker to retry.");
+        }
+        if (candidates.size() > 1) {
+            return new CrewInteraction.Outcome(false, false, describeRetryChoices(candidates));
+        }
+        RetryCandidate only = candidates.getFirst();
+        try {
+            RetryResult retried = retryWithState(only.crew().id(), only.worker().name(), null, RetryCaller.OWNER,
+                    actor, false);
+            return new CrewInteraction.Outcome(true, false,
+                    retriedMessage(only.crew().id(), only.worker().name(),
+                            retried.previousState() == WorkerState.INTERRUPTED));
+        } catch (SpecialistProblem failure) {
+            return new CrewInteraction.Outcome(false, false, failure.getMessage());
+        }
+    }
+
+    private List<RetryCandidate> retryableCandidates() {
+        synchronized (this) {
+            Map<String, Crew> latest = new LinkedHashMap<>();
+            for (Crew crew : running.values()) {
+                latest.put(crew.id(), crew);
+            }
+            for (Crew crew : waiting.values()) {
+                latest.putIfAbsent(crew.id(), crew);
+            }
+            for (Crew crew : store.list()) {
+                latest.putIfAbsent(crew.id(), crew);
+            }
+            List<RetryCandidate> candidates = new ArrayList<>();
+            for (Crew crew : latest.values()) {
+                for (CrewWorker worker : crew.workers()) {
+                    if (canRetry(worker.state(), RetryCaller.OWNER)) {
+                        candidates.add(new RetryCandidate(crew, worker));
+                    }
+                }
+            }
+            return candidates;
+        }
+    }
+
+    private static String retriedMessage(String crewId, String workerName, boolean wasInterrupted) {
+        return wasInterrupted
+                ? "Retried worker " + workerName + " in crew " + crewId
+                        + ". It was interrupted by a restart and may have partly run."
+                : "Retried worker " + workerName + " in crew " + crewId + ".";
+    }
+
+    private static String describeRetryChoices(List<RetryCandidate> candidates) {
+        int limit = Math.min(candidates.size(), 10);
+        StringBuilder text = new StringBuilder(
+                "More than one worker can be retried. Run /retry <crew id> <worker>:");
+        for (int i = 0; i < limit; i++) {
+            RetryCandidate candidate = candidates.get(i);
+            text.append("\n- ").append(candidate.crew().id()).append(' ')
+                    .append(candidate.worker().name()).append(" (").append(candidate.worker().state());
+            if (candidate.worker().state() == WorkerState.INTERRUPTED) {
+                text.append(", may have partly run");
+            }
+            text.append(") \"").append(candidate.crew().title()).append('"');
+        }
+        if (candidates.size() > limit) {
+            text.append("\n... and ").append(candidates.size() - limit).append(" more.");
+        }
+        return text.toString();
     }
 
     void onStart(@Observes StartupEvent event) {
@@ -799,6 +944,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
      */
     void recover() {
         List<Crew> recovered = new ArrayList<>();
+        List<CrewQuestionSettledEvent> settledQuestions = new ArrayList<>();
         releaseLeftWorktrees();
         synchronized (this) {
             List<Crew> unfinished = new ArrayList<>();
@@ -807,8 +953,12 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     continue;
                 }
                 if (crew.settled()) {
-                    if (!crew.notified()) {
-                        recovered.add(crew);
+                    Crew cleaned = cancelStoredQuestions(crew, clock.instant(), settledQuestions);
+                    if (cleaned != crew) {
+                        store.save(cleaned);
+                    }
+                    if (!cleaned.notified()) {
+                        recovered.add(cleaned);
                     }
                     continue;
                 }
@@ -816,29 +966,33 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             }
             unfinished.sort(Comparator.comparing(Crew::createdAt));
             if (settings.resumeOnStart()) {
-                resume(unfinished, recovered);
+                resume(unfinished, recovered, settledQuestions);
             } else {
-                unfinished.forEach(crew -> cancelUnfinished(crew, recovered));
+                unfinished.forEach(crew -> cancelUnfinished(crew, recovered, settledQuestions));
             }
             prune();
             dispatch();
         }
+        publishQuestionSettled(settledQuestions);
         recovered.forEach(this::notice);
     }
 
-    private void cancelUnfinished(Crew crew, List<Crew> recovered) {
+    private void cancelUnfinished(Crew crew, List<Crew> recovered,
+            List<CrewQuestionSettledEvent> settledQuestions) {
         var now = clock.instant();
         List<CrewWorker> unfinished = unfinished(crew);
         unfinished.forEach(worker -> turn.forget(ConversationId.crew(crew.id(), worker.name())));
         Crew closed = crew.update(worker -> worker.state().isFinished() ? worker
                 : worker.finished(WorkerState.CANCELLED, now, null, null));
+        closed = cancelStoredQuestions(closed, now, settledQuestions);
         store.save(closed);
         recovered.add(closed);
         unfinished.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.CANCELLED, now));
         finish(closed, AgentMeters.CREW_ABANDONED, now);
     }
 
-    private void resume(List<Crew> unfinished, List<Crew> recovered) {
+    private void resume(List<Crew> unfinished, List<Crew> recovered,
+            List<CrewQuestionSettledEvent> settledQuestions) {
         var now = clock.instant();
         List<Crew> started = new ArrayList<>();
         List<Crew> notStarted = new ArrayList<>();
@@ -852,6 +1006,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     : worker);
             interrupted.forEach(worker -> meterWorker(worker.startedAt(), WorkerState.INTERRUPTED, now));
             updated = resolveDependencies(updated, null, now);
+            updated = cancelStoredQuestions(updated, now, settledQuestions);
             if (updated.settled()) {
                 store.save(updated);
                 recovered.add(updated);
@@ -871,6 +1026,28 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                 waiting.put(crew.id(), crew);
             }
         }
+    }
+
+    private static Crew cancelStoredQuestions(Crew crew, Instant now, List<CrewQuestionSettledEvent> events) {
+        Crew updated = crew;
+        for (CrewWorker worker : crew.workers()) {
+            if (!worker.state().isFinished()) {
+                continue;
+            }
+            for (CrewQuestion question : worker.questions()) {
+                if (question.state() != QuestionState.PENDING) {
+                    continue;
+                }
+                CrewQuestion cancelled = question.settled(QuestionState.CANCELLED, now, null, null);
+                updated = updated.update(worker.name(), target -> target.withQuestion(cancelled));
+                MessageCard promptCard = CrewCards.question(crew, worker, question);
+                MessageCard settledCard = CrewCards.questionSettled(promptCard, CardState.FAILED,
+                        QUESTION_STOPPED_LINE);
+                events.add(new CrewQuestionSettledEvent(question.id(), settledCard, question.providerId(),
+                        question.chatId(), question.messageId()));
+            }
+        }
+        return updated;
     }
 
     /** Interrupts the workers and leaves the board as it is, so the next start resumes or cancels what was unfinished. */
@@ -2198,7 +2375,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
                     q -> q.settled(QuestionState.CANCELLED, now, null, null));
             pq.future.complete(STOPPED);
             events.add(new CrewQuestionSettledEvent(pq.questionId,
-                    CrewCards.questionSettled(pq.promptCard, CardState.FAILED, "Worker stopped before answering.")));
+                    CrewCards.questionSettled(pq.promptCard, CardState.FAILED, QUESTION_STOPPED_LINE)));
         }
         return events;
     }

@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.specialists.CrewGrant;
 import dev.omatheusmesmo.qlawkus.specialists.CrewNote;
 import dev.omatheusmesmo.qlawkus.specialists.CrewOrigin;
 import dev.omatheusmesmo.qlawkus.specialists.CrewQuestion;
+import dev.omatheusmesmo.qlawkus.specialists.CrewService;
 import dev.omatheusmesmo.qlawkus.specialists.CrewWorker;
 import dev.omatheusmesmo.qlawkus.specialists.NoteStatus;
 import dev.omatheusmesmo.qlawkus.specialists.QuestionState;
@@ -111,7 +112,7 @@ final class CrewViews {
         List<NoteView> notes = tail(worker.notes().stream().map(n -> note(worker.name(), n, zone)).toList(),
                 MAX_WORKER_NOTES);
         boolean cancellable = worker.state() == WorkerState.QUEUED || worker.state() == WorkerState.RUNNING;
-        boolean retryable = worker.state() == WorkerState.FAILED || worker.state() == WorkerState.TIMEOUT;
+        boolean retryable = CrewService.canRetry(worker.state(), CrewService.RetryCaller.OWNER);
         return new WorkerView(worker.name(), worker.brief(), label(worker.state()), tone(worker.state()),
                 grant(worker.grant()), TimeLabel.of(worker.startedAt(), zone), TimeLabel.of(worker.finishedAt(), zone),
                 workerDuration(worker, now), orEmpty(worker.result()), worker.error(), approvals,

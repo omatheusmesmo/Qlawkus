@@ -10,7 +10,8 @@ import dev.omatheusmesmo.qlawkus.console.management.TimeLabel;
  *
  * @param name the task name
  * @param brief the task brief
- * @param state {@code Queued}, {@code Running}, {@code Done}, {@code Failed}, {@code Timed out} or {@code Cancelled}
+ * @param state {@code Queued}, {@code Running}, {@code Done}, {@code Failed}, {@code Timed out}, {@code Cancelled} or
+ *        {@code Interrupted}
  * @param tone {@code ok} for done, {@code err} for failed or timed out, empty otherwise
  * @param grant the access ceiling and the tools the worker was limited to
  * @param started when the worker started, or null while queued
@@ -24,7 +25,7 @@ import dev.omatheusmesmo.qlawkus.console.management.TimeLabel;
  * @param pastQuestions bounded settled questions and answers for this worker
  * @param notes bounded recorded owner notes for this worker
  * @param cancellable whether this worker can be cancelled individually ({@code QUEUED} or {@code RUNNING})
- * @param retryable whether this worker can be retried ({@code FAILED} or {@code TIMEOUT})
+ * @param retryable whether this worker can be retried ({@code FAILED}, {@code TIMEOUT} or {@code INTERRUPTED})
  */
 public record WorkerView(String name, String brief, String state, String tone, String grant, TimeLabel started,
         TimeLabel finished, String duration, String result, String error, List<ApprovalLine> approvals,

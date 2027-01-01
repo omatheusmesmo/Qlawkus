@@ -49,6 +49,9 @@ public class CrewQuestionCardUpdater {
         synchronized (this) {
             card = shown.remove(event.questionId());
         }
+        if (card == null && event.hasMessageRef()) {
+            card = new Shown(event.providerId(), event.chatId(), event.messageId());
+        }
         if (card == null) {
             return;
         }

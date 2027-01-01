@@ -212,8 +212,11 @@ class CrewViewsTest {
                 0, false);
         CrewWorker done = new CrewWorker("done", "brief", READ, Tier.DEFAULT, List.of(), false, WorkerState.DONE,
                 T0, T0, T0.plusSeconds(4), "ok", null, List.of(), 0L, List.of(), List.of(), 0, false);
+        CrewWorker interrupted = new CrewWorker("cut", "brief", READ, Tier.DEFAULT, List.of(), false,
+                WorkerState.INTERRUPTED, T0, T0, T0.plusSeconds(4), null, null, List.of(), 0L, List.of(), List.of(),
+                0, false);
 
-        CrewView crewView = CrewViews.view(crew("p".repeat(16), T0, running, failed, done), T0, ZONE);
+        CrewView crewView = CrewViews.view(crew("p".repeat(16), T0, running, failed, done, interrupted), T0, ZONE);
 
         assertEquals(3, crewView.notes().size());
         assertEquals("queued", crewView.notes().get(0).status());
@@ -226,6 +229,8 @@ class CrewViewsTest {
         assertTrue(crewView.workers().get(1).retryable());
         assertFalse(crewView.workers().get(2).cancellable());
         assertFalse(crewView.workers().get(2).retryable());
+        assertFalse(crewView.workers().get(3).cancellable());
+        assertTrue(crewView.workers().get(3).retryable());
     }
 
     @Test

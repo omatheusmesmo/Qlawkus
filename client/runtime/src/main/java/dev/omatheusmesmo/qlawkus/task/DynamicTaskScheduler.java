@@ -619,7 +619,17 @@ public class DynamicTaskScheduler {
             if (task.isCrewTemplate()) {
                 ScheduledCrewStarter starter = requireCrewStarter();
                 String previousCrewId = activeCrewIds.get(task.id());
-                if (previousCrewId != null && starter.isActive(previousCrewId)) {
+                if (previousCrewId != null && !starter.isActive(previousCrewId)) {
+                    activeCrewIds.remove(task.id(), previousCrewId);
+                    previousCrewId = null;
+                }
+                if (previousCrewId == null) {
+                    previousCrewId = starter.activeCrew(task.id()).orElse(null);
+                    if (previousCrewId != null) {
+                        activeCrewIds.put(task.id(), previousCrewId);
+                    }
+                }
+                if (previousCrewId != null) {
                     Log.infof("Scheduled crew skipped for task %s (previous crew still active: %s)",
                             task.id(), previousCrewId);
                     run.count("outcome", "skipped").finish();
@@ -627,7 +637,7 @@ public class DynamicTaskScheduler {
                     return;
                 }
                 String crewId = TaskAudit.callAs(runId, () -> starter.start(
-                        task.crewTemplate(), task.crewValues(), task.memoryId(), destination));
+                        task.crewTemplate(), task.crewValues(), task.memoryId(), destination, task.id()));
                 activeCrewIds.put(task.id(), crewId);
                 succeeded(task.id());
                 record(task, runId, Stage.QUEUED, null, null);

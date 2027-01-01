@@ -13,7 +13,17 @@ public interface ScheduledCrewStarter {
 
     String start(String templateId, Map<String, String> values, String memoryId, TaskDestination destination);
 
+    default String start(String templateId, Map<String, String> values, String memoryId, TaskDestination destination,
+            String taskId) {
+        return start(templateId, values, memoryId, destination);
+    }
+
     boolean isActive(String crewId);
+
+    /** The id of an active crew started by scheduled task {@code taskId}, read from stored crews as well as memory. */
+    default Optional<String> activeCrew(String taskId) {
+        return Optional.empty();
+    }
 
     /** The request and chat of crew {@code crewId} once all its workers have finished, empty otherwise. */
     default Optional<PastRun> finished(String crewId) {
