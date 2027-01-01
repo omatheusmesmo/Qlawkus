@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.store.pg;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -11,6 +12,7 @@ import jakarta.persistence.Table;
 
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskRuns;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import tools.jackson.databind.JsonNode;
@@ -60,6 +62,22 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
     @Column(name = "crew_values", columnDefinition = "TEXT")
     public String crewValues;
 
+    @Column(name = "run_day")
+    public LocalDate runDay;
+
+    @Column(name = "runs_started", nullable = false)
+    public int runsStarted;
+
+    @Column(nullable = false)
+    public int failures;
+
+    /**
+     * A paused task keeps ACTIVE in {@link #status}, because a release that does not know the state cannot load any task
+     * when one of them has it.
+     */
+    @Column(nullable = false)
+    public boolean paused;
+
     void copyFrom(ScheduledTask scheduled) {
         memoryId = scheduled.memoryId();
         providerId = scheduled.destination().providerId();
@@ -68,15 +86,20 @@ public class ScheduledTaskEntity extends PanacheEntityBase {
         task = scheduled.task();
         cron = scheduled.cron();
         oneShot = scheduled.oneShot();
-        status = scheduled.status().name();
+        paused = scheduled.status() == TaskStatus.PAUSED;
+        status = (paused ? TaskStatus.ACTIVE : scheduled.status()).name();
         createdAt = scheduled.createdAt();
         crewTemplate = scheduled.crewTemplate();
         crewValues = encodeValues(scheduled.crewValues());
+        runDay = scheduled.runs().day();
+        runsStarted = scheduled.runs().started();
+        failures = scheduled.runs().failures();
     }
 
     ScheduledTask toTask() {
         return new ScheduledTask(id, memoryId, new TaskDestination(providerId, chatId, threadId), task, cron, oneShot,
-                createdAt, TaskStatus.valueOf(status), crewTemplate, decodeValues(crewValues));
+                createdAt, paused ? TaskStatus.PAUSED : TaskStatus.valueOf(status), crewTemplate, decodeValues(crewValues),
+                new TaskRuns(runDay, runsStarted, failures));
     }
 
     private static String encodeValues(Map<String, String> values) {

@@ -49,6 +49,8 @@ public class TaskSchedulerTool implements ApprovalSummary, SettlesArguments, Fol
             + "would outlive the crew. Say in your result what should be scheduled.";
     private static final String MISSED_NOTE = "missed while the agent was down or paused, not run: cancel it to remove it";
     private static final String INVALID_NOTE = "invalid schedule, it never runs: cancel it to remove it";
+    private static final String PAUSED_NOTE = "paused after %d failed runs in a row: "
+            + "only the owner can resume it, on the Schedule page of the console";
     private final DynamicTaskScheduler scheduler;
     private final AgentDeliveryContext delivery;
     private final TaskDestinationResolver destinations;
@@ -337,6 +339,7 @@ public class TaskSchedulerTool implements ApprovalSummary, SettlesArguments, Fol
             case ACTIVE -> "active";
             case MISSED -> MISSED_NOTE;
             case INVALID -> INVALID_NOTE;
+            case PAUSED -> PAUSED_NOTE.formatted(task.runs().failures());
         };
     }
 

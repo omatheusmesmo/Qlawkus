@@ -4,9 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+
+import javax.sql.DataSource;
 
 import jakarta.inject.Inject;
 
@@ -18,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.store.ScheduledTaskStore;
 import dev.omatheusmesmo.qlawkus.task.DynamicTaskScheduler;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskRuns;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import io.quarkus.test.junit.QuarkusTest;
 
@@ -31,6 +35,9 @@ class PgScheduledTaskStoreTest {
 
     @Inject
     ScheduledTaskRepository repository;
+
+    @Inject
+    DataSource dataSource;
 
     @BeforeEach
     @AfterEach
@@ -68,6 +75,20 @@ class PgScheduledTaskStoreTest {
         store.save(templateTask);
 
         assertEquals(List.of(templateTask), store.loadAll());
+    }
+
+    @Test
+    void aPausedTaskKeepsItsCountsAndAStatusThatAnOlderReleaseCanRead() throws Exception {
+        ScheduledTask paused = task(RECURRING, TaskStatus.PAUSED).withRuns(new TaskRuns(LocalDate.parse("2027-01-31"), 7, 3));
+
+        store.save(paused);
+
+        assertEquals(List.of(paused), store.loadAll());
+        try (var connection = dataSource.getConnection();
+                var rows = connection.createStatement().executeQuery("SELECT status FROM scheduled_task")) {
+            assertTrue(rows.next());
+            assertEquals("ACTIVE", rows.getString(1));
+        }
     }
 
     @Test

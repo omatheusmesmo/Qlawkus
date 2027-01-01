@@ -277,7 +277,8 @@ class NotificationServiceTest {
         var listener = new WorkflowResultDeliveryListener(service, audit, null);
         UUID run = UUID.randomUUID();
 
-        listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("task", run, new TaskDestination("telegram", "chat-1")));
+        listener.onScheduledTaskFailed(new ScheduledTaskFailedEvent("task", run, new TaskDestination("telegram", "chat-1"),
+                "IllegalStateException", 0));
 
         verify(provider).send("chat-1", notice);
         verify(audit).record(new TaskAuditEvent("task", run, "telegram", TaskAuditEvent.Stage.FAILURE_NOTICE_FAILED,

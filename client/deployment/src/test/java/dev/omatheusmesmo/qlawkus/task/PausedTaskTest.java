@@ -53,7 +53,7 @@ class PausedTaskTest {
         when(config.timezone()).thenReturn("America/Sao_Paulo");
         tasks = new DynamicTaskScheduler(scheduler, agent, mock(ConversationLifecycle.class), new AgentDeliveryContext(),
                 mock(Event.class), mock(Event.class), config, store, audit, ActivityLog.NOOP, null,
-                new ConversationTurnGate(), paused::get);
+                new ConversationTurnGate(), paused::get, null);
     }
 
     @Test

@@ -13,10 +13,26 @@ public record ScheduledTask(
         Instant createdAt,
         TaskStatus status,
         String crewTemplate,
-        Map<String, String> crewValues) {
+        Map<String, String> crewValues,
+        TaskRuns runs) {
 
     public ScheduledTask {
         crewValues = crewValues == null || crewValues.isEmpty() ? Map.of() : Map.copyOf(crewValues);
+        runs = runs == null ? TaskRuns.NONE : runs;
+    }
+
+    public ScheduledTask(
+            String id,
+            String memoryId,
+            TaskDestination destination,
+            String task,
+            String cron,
+            boolean oneShot,
+            Instant createdAt,
+            TaskStatus status,
+            String crewTemplate,
+            Map<String, String> crewValues) {
+        this(id, memoryId, destination, task, cron, oneShot, createdAt, status, crewTemplate, crewValues, TaskRuns.NONE);
     }
 
     public ScheduledTask(
@@ -33,7 +49,12 @@ public record ScheduledTask(
 
     public ScheduledTask withStatus(TaskStatus next) {
         return new ScheduledTask(id, memoryId, destination, task, cron, oneShot, createdAt, next,
-                crewTemplate, crewValues);
+                crewTemplate, crewValues, runs);
+    }
+
+    public ScheduledTask withRuns(TaskRuns next) {
+        return new ScheduledTask(id, memoryId, destination, task, cron, oneShot, createdAt, status,
+                crewTemplate, crewValues, next);
     }
 
     public boolean isCrewTemplate() {

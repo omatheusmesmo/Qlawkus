@@ -3,6 +3,7 @@ package dev.omatheusmesmo.qlawkus.rest;
 import java.util.Map;
 
 import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
@@ -24,21 +25,35 @@ public class ScheduledTasksAdminResource {
         this.tasks = tasks;
     }
 
+    /** Lets a task that failed too often run again. */
+    @POST
+    @Path("/{id}/resume")
+    public Response resume(@PathParam("id") String id) {
+        try {
+            return tasks.resume(id).isPresent() ? Response.noContent().build()
+                    : refused(Response.Status.NOT_FOUND, "No paused task with that ID.");
+        } catch (IllegalArgumentException _) {
+            return refused(Response.Status.CONFLICT, "The schedule of this task never fires again. Cancel it.");
+        } catch (IllegalStateException _) {
+            return refused(Response.Status.SERVICE_UNAVAILABLE, "Could not save the task. It stays paused.");
+        }
+    }
+
     @DELETE
     @Path("/{id}")
     public Response cancel(@PathParam("id") String id) {
         if (tasks.cancel(id)) {
             return Response.noContent().build();
         }
-        return Response.status(Response.Status.NOT_FOUND)
-                .entity(Map.of("error", "No agent-scheduled task with that ID."))
-                .build();
+        return refused(Response.Status.NOT_FOUND, "No agent-scheduled task with that ID.");
     }
 
     @ServerExceptionMapper
     public Response cancelFailed(IllegalStateException failure) {
-        return Response.status(Response.Status.SERVICE_UNAVAILABLE)
-                .entity(Map.of("error", "Could not remove the task. It stays scheduled."))
-                .build();
+        return refused(Response.Status.SERVICE_UNAVAILABLE, "Could not remove the task. It stays scheduled.");
+    }
+
+    private static Response refused(Response.Status status, String reason) {
+        return Response.status(status).entity(Map.of("error", reason)).build();
     }
 }

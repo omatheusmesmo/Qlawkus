@@ -1,0 +1,53 @@
+[.configuration-legend]
+icon:lock[title=Fixed at build time] Configuration property fixed at build time - All other configuration properties are overridable at runtime
+[.configuration-reference.searchable, cols="80,.^10,.^10"]
+|===
+
+h|[.header-title]##Configuration property##
+h|Type
+h|Default
+
+a| [[qlawkus-client_qlawkus-tasks-max-runs-per-day]] [.property-path]##link:#qlawkus-client_qlawkus-tasks-max-runs-per-day[`+++qlawkus.tasks.max-runs-per-day+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.tasks.max-runs-per-day+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How many times a day one recurring task may run. A firing past the limit is skipped, and the count starts again at midnight in `qlawkus.agent.timezone`. 0 means no limit.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TASKS_MAX_RUNS_PER_DAY+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TASKS_MAX_RUNS_PER_DAY+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++24+++`
+
+a| [[qlawkus-client_qlawkus-tasks-pause-after-failures]] [.property-path]##link:#qlawkus-client_qlawkus-tasks-pause-after-failures[`+++qlawkus.tasks.pause-after-failures+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.tasks.pause-after-failures+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+After how many failed runs in a row a recurring task is paused until the owner resumes it. 0 means never.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_TASKS_PAUSE_AFTER_FAILURES+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_TASKS_PAUSE_AFTER_FAILURES+++`
+endif::add-copy-button-to-env-var[]
+--
+|int
+|`+++3+++`
+
+|===
+

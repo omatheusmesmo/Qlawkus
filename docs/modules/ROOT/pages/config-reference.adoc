@@ -64,6 +64,9 @@ include::includes/qlawkus-client_qlawkus.tool.adoc[]
 === Routines
 include::includes/qlawkus-client_qlawkus.routines.adoc[]
 
+=== Scheduled tasks
+include::includes/qlawkus-client_qlawkus.tasks.adoc[]
+
 === Memory review
 include::includes/qlawkus-client_qlawkus.memory-review.adoc[]
 

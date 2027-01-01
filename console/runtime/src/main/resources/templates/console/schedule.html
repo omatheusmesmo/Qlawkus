@@ -76,10 +76,14 @@
                         {#if row.active && inject:consoleAutonomy.paused}
                         <span class="pill pill-warn" title="Not run while autonomous work is paused">Held</span>
                         {#else}
-                        <span class="pill {#if row.active}pill-ok{#else}pill-err{/if}">{row.statusLabel}</span>
+                        <span class="pill {#if row.active}pill-ok{#else}pill-err{/if}"{#if row.paused} title="It failed too many times in a row. Resume it to let it run again."{/if}>{row.statusLabel}</span>
                         {/if}
                     </td>
                     <td data-label="Actions">
+                        {#if row.paused}
+                        <button class="btn btn-secondary btn-sm" hx-post="/api/admin/scheduled-tasks/{row.id}/resume"
+                                hx-target="#agent-tasks-result" data-refresh-on-success>Resume</button>
+                        {/if}
                         <button class="btn btn-danger btn-sm" hx-delete="/api/admin/scheduled-tasks/{row.id}"
                                 data-confirm-action="Cancel task" data-confirm-target="{row.description}" data-confirm="The task stops and its record is removed. It will not run again." hx-target="#agent-tasks-result"
                                 data-refresh-on-success>Cancel</button>

@@ -1,11 +1,13 @@
 package dev.omatheusmesmo.qlawkus.store.markdown;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import dev.omatheusmesmo.qlawkus.task.ScheduledTask;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
+import dev.omatheusmesmo.qlawkus.task.TaskRuns;
 import dev.omatheusmesmo.qlawkus.task.TaskStatus;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -51,6 +53,11 @@ public final class ScheduledTaskJson {
         for (Map.Entry<String, String> entry : task.crewValues().entrySet()) {
             valuesNode.put(entry.getKey(), entry.getValue());
         }
+        TaskRuns runs = task.runs();
+        ObjectNode runsNode = node.putObject("runs");
+        runsNode.put("day", runs.day() == null ? null : runs.day().toString());
+        runsNode.put("started", runs.started());
+        runsNode.put("failures", runs.failures());
         return node;
     }
 
@@ -77,7 +84,14 @@ public final class ScheduledTaskJson {
                 instant(node.path("createdAt")),
                 status(node.path("status")),
                 node.path("crewTemplate").asText(null),
-                readValues(node.path("crewValues")));
+                readValues(node.path("crewValues")),
+                readRuns(node.path("runs")));
+    }
+
+    private static TaskRuns readRuns(JsonNode node) {
+        JsonNode day = node.path("day");
+        return new TaskRuns(day.isTextual() ? LocalDate.parse(day.asText()) : null, node.path("started").asInt(0),
+                node.path("failures").asInt(0));
     }
 
     private static Map<String, String> readValues(JsonNode node) {
