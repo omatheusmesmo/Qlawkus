@@ -4,7 +4,7 @@
 :page-title: Console
 :page-description: The optional server-rendered admin UI - first-run setup, chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, config, network, MCP connections and schedule, each with a screenshot.
 
-The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, network, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
+The console is an optional server-rendered admin UI at `/console`. It is a first-run setup wizard and a set of management pages over the agent's existing admin API - chat, voice, approvals, permissions, crews, activity, specialists, artifacts, memory, skills, cognition, configuration, network, usage and cost, MCP connections and the background schedule. It is built with Qute templates and https://htmx.org[HTMX], so it needs no Node build and no separate frontend.
 
 The console never re-implements admin logic. Its read views inject the same SPIs the agent uses (`FactStore`, `SkillStore`, the live Quarkus `Scheduler`, the config-metadata index); every mutating action is driven from the page by HTMX against the existing `/api/admin/*` endpoints. So the UI and the API can never drift, and anything the console does is equally scriptable with `curl`.
 
@@ -413,6 +413,18 @@ The *Backend* panel below reconciles and migrates between the markdown and pgvec
 ++++
 
 `/console/network` shows the hosts the agent itself sent a request to since it started, how often, when last, and whether your list lets them through. With `qlawkus.egress.mode=enforce` it also shows the hosts the agent was kept from; with `report`, how many of the hosts would be refused, so you can write the list before you turn it on. The page only shows them: the list is read when the agent starts. It never shows the path or the text of a request. Commands and Discord are not here. See xref:secrets.adoc#limit-the-agent[Let the agent reach only the hosts you list].
+
+=== Usage
+
+[subs=attributes]
+++++
+<picture>
+<source srcset="{html-image-root}console/usage-dark.png" media="(prefers-color-scheme: dark)">
+<img src="{html-image-root}console/usage-light.png" alt="The Usage page with the cost of the month next to its limit and the calls by day, origin and tier" width="1280" height="800" loading="lazy">
+</picture>
+++++
+
+`/console/usage` shows what the model calls of a month used: the calls, the tokens and the estimated cost, in total and by day, origin and tier. Two buttons go to the month before and after. The cost of the current month has your limit next to it when you set one. The page says how many calls had no price, which the cost leaves out, and how many came back without token counts. It only reads: the limits are set on the Overview. See xref:operations.adoc#usage[Usage per day] for what each number means and how to turn the prices on.
 
 === MCP connections
 

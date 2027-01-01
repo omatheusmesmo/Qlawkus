@@ -59,7 +59,7 @@
         <p><span class="pill pill-warn">Background work stopped</span> {#if inject:consoleSpending.complete}The rest of the limit is kept for your messages.{#else}What was spent cannot be read, so only your messages are answered.{/if}</p>
         {/if}
         <p>Today: <span class="mono">{inject:consoleSpending.day}</span>. This month: <span class="mono">{inject:consoleSpending.month}</span>.</p>
-        <p class="muted">An estimate from the prices you entered, not your invoice.</p>
+        <p class="muted">An estimate from the prices you entered, not your invoice. <a href="/console/usage">Usage by day</a></p>
         <form class="host-form" hx-put="/api/admin/usage/limits" hx-target="#spending-result" hx-swap="none"
               data-refresh-on-success>
             <label class="field">

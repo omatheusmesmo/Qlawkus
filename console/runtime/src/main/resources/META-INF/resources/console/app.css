@@ -821,6 +821,9 @@ p.ov-label { margin: 0 0 8px; }
 .stat-label { font-size: 12.5px; color: var(--muted); }
 .stat.is-warn { border-color: var(--danger-border); }
 .stat.is-warn .stat-value { color: var(--danger); }
+@media (min-width: 1101px) {
+  .usage-table :is(th, td):nth-child(n+4) { text-align: right; font-variant-numeric: tabular-nums; }
+}
 .chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .pill-muted { background: var(--bg); color: var(--muted); border: 1px solid var(--border); }
 .empty-state { padding: 22px 20px; text-align: center; color: var(--muted); border: 1px dashed var(--border-strong); border-radius: var(--radius); }

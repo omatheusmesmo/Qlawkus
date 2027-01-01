@@ -33,6 +33,7 @@ class ConsoleShellTest {
         assertInside(page, "href=\"/console/config\"", system, page.indexOf("</nav>"));
         assertInside(page, "href=\"/console/diagnostics\"", system, page.indexOf("</nav>"));
         assertInside(page, "href=\"/console/network\"", system, page.indexOf("</nav>"));
+        assertInside(page, "href=\"/console/usage\"", system, page.indexOf("</nav>"));
         assertInside(page, "href=\"/console/schedule\"", system, page.indexOf("</nav>"));
     }
 
