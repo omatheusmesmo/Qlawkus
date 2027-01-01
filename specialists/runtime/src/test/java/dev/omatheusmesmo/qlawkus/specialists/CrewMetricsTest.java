@@ -77,7 +77,7 @@ class CrewMetricsTest {
     void aTimedOutWorkerIsCountedAsTimeoutAndTheCrewAsPartialOnce() {
         CountDownLatch stubborn = new CountDownLatch(1);
         CountDownLatch entered = new CountDownLatch(1);
-        CrewService service = service(2, Duration.ofMillis(100), conversation -> {
+        CrewService service = service(2, Duration.ofSeconds(2), conversation -> {
             if (conversation.endsWith("-a")) {
                 entered.countDown();
                 awaitUninterruptibly(stubborn);
