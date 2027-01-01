@@ -11,6 +11,7 @@ import jakarta.inject.Inject;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle;
 import dev.omatheusmesmo.qlawkus.session.SessionMailbox;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -70,15 +71,17 @@ public class ConversationLifecycle {
     private final SessionLifecycle sessions;
     private final TaskLedgers ledgers;
     private final SessionMailbox mailbox;
+    private final PermissionService permissions;
     private final Set<String> clearRequests = ConcurrentHashMap.newKeySet();
 
     @Inject
     public ConversationLifecycle(WorkingMemoryStore store, SessionLifecycle sessions, TaskLedgers ledgers,
-            SessionMailbox mailbox) {
+            SessionMailbox mailbox, PermissionService permissions) {
         this.store = store;
         this.sessions = sessions;
         this.ledgers = ledgers;
         this.mailbox = mailbox;
+        this.permissions = permissions;
     }
 
     /**
@@ -113,6 +116,7 @@ public class ConversationLifecycle {
             store.archiveMessages(memoryId);
             sessions.forgetSummary(memoryId);
             ledgers.reset(memoryId);
+            permissions.endConversation(memoryId);
             Log.infof("ConversationLifecycle: conversation id=%s cleared on request", memoryId);
         }
     }
@@ -134,6 +138,7 @@ public class ConversationLifecycle {
         store.archiveMessages(memoryId);
         sessions.forgetSummary(memoryId);
         ledgers.reset(memoryId);
+        permissions.endConversation(memoryId);
         Log.infof("ConversationLifecycle: conversation id=%s cleared by /reset", memoryId);
         return ledgers.keepsTaskState(memoryId) ? ClearOutcome.CLEARED_KEEPING_TASK_STATE : ClearOutcome.CLEARED;
     }

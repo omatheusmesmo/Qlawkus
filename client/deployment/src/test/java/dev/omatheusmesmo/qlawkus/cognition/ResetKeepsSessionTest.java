@@ -17,6 +17,7 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.Session;
 import dev.omatheusmesmo.qlawkus.session.SessionKind;
@@ -42,8 +43,9 @@ class ResetKeepsSessionTest {
         when(config.contextTtlMinutes()).thenReturn(60L);
         TaskLedgers ledgers = mock(TaskLedgers.class);
         ConversationLifecycle lifecycle = new ConversationLifecycle(store,
-                new SessionLifecycle(config, store, sessions, (previous, history) -> "unused", ledgers), ledgers,
-                new SessionMailbox(sessions));
+                new SessionLifecycle(config, store, sessions, (previous, history) -> "unused", ledgers,
+                        mock(PermissionService.class)),
+                ledgers, new SessionMailbox(sessions), mock(PermissionService.class));
 
         ClearOutcome outcome = lifecycle.clear(ConversationId.SHARED);
 

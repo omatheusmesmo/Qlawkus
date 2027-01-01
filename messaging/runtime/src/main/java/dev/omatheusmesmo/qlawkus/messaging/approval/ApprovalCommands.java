@@ -13,6 +13,7 @@ import jakarta.inject.Inject;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 
 /**
  * The {@code /approve <id>} and {@code /deny <id>} commands. They are handled before the model sees the
@@ -21,6 +22,10 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
  * <p>
  * The sender must pass the same allowlist as every other message. The decision is attributed to the
  * sender, so the record says which chat account made it.
+ *
+ * <p>
+ * {@code /approve <id> grant} approves one request and asks {@link PermissionService} for a temporary grant
+ * for its tool in its conversation.
  */
 @ApplicationScoped
 public class ApprovalCommands {
@@ -28,21 +33,24 @@ public class ApprovalCommands {
     static final int MAX_IDS = 12;
 
     private static final Pattern COMMAND = Pattern.compile("/(approve|deny)((?:\\s++\\S++)*+)", Pattern.CASE_INSENSITIVE);
-    private static final String USAGE = "Usage: /approve <id> or /deny <id>.";
+    private static final String USAGE = "Usage: /approve <id>, /approve <id> grant or /deny <id>.";
     private static final String UNKNOWN_BATCH = "That group of requests is no longer tracked, which happens after a "
             + "restart. Decide each request with /approve <id> or /deny <id>.";
 
     private final ApprovalService approvals;
     private final ApprovalBatches batches;
+    private final PermissionService permissions;
 
     @Inject
-    public ApprovalCommands(ApprovalService approvals, ApprovalBatches batches) {
+    public ApprovalCommands(ApprovalService approvals, ApprovalBatches batches, PermissionService permissions) {
         this.approvals = approvals;
         this.batches = batches;
+        this.permissions = permissions;
     }
 
-    public ApprovalCommands(ApprovalService approvals) {
-        this(approvals, new ApprovalBatches());
+    /** For a caller with no container: the batches live in this instance alone. */
+    public ApprovalCommands(ApprovalService approvals, PermissionService permissions) {
+        this(approvals, new ApprovalBatches(), permissions);
     }
 
     public static boolean isCommand(String text) {
@@ -64,15 +72,23 @@ public class ApprovalCommands {
         String verb = command.group(1).toLowerCase(Locale.ROOT);
         boolean approve = "approve".equals(verb);
         List<String> tokens = command.group(2).isBlank() ? List.of() : List.of(command.group(2).strip().split("\\s+"));
+        PermissionService.Actor owner = PermissionService.Actor.chat(message.providerId(), message.userId());
+        if (approve && grantsOne(tokens)) {
+            return decideOne(tokens.get(0), true, true, owner);
+        }
         Optional<List<String>> ids = idsOf(tokens);
         if (ids.isEmpty()) {
             return tokens.size() == 2 && ApprovalCallbacks.BATCH.equalsIgnoreCase(tokens.get(0)) ? UNKNOWN_BATCH : USAGE;
         }
-        String actor = "messaging:" + message.providerId() + ":" + message.userId();
         if (ids.get().size() == 1) {
-            return decideOne(ids.get().get(0), approve, actor);
+            return decideOne(ids.get().get(0), approve, false, owner);
         }
-        return decideMany(ids.get(), approve, actor);
+        return decideMany(ids.get(), approve, owner.name());
+    }
+
+    private static boolean grantsOne(List<String> tokens) {
+        return tokens.size() == 2 && ApprovalCallbacks.GRANT.equalsIgnoreCase(tokens.get(1))
+                && ApprovalRequest.isValidId(tokens.get(0));
     }
 
     private Optional<List<String>> idsOf(List<String> tokens) {
@@ -86,12 +102,18 @@ public class ApprovalCommands {
         return Optional.of(tokens.stream().distinct().toList());
     }
 
-    private String decideOne(String id, boolean approve, String actor) {
-        ApprovalService.Decision decision = approve ? approvals.approve(id, actor) : approvals.deny(id, actor);
+    private String decideOne(String id, boolean approve, boolean grant, PermissionService.Actor owner) {
+        ApprovalService.Decision decision = approve ? approvals.approve(id, owner.name())
+                : approvals.deny(id, owner.name());
         if (!decision.accepted()) {
             return decision.message();
         }
-        return approve ? "Approved request " + id + "." : "Denied request " + id + ".";
+        String reply = approve ? "Approved request " + id + "." : "Denied request " + id + ".";
+        if (!grant) {
+            return reply;
+        }
+        ApprovalRequest request = decision.request();
+        return reply + " " + permissions.grant(request.toolName(), request.memoryId(), owner, id).message();
     }
 
     private String decideMany(List<String> ids, boolean approve, String actor) {

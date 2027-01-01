@@ -32,5 +32,7 @@ class ApprovalConfigDefaultsTest {
         assertEquals(50, config.maxPending());
         assertEquals(500, config.previewMaxChars());
         assertTrue(config.holdUnseenAddresses());
+        assertEquals(Duration.ofHours(1), config.grantDuration());
+        assertEquals(Duration.ofHours(8), config.grantMax());
     }
 }

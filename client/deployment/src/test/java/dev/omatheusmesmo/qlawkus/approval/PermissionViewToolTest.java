@@ -25,6 +25,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
 import dev.omatheusmesmo.qlawkus.permission.PermissionViewTool;
+import dev.omatheusmesmo.qlawkus.permission.TemporaryGrants;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
 import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
@@ -59,7 +60,9 @@ class PermissionViewToolTest {
         approvals = new ApprovalService(new FileApprovalStore(root.resolve("approvals"), 100), new Defaults(),
                 name -> Optional.empty(), new Silent(), text -> text.replace("example-key", "[redacted]"), Runnable::run,
                 delivery, AgentMeters.disabled(), clock, List.of(), policy);
-        permissions = new PermissionService(policy, file, new PermissionAuditLog(root.resolve("permissions"), 50),
+        permissions = new PermissionService(policy, file,
+                new TemporaryGrants(new PermissionAuditLog(root.resolve("permissions"), 50), clock,
+                        Duration.ofHours(1), policy, conversation -> true),
                 approvals, tool -> "runCommand".equals(tool) ? Optional.of("listed in qlawkus.approval.tools")
                         : Optional.empty(),
                 clock);
@@ -151,10 +154,10 @@ class PermissionViewToolTest {
     }
 
     private record Defaults(Optional<List<String>> tools, Duration expiry, int maxPending, int previewMaxChars,
-            boolean holdUnseenAddresses) implements ApprovalConfig {
+            boolean holdUnseenAddresses, Duration grantDuration, Duration grantMax) implements ApprovalConfig {
 
         Defaults() {
-            this(Optional.empty(), Duration.ofHours(24), 50, 500, true);
+            this(Optional.empty(), Duration.ofHours(24), 50, 500, true, Duration.ofHours(1), Duration.ofHours(8));
         }
     }
 }

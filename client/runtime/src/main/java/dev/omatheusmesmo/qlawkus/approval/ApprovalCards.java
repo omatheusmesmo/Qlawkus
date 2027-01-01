@@ -17,7 +17,7 @@ import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.card.UntrustedText;
 
 /**
- * The owner prompt for a request that waits for a decision, and the payloads of its two decision buttons.
+ * The owner prompt for a request that waits for a decision, and the payloads of its decision buttons.
  * The payloads are the callback protocol that {@code ApprovalCallbacks} turns back into the typed command, so
  * they must not change.
  */
@@ -26,6 +26,7 @@ public final class ApprovalCards {
     public static final String PAYLOAD_PREFIX = "qa";
     public static final String APPROVE = "approve";
     public static final String DENY = "deny";
+    public static final String GRANT = "grant";
     public static final String APPROVE_ALL = "approveall";
     public static final String DENY_ALL = "denyall";
 
@@ -46,13 +47,19 @@ public final class ApprovalCards {
         return prompt(request, effect, context, null);
     }
 
+    public static MessageCard prompt(ApprovalRequest request, Optional<ApprovalEffect> effect, String context,
+            String language) {
+        return prompt(request, effect, context, language, Optional.empty());
+    }
+
     /**
      * The same card with the words code owns in {@code language} (Portuguese or English; anything else reads
      * English). The effect's title, summary and button labels are kept as they come, since the summary was already
-     * asked for this language, and the two default buttons are translated.
+     * asked for this language, and the two default buttons are translated. A {@code grantFor} lifetime adds the
+     * action that approves the call and grants its tool for that long.
      */
     public static MessageCard prompt(ApprovalRequest request, Optional<ApprovalEffect> effect, String context,
-            String language) {
+            String language, Optional<Duration> grantFor) {
         ApprovalMessages messages = ApprovalMessages.of(language);
         String title = effect.map(ApprovalEffect::title).orElseGet(messages::genericTitle);
         MessageCard.Builder card = MessageCard.builder(CardKind.APPROVAL, CardState.NEEDS_YOU, title)
@@ -61,7 +68,7 @@ public final class ApprovalCards {
         if (!context.isBlank()) {
             card.line(new OwnedText(context));
         }
-        return card.language(language)
+        card.language(language)
                 .line(new OwnedText(messages.expiresIn(messages.lifetime(Duration.between(request.createdAt(),
                         request.expiresAt())))))
                 .footer(messages.request() + " " + request.id())
@@ -70,8 +77,10 @@ public final class ApprovalCards {
                         CardTone.POSITIVE))
                 .action(new CardAction(label(effect.map(ApprovalEffect::denyLabel), ApprovalEffect.DENY,
                         messages.denyLabel()), denyPayload(request.id()), "/" + DENY + " " + request.id(),
-                        CardTone.NEGATIVE))
-                .build();
+                        CardTone.NEGATIVE));
+        grantFor.ifPresent(lifetime -> card.action(new CardAction(messages.grantLabel(lifetime),
+                grantPayload(request.id()), "/" + APPROVE + " " + request.id() + " " + GRANT, CardTone.NEUTRAL)));
+        return card.build();
     }
 
     /**
@@ -216,4 +225,13 @@ public final class ApprovalCards {
         return PAYLOAD_PREFIX + ":" + DENY + ":" + requestId;
     }
 
+    /** The payload of the button that approves and grants, short enough for every platform's limit. */
+    public static String grantPayload(String requestId) {
+        return PAYLOAD_PREFIX + ":" + GRANT + ":" + requestId;
+    }
+
+    /** The label of the action that approves a call and grants its tool for {@code grantFor}, in English. */
+    public static String grantLabel(Duration grantFor) {
+        return ApprovalMessages.of(null).grantLabel(grantFor);
+    }
 }

@@ -48,6 +48,13 @@ final class ApprovalMessages {
         return portuguese ? "Negar" : ApprovalEffect.DENY;
     }
 
+    /** The label of the action that approves and grants for {@code lifetime}: whole hours as hours ("1 h"). */
+    String grantLabel(Duration lifetime) {
+        long hours = lifetime.toHours();
+        String text = hours > 0 && lifetime.toMinutesPart() == 0 ? hours + " h" : lifetime(lifetime);
+        return (portuguese ? "Permitir por " : "Allow for ") + text;
+    }
+
     String batchTitle(int count) {
         return portuguese ? "Aprovar " + count + " ações?" : "Approve " + count + " actions?";
     }

@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.guard;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -103,6 +104,24 @@ public class OutsideContent {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * Whether what the agent is doing in this conversation was asked by the owner: the last message that asked for
+     * something is the owner's own, with nothing of someone else in it. What the tools returned since does not count,
+     * and a decision of the owner goes on with what was asked before it. Unknown counts as no.
+     */
+    public boolean askedByTheOwner(Object memoryId) {
+        return contextOf(memoryId).flatMap(context -> context.reversed().stream()
+                .filter(message -> message instanceof UserMessage user && !goesOnWithWhatWasAsked(user)).findFirst())
+                .filter(message -> isOfTheOwner(message) && broughtBy(message).isEmpty()).isPresent();
+    }
+
+    /** The fixed text has to come first: anyone can quote it, but the words of others start with the frame around them. */
+    private static boolean goesOnWithWhatWasAsked(UserMessage message) {
+        String text = textOf(message);
+        return Arrays.stream(ProgramMessage.values())
+                .anyMatch(kind -> !kind.recurring() && text.startsWith(kind.opening()));
     }
 
     /** The outside content this message brought to the conversation, or empty when it brought none. */

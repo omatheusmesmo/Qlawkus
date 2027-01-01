@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.approval;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Instance;
@@ -21,6 +22,23 @@ import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
 @ApplicationScoped
 public class ApprovalPolicy implements ApprovalReasons {
 
+    /**
+     * Why a call to a tool waits for the owner.
+     */
+    public enum Wait {
+        /** Nothing holds it. */
+        NONE,
+        /** A rule the owner set: the matrix says {@code ask}, or the tool is named in {@code qlawkus.approval.tools}. */
+        OWNER_RULE,
+        /** An extension requires it. */
+        GUARD;
+
+        /** Whether a call that gets this answer waits for the owner. */
+        public boolean waits() {
+            return this != NONE;
+        }
+    }
+
     private final ApprovalConfig config;
     private final Iterable<ApprovalRequirement> requirements;
     private final ToolPermissions permissions;
@@ -38,14 +56,23 @@ public class ApprovalPolicy implements ApprovalReasons {
     }
 
     /**
-     * Whether a call to the named tool must be approved by the owner before it runs. Every requirement is asked
+     * Why a call to the named tool must be approved by the owner before it runs. Every requirement is asked
      * even when the matrix already asks or the list already names the tool: an unattended hold is counted by the
      * requirement that decides it, and a hold the matrix would also impose is still a hold.
      */
-    public boolean requires(String toolName) {
+    public Wait waitFor(String toolName) {
         UnattendedHolds.clear();
-        boolean matrixAsks = permissions.levelOf(toolName) == PermissionLevel.ASK;
-        return reasonFor(toolName).isPresent() || matrixAsks;
+        if (guardAsks(toolName) || followedBy(toolName, this::guardAsks)) {
+            return Wait.GUARD;
+        }
+        boolean ownerRule = permissions.levelOf(toolName) == PermissionLevel.ASK || listed(toolName)
+                || followedBy(toolName, this::listed);
+        return ownerRule ? Wait.OWNER_RULE : Wait.NONE;
+    }
+
+    /** {@link #waitFor} as a yes or no. */
+    public boolean requires(String toolName) {
+        return waitFor(toolName).waits();
     }
 
     /** Why the tool waits for a reason other than the matrix: the approval list or an extension. */
@@ -55,13 +82,26 @@ public class ApprovalPolicy implements ApprovalReasons {
     }
 
     private Optional<String> reasonOf(String toolName) {
-        boolean extensionAsks = false;
-        for (ApprovalRequirement requirement : requirements) {
-            extensionAsks |= requirement.requires(toolName);
-        }
-        if (config.tools().orElse(List.of()).contains(toolName)) {
+        boolean extensionAsks = guardAsks(toolName);
+        if (listed(toolName)) {
             return Optional.of("listed in qlawkus.approval.tools");
         }
         return extensionAsks ? Optional.of("required by an extension") : Optional.empty();
+    }
+
+    private boolean guardAsks(String toolName) {
+        boolean asks = false;
+        for (ApprovalRequirement requirement : requirements) {
+            asks |= requirement.requires(toolName);
+        }
+        return asks;
+    }
+
+    private boolean listed(String toolName) {
+        return config.tools().orElse(List.of()).contains(toolName);
+    }
+
+    private static boolean followedBy(String toolName, Predicate<String> asks) {
+        return ToolGates.likeOf(toolName).map(asks::test).orElse(false);
     }
 }

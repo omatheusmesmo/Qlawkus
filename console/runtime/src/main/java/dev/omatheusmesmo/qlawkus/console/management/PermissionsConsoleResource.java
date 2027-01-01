@@ -21,6 +21,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.PermissionOverview;
 import dev.omatheusmesmo.qlawkus.permission.PermissionPresets;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
+import dev.omatheusmesmo.qlawkus.permission.TemporaryGrants;
 import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressHosts;
 import dev.omatheusmesmo.qlawkus.sandbox.egress.EgressStartup;
 import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
@@ -107,6 +108,7 @@ public class PermissionsConsoleResource {
                 .data("presets", presetCards(overview.preset()))
                 .data("currentPreset", overview.preset() == null ? "custom" : overview.preset())
                 .data("toolOverrides", tools)
+                .data("grants", permissions.grants().stream().map(GrantRow::of).toList())
                 .data("asksAfterReading", exposure.exposure() == ExposureConfig.Exposure.ASK)
                 .data("reach", network.reach().map(Enum::name).orElse("UNKNOWN"))
                 .data("hosts", hosts.list())
@@ -168,5 +170,13 @@ public class PermissionsConsoleResource {
     }
 
     public record ToolOverride(String tool, String group, String operation, String level, String explanation) {
+    }
+
+    /** What the page shows of one temporary grant in force. */
+    public record GrantRow(String id, String tool, String conversation, String expiresAt) {
+
+        private static GrantRow of(TemporaryGrants.Grant grant) {
+            return new GrantRow(grant.id(), grant.tool(), grant.conversation(), grant.expiresAt().toString());
+        }
     }
 }

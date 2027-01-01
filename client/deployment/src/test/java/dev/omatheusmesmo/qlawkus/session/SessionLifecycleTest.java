@@ -32,6 +32,7 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.Change;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle.TurnStart;
 import dev.omatheusmesmo.qlawkus.store.WorkingMemoryStore;
@@ -70,7 +71,8 @@ class SessionLifecycleTest {
             return "Plan: migrate the schema first.";
         };
         lifecycle = new SessionLifecycle(config, transcript, sessions,
-                (previous, history) -> summarizer.summarize(previous, history), mock(TaskLedgers.class), background::add);
+                (previous, history) -> summarizer.summarize(previous, history), mock(TaskLedgers.class),
+                mock(PermissionService.class), background::add);
     }
 
     private void finishSummaries() {
@@ -164,7 +166,7 @@ class SessionLifecycleTest {
     void anExecutorThatRefusesTheSummaryDoesNotStopTheTurn() {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
         SessionLifecycle refusing = new SessionLifecycle(config, transcript, sessions, summarizer,
-                mock(TaskLedgers.class), task -> {
+                mock(TaskLedgers.class), mock(PermissionService.class), task -> {
                     throw new RejectedExecutionException("shutting down");
                 });
 
@@ -401,7 +403,7 @@ class SessionLifecycleTest {
         recorded(MAIN, SessionStatus.ACTIVE, Duration.ofHours(2));
         AtomicInteger asked = new AtomicInteger();
         SessionLifecycle shared = new SessionLifecycle(config, transcript, sessions, summarizer,
-                mock(TaskLedgers.class), task -> asked.incrementAndGet());
+                mock(TaskLedgers.class), mock(PermissionService.class), task -> asked.incrementAndGet());
         CountDownLatch go = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {

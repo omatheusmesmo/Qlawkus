@@ -21,7 +21,8 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The persisted record of every policy change, {@code audit.json} next to the state file. It is
  * bounded: past {@code retention} entries the oldest are dropped. Entries are read and written through
- * the Jackson tree model, so nothing needs reflection in a native image.
+ * the Jackson tree model, so nothing needs reflection in a native image. A {@link #sibling(String)} keeps
+ * a second record next to it under its own file name and retention.
  */
 public final class PermissionAuditLog {
 
@@ -29,13 +30,24 @@ public final class PermissionAuditLog {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Path directory;
+    private final String file;
     private final int retention;
     private final List<PermissionAuditEntry> entries = new ArrayList<>();
 
     public PermissionAuditLog(Path directory, int retention) {
+        this(directory, retention, FILE);
+    }
+
+    public PermissionAuditLog(Path directory, int retention, String file) {
         this.directory = directory;
+        this.file = file;
         this.retention = Math.max(1, retention);
         load();
+    }
+
+    /** A second log next to this one, under another file name and with the same retention. */
+    public PermissionAuditLog sibling(String file) {
+        return new PermissionAuditLog(directory, retention, file);
     }
 
     /** Appends one entry and persists the log. */
@@ -55,19 +67,19 @@ public final class PermissionAuditLog {
     }
 
     private void load() {
-        Path file = directory.resolve(FILE);
-        if (!Files.isRegularFile(file)) {
+        Path path = directory.resolve(file);
+        if (!Files.isRegularFile(path)) {
             return;
         }
         try {
-            JsonNode root = JSON.readTree(Files.readString(file, StandardCharsets.UTF_8));
+            JsonNode root = JSON.readTree(Files.readString(path, StandardCharsets.UTF_8));
             for (JsonNode node : root.path("entries")) {
                 entries.add(new PermissionAuditEntry(Instant.parse(node.path("at").asString("")),
                         text(node, "actor"), text(node, "channel"), text(node, "target"), text(node, "before"),
                         text(node, "after"), text(node, "approvedBy"), text(node, "requestId")));
             }
         } catch (IOException | RuntimeException e) {
-            Log.warnf("The permission audit log at %s cannot be read; starting it empty: %s", file, e.getMessage());
+            Log.warnf("The permission audit log at %s cannot be read; starting it empty: %s", path, e.getMessage());
             entries.clear();
         }
     }
@@ -86,19 +98,19 @@ public final class PermissionAuditLog {
             put(node, "approvedBy", entry.approvedBy());
             put(node, "requestId", entry.requestId());
         }
-        Path file = directory.resolve(FILE);
-        Path temp = file.resolveSibling(FILE + ".tmp");
+        Path path = directory.resolve(file);
+        Path temp = path.resolveSibling(file + ".tmp");
         try {
             Files.createDirectories(directory);
             Files.writeString(temp, JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root),
                     StandardCharsets.UTF_8);
             try {
-                Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException e) {
-                Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
             }
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot write the permission audit log at " + file, e);
+            throw new UncheckedIOException("Cannot write the permission audit log at " + path, e);
         }
     }
 

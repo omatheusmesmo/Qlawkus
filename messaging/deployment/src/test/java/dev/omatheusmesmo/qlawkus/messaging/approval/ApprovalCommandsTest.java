@@ -8,22 +8,31 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
+import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalService;
+import dev.omatheusmesmo.qlawkus.approval.ApprovalStatus;
 import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 
 class ApprovalCommandsTest {
 
     private static final String ID = "0123456789abcdef0123456789abcdef";
+    private static final String ID2 = "fedcba9876543210fedcba9876543210";
+    private static final String ID3 = "00112233445566778899aabbccddeeff";
+
+    private final PermissionService permissions = Mockito.mock(PermissionService.class);
 
     @Test
     void onlyTheApproveAndDenyCommandsWithAnIdAreRecognised() {
         assertTrue(ApprovalCommands.isCommand("/approve " + ID));
         assertTrue(ApprovalCommands.isCommand("  /deny " + ID + "  "));
+        assertTrue(ApprovalCommands.isCommand("/approve " + ID + " grant"));
         assertFalse(ApprovalCommands.isCommand("/approved " + ID));
         assertFalse(ApprovalCommands.isCommand("please approve " + ID));
         assertFalse(ApprovalCommands.isCommand("/verbose"));
@@ -32,7 +41,7 @@ class ApprovalCommandsTest {
     @Test
     void aSenderOutsideTheAllowlistGetsNoDecisionAtAll() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         String reply = commands.handle(message("/approve " + ID), message -> false);
 
@@ -45,7 +54,7 @@ class ApprovalCommandsTest {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
         when(approvals.approve(ID, "messaging:telegram:42"))
                 .thenReturn(new ApprovalService.Decision(true, null, "Approval accepted."));
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         String reply = commands.handle(message("/approve " + ID), message -> true);
 
@@ -59,7 +68,7 @@ class ApprovalCommandsTest {
         when(approvals.approve(ID, "messaging:telegram:42"))
                 .thenReturn(new ApprovalService.Decision(false, null,
                         "Approval request is already needs_review; nothing was run."));
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         String reply = commands.handle(message("/approve " + ID), message -> true);
 
@@ -74,7 +83,7 @@ class ApprovalCommandsTest {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
         when(approvals.deny(ID, "messaging:telegram:42"))
                 .thenReturn(new ApprovalService.Decision(true, null, "Denied."));
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         commands.handle(message("/deny " + ID), message -> true);
 
@@ -84,7 +93,7 @@ class ApprovalCommandsTest {
     @Test
     void aMalformedIdIsRejectedBeforeReachingTheService() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         String reply = commands.handle(message("/approve ../../etc"), message -> true);
 
@@ -97,13 +106,10 @@ class ApprovalCommandsTest {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
         when(approvals.approve(anyString(), anyString()))
                 .thenReturn(new ApprovalService.Decision(false, null, "Request is already denied."));
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         assertEquals("Request is already denied.", commands.handle(message("/approve " + ID), message -> true));
     }
-
-    private static final String ID2 = "fedcba9876543210fedcba9876543210";
-    private static final String ID3 = "00112233445566778899aabbccddeeff";
 
     private static ApprovalService.Decision accepted() {
         return new ApprovalService.Decision(true, null, "Approval accepted.");
@@ -113,7 +119,7 @@ class ApprovalCommandsTest {
     void severalIdsAreEachDecidedOnTheirOwnAndAnsweredWithOneLine() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
         when(approvals.approve(anyString(), anyString())).thenReturn(accepted());
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         String reply = commands.handle(message("/approve " + ID + " " + ID2 + " " + ID3), message -> true);
 
@@ -129,7 +135,7 @@ class ApprovalCommandsTest {
         when(approvals.approve(ID, "messaging:telegram:42")).thenReturn(accepted());
         when(approvals.approve(ID2, "messaging:telegram:42"))
                 .thenReturn(new ApprovalService.Decision(false, null, "Request is already denied."));
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         String reply = commands.handle(message("/approve " + ID + " " + ID2), message -> true);
 
@@ -144,7 +150,7 @@ class ApprovalCommandsTest {
                 .thenReturn(List.of(accepted(), accepted()));
         ApprovalBatches batches = new ApprovalBatches();
         batches.register(ID, List.of(ID, ID2));
-        ApprovalCommands commands = new ApprovalCommands(approvals, batches);
+        ApprovalCommands commands = new ApprovalCommands(approvals, batches, permissions);
 
         String reply = commands.handle(message("/deny batch " + ID), message -> true);
 
@@ -155,7 +161,7 @@ class ApprovalCommandsTest {
     @Test
     void aBatchTheAgentNoLongerRemembersPointsTheOwnerToTheIndividualCommands() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
-        ApprovalCommands commands = new ApprovalCommands(approvals, new ApprovalBatches());
+        ApprovalCommands commands = new ApprovalCommands(approvals, new ApprovalBatches(), permissions);
 
         String reply = commands.handle(message("/approve batch " + ID), message -> true);
 
@@ -168,7 +174,7 @@ class ApprovalCommandsTest {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
         ApprovalBatches batches = new ApprovalBatches();
         batches.register(ID, List.of(ID, ID2));
-        ApprovalCommands commands = new ApprovalCommands(approvals, batches);
+        ApprovalCommands commands = new ApprovalCommands(approvals, batches, permissions);
 
         assertEquals("Not authorized.", commands.handle(message("/approve batch " + ID), message -> false));
         verifyNoInteractions(approvals);
@@ -177,7 +183,7 @@ class ApprovalCommandsTest {
     @Test
     void aListWithOneBadIdOrTooManyIdsDecidesNothing() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
         String tooMany = ("/approve " + (ID + " ").repeat(ApprovalCommands.MAX_IDS + 1)).strip();
 
         assertTrue(commands.handle(message("/approve " + ID + " nope"), message -> true).startsWith("Usage"));
@@ -189,11 +195,88 @@ class ApprovalCommandsTest {
     void theSameIdTwiceIsDecidedOnce() {
         ApprovalService approvals = Mockito.mock(ApprovalService.class);
         when(approvals.approve(anyString(), anyString())).thenReturn(accepted());
-        ApprovalCommands commands = new ApprovalCommands(approvals);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
 
         commands.handle(message("/approve " + ID + " " + ID), message -> true);
 
         verify(approvals, Mockito.times(1)).approve(ID, "messaging:telegram:42");
+    }
+
+    @Test
+    void anApproveCommandThatGrantsApprovesTheRequestAndCreatesTheGrant() {
+        ApprovalService approvals = Mockito.mock(ApprovalService.class);
+        when(approvals.approve(ID, "messaging:telegram:42")).thenReturn(new ApprovalService.Decision(true,
+                pending(), "Approval accepted."));
+        when(permissions.grant("sendEmail", "telegram:42", PermissionService.Actor.chat("telegram", "42"), ID))
+                .thenReturn(new PermissionService.Outcome(PermissionService.Status.APPLIED,
+                        "Calls of sendEmail in this conversation run without asking until 2026-11-20T11:00:00Z.",
+                        null));
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
+
+        String reply = commands.handle(message("/approve " + ID + " grant"), message -> true);
+
+        verify(approvals).approve(ID, "messaging:telegram:42");
+        verify(permissions).grant("sendEmail", "telegram:42", PermissionService.Actor.chat("telegram", "42"), ID);
+        assertTrue(reply.startsWith("Approved request " + ID + "."), reply);
+        assertTrue(reply.contains("run without asking"), reply);
+    }
+
+    @Test
+    void aRefusedDecisionCreatesNoGrant() {
+        ApprovalService approvals = Mockito.mock(ApprovalService.class);
+        when(approvals.approve(ID, "messaging:telegram:42")).thenReturn(new ApprovalService.Decision(false, null,
+                "Approval request is already denied; nothing was run."));
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
+
+        String reply = commands.handle(message("/approve " + ID + " grant"), message -> true);
+
+        verifyNoInteractions(permissions);
+        assertEquals("Approval request is already denied; nothing was run.", reply);
+    }
+
+    @Test
+    void aGrantTheServiceRefusesIsReportedAfterTheApproval() {
+        ApprovalService approvals = Mockito.mock(ApprovalService.class);
+        when(approvals.approve(ID, "messaging:telegram:42")).thenReturn(new ApprovalService.Decision(true,
+                pending(), "Approval accepted."));
+        when(permissions.grant("sendEmail", "telegram:42", PermissionService.Actor.chat("telegram", "42"), ID))
+                .thenReturn(new PermissionService.Outcome(PermissionService.Status.REJECTED,
+                        "temporary grants are off (qlawkus.approval.grant-duration is 0)", null));
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
+
+        String reply = commands.handle(message("/approve " + ID + " grant"), message -> true);
+
+        assertTrue(reply.startsWith("Approved request " + ID + "."), reply);
+        assertTrue(reply.contains("temporary grants are off"), reply);
+    }
+
+    @Test
+    void onlyAnApproveCommandForOneRequestCanGrant() {
+        ApprovalService approvals = Mockito.mock(ApprovalService.class);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
+
+        assertTrue(commands.handle(message("/deny " + ID + " grant"), message -> true).startsWith("Usage"));
+        assertTrue(commands.handle(message("/approve batch " + ID + " grant"), message -> true).startsWith("Usage"));
+        assertTrue(commands.handle(message("/approve " + ID + " " + ID2 + " grant"), message -> true)
+                .startsWith("Usage"));
+        assertTrue(commands.handle(message("/approve " + ID + " grant extra"), message -> true).startsWith("Usage"));
+        assertTrue(commands.handle(message("/approve nope grant"), message -> true).startsWith("Usage"));
+        verifyNoInteractions(approvals, permissions);
+    }
+
+    @Test
+    void aGrantCommandFromASenderOutsideTheAllowlistDecidesNothing() {
+        ApprovalService approvals = Mockito.mock(ApprovalService.class);
+        ApprovalCommands commands = new ApprovalCommands(approvals, permissions);
+
+        assertEquals("Not authorized.", commands.handle(message("/approve " + ID + " grant"), message -> false));
+        verifyNoInteractions(approvals, permissions);
+    }
+
+    private static ApprovalRequest pending() {
+        Instant now = Instant.parse("2026-11-20T10:00:00Z");
+        return new ApprovalRequest(ID, "sendEmail", "{}", "hash", "sendEmail {}", "telegram:42", "telegram", "42",
+                ApprovalStatus.PENDING, now, now.plusSeconds(60), null, null, null);
     }
 
     private static MessagingMessage message(String text) {

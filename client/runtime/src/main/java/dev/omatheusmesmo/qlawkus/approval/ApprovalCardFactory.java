@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.approval;
 
+import java.time.Duration;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
@@ -35,9 +36,9 @@ final class ApprovalCardFactory {
     }
 
     MessageCard prompt(ApprovalRequest request, Optional<UnattendedHolds.Hold> hold, boolean matrixAsks,
-            String language) {
+            String language, Optional<Duration> grantFor) {
         return ApprovalCards.prompt(request, effectOf(request, language).map(this::sanitised),
-                context(request, hold, matrixAsks, ApprovalMessages.of(language)), language);
+                context(request, hold, matrixAsks, ApprovalMessages.of(language)), language, grantFor);
     }
 
     private Optional<ApprovalEffect> effectOf(ApprovalRequest request, String language) {

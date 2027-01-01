@@ -43,6 +43,7 @@ class PermissionsConsoleTest {
     @AfterEach
     void leaveTheConfiguredPolicy() {
         permissions.reset(OWNER, NO_ORIGIN);
+        permissions.endConversation("console-test");
     }
 
     @Test
@@ -100,6 +101,24 @@ class PermissionsConsoleTest {
                 .body("hosts.source", everyItem(equalTo("configuration")));
         admin().when().get("/api/admin/command-hosts/audit").then().statusCode(200)
                 .body("[0].target", equalTo("host *.example.com:8443")).body("[0].after", equalTo("refused"));
+    }
+
+    @Test
+    void thePageListsATemporaryGrantAndTheOwnerRevokesIt() {
+        permissions.grant("listEvents", "console-test", OWNER, "0123456789abcdef0123456789abcdef");
+        String id = permissions.grants().getFirst().id();
+
+        ConsoleAuth.session()
+                .when().get("/console/permissions/live")
+                .then().statusCode(200)
+                .body(containsString("Temporary grants"))
+                .body(containsString("hx-delete=\"/api/admin/permissions/grants/" + id + "\""))
+                .body(containsString("listEvents"));
+
+        admin().when().delete("/api/admin/permissions/grants/" + id).then().statusCode(204);
+
+        assertTrue(permissions.grants().isEmpty());
+        admin().when().delete("/api/admin/permissions/grants/" + id).then().statusCode(404);
     }
 
     private static RequestSpecification admin() {

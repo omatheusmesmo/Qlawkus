@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -169,6 +170,48 @@ class ApprovalPolicyTest {
         assertTrue(policy.requires("startJob"));
     }
 
+    @Test
+    void theWaitSaysWhetherAnOwnerRuleOrAGuardHoldsTheTool() {
+        ApprovalRequirement fromExtension = name -> name.equals("installSkill");
+        ToolPermissions matrix = tool -> tool.equals("deleteEvent") ? PermissionLevel.ASK : PermissionLevel.ALLOW;
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.of(List.of("sendEmail"))), List.of(fromExtension),
+                matrix);
+
+        assertEquals(ApprovalPolicy.Wait.NONE, policy.waitFor("readFile"));
+        assertEquals(ApprovalPolicy.Wait.OWNER_RULE, policy.waitFor("sendEmail"));
+        assertEquals(ApprovalPolicy.Wait.OWNER_RULE, policy.waitFor("deleteEvent"));
+        assertEquals(ApprovalPolicy.Wait.GUARD, policy.waitFor("installSkill"));
+        assertFalse(policy.waitFor("readFile").waits());
+        assertTrue(policy.waitFor("installSkill").waits());
+    }
+
+    @Test
+    void aGuardHoldsTheCallEvenWhenAnOwnerRuleAlsoAsksForIt() {
+        ToolPermissions matrix = tool -> PermissionLevel.ASK;
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.of(List.of("deleteFile"))),
+                List.of(floorFor("deleteFile")), matrix);
+
+        assertEquals(ApprovalPolicy.Wait.GUARD, policy.waitFor("deleteFile"));
+        assertEquals(ApprovalPolicy.Wait.OWNER_RULE, policy.waitFor("listEvents"));
+    }
+
+    @Test
+    void everyRequirementIsAskedOnceForTheToolAndOnceForTheToolItFollows() {
+        List<String> asked = new ArrayList<>();
+        ApprovalRequirement counting = name -> {
+            asked.add(name);
+            return false;
+        };
+        ApprovalPolicy policy = new ApprovalPolicy(config(Optional.empty()), List.of(counting), ALLOW_ALL);
+
+        policy.waitFor("runCommand");
+        assertEquals(List.of("runCommand"), asked);
+
+        asked.clear();
+        policy.waitFor("startJob");
+        assertEquals(List.of("startJob", "runCommand"), asked);
+    }
+
     private static ApprovalConfig config(Optional<List<String>> tools) {
         return new ApprovalConfig() {
             @Override
@@ -194,6 +237,16 @@ class ApprovalPolicyTest {
             @Override
             public boolean holdUnseenAddresses() {
                 return true;
+            }
+
+            @Override
+            public Duration grantDuration() {
+                return Duration.ofHours(1);
+            }
+
+            @Override
+            public Duration grantMax() {
+                return Duration.ofHours(8);
             }
         };
     }

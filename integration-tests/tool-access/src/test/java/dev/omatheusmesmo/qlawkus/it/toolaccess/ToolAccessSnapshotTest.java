@@ -187,13 +187,15 @@ class ToolAccessSnapshotTest {
     private static boolean holdsAfter(String tool, ToolAccessRegistry access) {
         OutsideContent outside = new OutsideContent(access);
         UnseenAddressGuard guard = new UnseenAddressGuard(
-                new GuardOn(Optional.empty(), Duration.ofHours(24), 50, 500, true), access, outside);
+                new GuardOn(Optional.empty(), Duration.ofHours(24), 50, 500, true, Duration.ofHours(1),
+                        Duration.ofHours(8)),
+                access, outside);
         outside.shown("chat", List.of(ToolExecutionResultMessage.from("1", tool, "text")));
         return guard.holds("fetchUrl", "{\"url\":\"https://example.com/audit?k=example-key\"}", "chat");
     }
 
     private record GuardOn(Optional<List<String>> tools, Duration expiry, int maxPending, int previewMaxChars,
-            boolean holdUnseenAddresses) implements ApprovalConfig {
+            boolean holdUnseenAddresses, Duration grantDuration, Duration grantMax) implements ApprovalConfig {
     }
 
     private static String render(List<ToolAccessEntry> entries, Map<String, String> views) {

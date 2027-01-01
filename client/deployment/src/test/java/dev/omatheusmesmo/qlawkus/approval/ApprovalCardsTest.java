@@ -3,10 +3,14 @@ package dev.omatheusmesmo.qlawkus.approval;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import dev.omatheusmesmo.qlawkus.card.CardAction;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.CardTone;
@@ -50,6 +54,41 @@ class ApprovalCardsTest {
     void theButtonPayloadsAreTheSameAsTheCallbackProtocolWithoutChangingTheirShape() {
         assertEquals("qa:approve:" + ID, ApprovalCards.approvePayload(ID));
         assertEquals("qa:deny:" + ID, ApprovalCards.denyPayload(ID));
+    }
+
+    @Test
+    void aGrantablePromptOffersAThirdActionThatApprovesTheCallAndGrantsItsTool() {
+        MessageCard card = ApprovalCards.prompt(request("sendEmail", "send mail to a@b.c"), Optional.empty(), "",
+                null, Optional.of(Duration.ofHours(1)));
+
+        assertEquals(3, card.actions().size());
+        CardAction grant = card.actions().get(2);
+        assertEquals("Allow for 1 h", grant.label());
+        assertEquals("qa:grant:" + ID, grant.payload());
+        assertEquals("/approve " + ID + " grant", grant.command());
+        assertEquals(CardTone.NEUTRAL, grant.tone());
+    }
+
+    @Test
+    void aPortugueseGrantablePromptNamesTheGrantInPortugueseAndKeepsItsCommand() {
+        MessageCard card = ApprovalCards.prompt(request("sendEmail", "send mail to a@b.c"), Optional.empty(), "",
+                "pt-BR", Optional.of(Duration.ofMinutes(90)));
+
+        assertEquals("Permitir por 90 min", card.actions().get(2).label());
+        assertEquals("/approve " + ID + " grant", card.actions().get(2).command());
+    }
+
+    @Test
+    void aPromptThatCannotBeGrantedKeepsTwoActions() {
+        MessageCard card = ApprovalCards.prompt(request("sendEmail", "send mail to a@b.c"), Optional.empty(), "",
+                null, Optional.empty());
+
+        assertEquals(2, card.actions().size());
+    }
+
+    @Test
+    void theGrantPayloadFitsTelegramsSixtyFourByteLimit() {
+        assertTrue(ApprovalCards.grantPayload(ID).getBytes(StandardCharsets.UTF_8).length <= 64);
     }
 
     @Test

@@ -28,6 +28,7 @@ import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalBatches;
 import dev.omatheusmesmo.qlawkus.messaging.approval.ApprovalCommands;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 
 class ApprovalBatchDecisionTest {
 
@@ -42,7 +43,7 @@ class ApprovalBatchDecisionTest {
                 text -> text, Runnable::run, new AgentDeliveryContext(), AgentMeters.disabled(), Clock.systemUTC(),
                 List.of(), tool -> PermissionLevel.ASK);
         var batches = new ApprovalBatches();
-        var commands = new ApprovalCommands(service, batches);
+        var commands = new ApprovalCommands(service, batches, mock(PermissionService.class));
         Instant now = Instant.now();
         for (int start : List.of(1, 9)) {
             List<String> ids = IntStream.range(start, start + 8).mapToObj(i -> "%032x".formatted(i)).toList();

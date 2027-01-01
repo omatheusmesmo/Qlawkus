@@ -129,6 +129,35 @@
     </ul>
 </section>
 
+<section class="panel" aria-labelledby="permission-grants-title">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">For a while</p>
+            <h2 id="permission-grants-title">Temporary grants</h2>
+        </div>
+        <span class="pill">{grants.size} in force</span>
+    </div>
+    <p class="muted">A grant lets later calls of one tool in one conversation run without asking until it expires. It never lifts deny, and it never lifts a call held after reading content from outside or by an extension. It ends with the conversation and at the next restart.</p>
+    <ul class="host-list">
+        {#for grant in grants}
+        <li class="host-item">
+            <div class="host-name">
+                <span class="mono">{grant.tool}</span>
+                <span class="muted host-source">in {grant.conversation} &middot; until {grant.expiresAt}</span>
+            </div>
+            <form hx-delete="/api/admin/permissions/grants/{grant.id}" hx-target="#permission-result" hx-swap="none"
+                  data-confirm-action="Revoke the grant" data-confirm-target="{grant.tool}"
+                  data-confirm="Later calls of this tool in this conversation ask again." data-refresh-target="#permissions-live">
+                <button class="btn btn-secondary btn-sm" type="submit" aria-label="Revoke the grant for {grant.tool}"
+                        data-ok="The tool asks again.">Revoke</button>
+            </form>
+        </li>
+        {#else}
+        <li class="host-item muted">No temporary grant is in force.</li>
+        {/for}
+    </ul>
+</section>
+
 <section class="panel" id="hosts" aria-labelledby="permission-hosts-title">
     <div class="section-heading">
         <div>

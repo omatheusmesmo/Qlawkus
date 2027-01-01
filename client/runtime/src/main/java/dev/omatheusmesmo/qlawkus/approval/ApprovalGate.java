@@ -15,6 +15,16 @@ public interface ApprovalGate {
             AgentDeliveryContext.Snapshot origin);
 
     /**
+     * {@link #requestApproval(String, String, String, AgentDeliveryContext.Snapshot)} for a call whose card may
+     * offer the action that approves it and grants its tool for a while: a call that waits only for a rule the
+     * owner set. A gate that does not know about grants keeps its four-argument form.
+     */
+    default String requestApproval(String toolName, String rawArguments, String memoryId,
+            AgentDeliveryContext.Snapshot origin, boolean grantable) {
+        return requestApproval(toolName, rawArguments, memoryId, origin);
+    }
+
+    /**
      * Records an {@link OwnerAction} as pending and tells the owner how to decide it. Used by the owner's
      * own frontends, never by a tool call. Empty when the queue is full. The same action with the same
      * arguments from the same chat is one request while it waits.

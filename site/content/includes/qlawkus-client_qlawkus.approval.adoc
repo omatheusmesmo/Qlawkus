@@ -112,6 +112,48 @@ endif::add-copy-button-to-env-var[]
 |boolean
 |`+++true+++`
 
+a| [[qlawkus-client_qlawkus-approval-grant-duration]] [.property-path]##link:#qlawkus-client_qlawkus-approval-grant-duration[`+++qlawkus.approval.grant-duration+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.approval.grant-duration+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+How long a grant made from an approval card lets later calls of that tool in that conversation run without asking. `0` takes the action off every card and refuses a grant.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_APPROVAL_GRANT_DURATION+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_APPROVAL_GRANT_DURATION+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-approval[icon:question-circle[title=More information about the Duration format]]
+|`+++1H+++`
+
+a| [[qlawkus-client_qlawkus-approval-grant-max]] [.property-path]##link:#qlawkus-client_qlawkus-approval-grant-max[`+++qlawkus.approval.grant-max+++`]##
+ifdef::add-copy-button-to-config-props[]
+config_property_copy_button:+++qlawkus.approval.grant-max+++[]
+endif::add-copy-button-to-config-props[]
+
+
+[.description]
+--
+The longest a grant may last. A longer `qlawkus.approval.grant-duration` is cut to this.
+
+
+ifdef::add-copy-button-to-env-var[]
+Environment variable: env_var_with_copy_button:+++QLAWKUS_APPROVAL_GRANT_MAX+++[]
+endif::add-copy-button-to-env-var[]
+ifndef::add-copy-button-to-env-var[]
+Environment variable: `+++QLAWKUS_APPROVAL_GRANT_MAX+++`
+endif::add-copy-button-to-env-var[]
+--
+|link:https://docs.oracle.com/en/java/javase/17/docs/api/java.base/java/time/Duration.html[Duration] link:#duration-note-anchor-qlawkus-client_qlawkus-approval[icon:question-circle[title=More information about the Duration format]]
+|`+++8H+++`
+
 |===
 
 ifndef::no-duration-note[]

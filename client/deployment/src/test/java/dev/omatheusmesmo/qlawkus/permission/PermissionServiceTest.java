@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -71,8 +72,13 @@ class PermissionServiceTest {
     private void build(PermissionState configured) {
         PermissionStateFile file = new PermissionStateFile(root.resolve("permissions"));
         policy = new PermissionPolicy(configured, List.of(), REGISTRY, file);
-        service = new PermissionService(policy, file, new PermissionAuditLog(root.resolve("permissions"), 5), gate,
-                tool -> Optional.empty(), Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC));
+        Clock clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC);
+        service = new PermissionService(policy, file, grants(clock), gate, tool -> Optional.empty(), clock);
+    }
+
+    private TemporaryGrants grants(Clock clock) {
+        return new TemporaryGrants(new PermissionAuditLog(root.resolve("permissions"), 5), clock, Duration.ofHours(1),
+                policy, conversation -> true);
     }
 
     private PermissionLevel levelOf(String tool) {
@@ -334,8 +340,8 @@ class PermissionServiceTest {
     @Test
     void explainNamesTheCellThatDecidedAndTheApprovalListThatAddsAsk() {
         service.set("calendar", "delete", "deny", ADMIN, ORIGIN);
-        PermissionService withLegacy = new PermissionService(policy, new PermissionStateFile(root.resolve("permissions")),
-                new PermissionAuditLog(root.resolve("permissions"), 5), gate,
+        PermissionService withLegacy = new PermissionService(policy,
+                new PermissionStateFile(root.resolve("permissions")), grants(Clock.systemUTC()), gate,
                 tool -> tool.equals("sendEmail") ? Optional.of("listed in qlawkus.approval.tools") : Optional.empty(),
                 Clock.systemUTC());
 
@@ -442,8 +448,9 @@ class PermissionServiceTest {
                 List.<DynamicToolAccessProvider> of(tool -> "mcp_docs_search".equals(tool) ? live.get() : Optional.empty()),
                 file);
         PermissionService dynamicService = new PermissionService(dynamicPolicy, file,
-                new PermissionAuditLog(root.resolve("dynamic-permissions"), 5), gate,
-                tool -> Optional.empty(), Clock.systemUTC());
+                new TemporaryGrants(new PermissionAuditLog(root.resolve("dynamic-permissions"), 5), Clock.systemUTC(),
+                        Duration.ofHours(1), dynamicPolicy, conversation -> true),
+                gate, tool -> Optional.empty(), Clock.systemUTC());
 
         PermissionService.Explanation readExplain = dynamicService.explain("mcp_docs_search");
         assertEquals(AccessClass.READ, readExplain.accessClass());

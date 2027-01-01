@@ -48,6 +48,9 @@
             <div class="row-actions approval-actions">
                 <button class="btn btn-primary btn-sm" hx-post="/api/admin/approvals/{r.id}/approve" data-confirm-action="Approve and run" data-confirm-target="{r.toolName}" data-confirm="The stored call runs once now, with the arguments shown in the preview." hx-target="#approval-result" hx-swap="innerHTML" data-ok="Approved. The agent resumes in its chat.">Approve</button>
                 <button class="btn btn-danger btn-sm" hx-post="/api/admin/approvals/{r.id}/deny" hx-target="#approval-result" hx-swap="innerHTML" data-ok="Denied. The action will not run.">Deny</button>
+                {#if r.grantLabel}
+                <button class="btn btn-secondary btn-sm" hx-post="/api/admin/approvals/{r.id}/approve?grant=true" data-confirm-action="{r.grantLabel}" data-confirm-target="{r.toolName}" data-confirm="The stored call runs once now, and later calls of this tool in this conversation run without asking until the grant expires. A call a guard holds still asks." hx-target="#approval-result" hx-swap="innerHTML" data-ok="Approved and granted for a while. The agent resumes in its chat.">{r.grantLabel}</button>
+                {/if}
             </div>
         </li>
     {#else}

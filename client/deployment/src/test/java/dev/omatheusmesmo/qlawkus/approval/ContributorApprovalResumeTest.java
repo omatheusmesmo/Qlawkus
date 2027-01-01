@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -42,6 +43,7 @@ import dev.omatheusmesmo.qlawkus.permission.PermissionPolicy;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.permission.PermissionState;
 import dev.omatheusmesmo.qlawkus.permission.PermissionStateFile;
+import dev.omatheusmesmo.qlawkus.permission.TemporaryGrants;
 import dev.omatheusmesmo.qlawkus.tool.GuardedToolExecutors;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolContributor;
 import dev.omatheusmesmo.qlawkus.tool.QlawToolProvider;
@@ -117,9 +119,11 @@ class ContributorApprovalResumeTest {
         provider = new QlawToolProvider(emptyInstance(), singleInstance(contributor), null, null, permissions, delivery,
                 null, null, executors());
         service = newService();
+        Clock clock = Clock.fixed(START, ZoneOffset.UTC);
         permissionService = new PermissionService(permissions, permissionFile,
-                new PermissionAuditLog(root.resolve("permissions"), 50), service, approvalPolicy,
-                Clock.fixed(START, ZoneOffset.UTC));
+                new TemporaryGrants(new PermissionAuditLog(root.resolve("permissions"), 50), clock,
+                        Duration.ofHours(1), permissions, conversation -> true),
+                service, approvalPolicy, clock);
         permissionService.setTool(TOOL, "ask", PermissionService.Actor.admin("admin"), ORIGIN);
     }
 
@@ -136,10 +140,12 @@ class ContributorApprovalResumeTest {
         StreamedToolContext streamed = mock(StreamedToolContext.class);
         when(streamed.enter(any())).thenReturn(StreamedToolContext.Entered.NONE);
         ApprovalGate gate = mock(ApprovalGate.class);
-        when(gate.requestApproval(any(), any(), any(), any())).thenAnswer(call -> service.requestApproval(
-                call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3)));
-        return new GuardedToolExecutors(AgentMeters.disabled(), streamed, null, null, null, gate, approvalPolicy, null,
-                delivery, null, null, emptyInstance(), CanaryAlarm.off(), mock(ToolSuccesses.class));
+        when(gate.requestApproval(any(), any(), any(), any(), anyBoolean())).thenAnswer(call -> service
+                .requestApproval(call.getArgument(0), call.getArgument(1), call.getArgument(2), call.getArgument(3),
+                        call.getArgument(4)));
+        return new GuardedToolExecutors(AgentMeters.disabled(), streamed, null, null, null, gate, approvalPolicy,
+                (tool, conversation) -> false, null, delivery, null, null, emptyInstance(), CanaryAlarm.off(),
+                mock(ToolSuccesses.class));
     }
 
     private ToolExecutor catalogExecutor() {
@@ -359,6 +365,16 @@ class ContributorApprovalResumeTest {
         @Override
         public boolean holdUnseenAddresses() {
             return true;
+        }
+
+        @Override
+        public Duration grantDuration() {
+            return Duration.ofHours(1);
+        }
+
+        @Override
+        public Duration grantMax() {
+            return Duration.ofHours(8);
         }
     }
 }

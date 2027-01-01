@@ -11,8 +11,9 @@ import dev.omatheusmesmo.qlawkus.messaging.MessagingMessage;
  * owner would have typed. A press is never a decision by itself: it is turned into
  * {@code /approve <id>} or {@code /deny <id>} for the pressing user and handed to the orchestrator, so
  * the allowlist, the owner attribution and the model-free handling are exactly those of the typed
- * commands. A batch button becomes {@code /approve batch <id>} or {@code /deny batch <id>}, which
- * {@link ApprovalCommands} expands into one decision per request. Anything that is not a well-formed payload for a real request
+ * command. A batch button becomes {@code /approve batch <id>} or {@code /deny batch <id>}, which
+ * {@link ApprovalCommands} expands into one decision per request, and the grant button becomes
+ * {@code /approve <id> grant}. Anything that is not a well-formed payload for a real request
  * id is ignored.
  */
 public final class ApprovalCallbacks {
@@ -21,6 +22,7 @@ public final class ApprovalCallbacks {
     private static final String APPROVE = ApprovalCards.APPROVE;
     private static final String DENY = ApprovalCards.DENY;
     static final String BATCH = "batch";
+    static final String GRANT = "grant";
 
     private ApprovalCallbacks() {
     }
@@ -33,6 +35,11 @@ public final class ApprovalCallbacks {
     /** The payload of the Deny button. */
     public static String deny(String requestId) {
         return ApprovalCards.denyPayload(requestId);
+    }
+
+    /** The payload of the button that approves the call and grants its tool for a while. */
+    public static String grant(String requestId) {
+        return ApprovalCards.grantPayload(requestId);
     }
 
     /**
@@ -52,6 +59,10 @@ public final class ApprovalCallbacks {
         }
         if (ApprovalCards.DENY_ALL.equals(parts[1])) {
             return Optional.of(MessagingMessage.text(providerId, chatId, userId, "/" + DENY + " " + BATCH + " " + parts[2]));
+        }
+        if (GRANT.equals(parts[1])) {
+            return Optional.of(MessagingMessage.text(providerId, chatId, userId,
+                    "/" + APPROVE + " " + parts[2] + " " + GRANT));
         }
         if (!APPROVE.equals(parts[1]) && !DENY.equals(parts[1])) {
             return Optional.empty();

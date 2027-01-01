@@ -20,6 +20,7 @@ import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ledger.TaskLedgers;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle.ClearOutcome;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
+import dev.omatheusmesmo.qlawkus.permission.PermissionService;
 import dev.omatheusmesmo.qlawkus.session.Lifetime;
 import dev.omatheusmesmo.qlawkus.session.SessionLifecycle;
 import dev.omatheusmesmo.qlawkus.session.SessionMailbox;
@@ -41,8 +42,8 @@ class ConversationLifecycleTest {
         when(settings.mainLifetime()).thenReturn(Lifetime.EPHEMERAL);
         lifecycle = new ConversationLifecycle(store,
                 new SessionLifecycle(config, store, mock(SessionStore.class), (previous, history) -> "unused",
-                        ledgers),
-                ledgers, new SessionMailbox(mock(SessionStore.class)));
+                        ledgers, mock(PermissionService.class)),
+                ledgers, new SessionMailbox(mock(SessionStore.class)), mock(PermissionService.class));
     }
 
     private void lastActivityAgo(String memoryId, Duration ago) {

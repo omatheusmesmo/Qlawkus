@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
+import dev.omatheusmesmo.qlawkus.permission.TemporaryGrants;
 import dev.omatheusmesmo.qlawkus.tool.QlawTool;
 import io.quarkus.test.junit.QuarkusTest;
 import io.restassured.specification.RequestSpecification;
@@ -76,6 +77,11 @@ class AutonomySourcesTest {
     @Test
     void noToolCanChangeThePause() {
         assertEquals(Set.of(), dependantsOf(AutonomyPause.class, type -> type.isAnnotationPresent(QlawTool.class)));
+    }
+
+    @Test
+    void noToolCanCreateOrEndAGrant() {
+        assertEquals(Set.of(), dependantsOf(TemporaryGrants.class, type -> type.isAnnotationPresent(QlawTool.class)));
     }
 
     private Set<String> dependantsOf(Class<?> dependency, Predicate<Class<?>> filter) {
