@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -65,7 +66,8 @@ public class SkillLimit {
         if (reached && !told) {
             chats.mostRecent().ifPresent(chat -> {
                 told = true;
-                notices.accept(new MessageCardReadyEvent(chat.providerId(), chat.chatId(), notice(), this::remember));
+                notices.accept(new MessageCardReadyEvent(MessageOrigin.SYSTEM_NOTICE, chat.providerId(), chat.chatId(),
+                        notice(), this::remember));
             });
         } else if (!reached && told) {
             told = false;

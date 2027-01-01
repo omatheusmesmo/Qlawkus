@@ -117,6 +117,8 @@ Every page the sidebar can show has a section here, in sidebar order, with a scr
 [#_pause_of_autonomous_work]
 *Autonomous work* is the switch for everything the agent starts by itself. *Pause* stops it at once, and *Resume* lets it run again. While it is paused, the panel says since when and what did not start, and every page of the console shows a banner with the same *Resume* button. It is the same switch as the `/pause` message, see xref:scheduler.adoc#pause[Pause all autonomous work] for what it holds and what goes on.
 
+While messages wait for the xref:messaging.adoc#proactive[quiet hours to end or for the message limit], the same panel says how many there are, where they come from and when the next one goes. *Discard* deletes them without sending them.
+
 [#_first_tasks]
 A new agent also shows *First tasks*: a few things to ask, such as setting a reminder or searching the web. Picking one opens the chat with the message written, and nothing is sent until you send it. The same list is in the empty chat.
 

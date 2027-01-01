@@ -17,6 +17,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -25,6 +26,8 @@ import dev.omatheusmesmo.qlawkus.card.OwnedText;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryReport;
 import dev.omatheusmesmo.qlawkus.messaging.NotificationService.DeliveryStatus;
 import dev.omatheusmesmo.qlawkus.messaging.card.CompositeCardDeliveryTarget;
+import dev.omatheusmesmo.qlawkus.messaging.outbox.Outboxes;
+import dev.omatheusmesmo.qlawkus.messaging.outbox.ProactiveDelivery;
 import dev.omatheusmesmo.qlawkus.task.ScheduledTaskFailedEvent;
 import dev.omatheusmesmo.qlawkus.task.TaskAudit;
 import dev.omatheusmesmo.qlawkus.task.TaskDestination;
@@ -43,7 +46,8 @@ class WorkflowResultDeliveryListenerCardTest {
         CompositeCardDeliveryTarget deliveryTarget = mock(CompositeCardDeliveryTarget.class);
         when(deliveryTarget.targetChatId(anyString(), anyString(), any()))
                 .thenAnswer(invocation -> invocation.getArgument(1));
-        listener = new WorkflowResultDeliveryListener(notifications, mock(TaskAudit.class), deliveryTarget);
+        listener = new WorkflowResultDeliveryListener(
+                Outboxes.open(new ProactiveDelivery(notifications, mock(TaskAudit.class), deliveryTarget)));
         when(notifications.sendCardTracked(anyString(), anyString(), any(), any()))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.SENT, 1, 1, null, null)));
     }
@@ -53,7 +57,7 @@ class WorkflowResultDeliveryListenerCardTest {
         MessageCard crew = MessageCard.builder(CardKind.CREW, CardState.FAILED, "Crew interrupted").build();
 
         Runnable delivered = mock(Runnable.class);
-        listener.onCardReady(new MessageCardReadyEvent("discord", "42", crew, delivered));
+        listener.onCardReady(new MessageCardReadyEvent(MessageOrigin.CREW, "discord", "42", crew, delivered));
 
         var calls = inOrder(notifications, delivered);
         calls.verify(notifications).awaitReady("discord");
@@ -68,7 +72,7 @@ class WorkflowResultDeliveryListenerCardTest {
         when(notifications.sendCardTracked("discord", "42", crew, null))
                 .thenReturn(Uni.createFrom().item(new DeliveryReport(DeliveryStatus.FAILED, 0, 1, null, null)));
 
-        listener.onCardReady(new MessageCardReadyEvent("discord", "42", crew, delivered));
+        listener.onCardReady(new MessageCardReadyEvent(MessageOrigin.CREW, "discord", "42", crew, delivered));
 
         verifyNoInteractions(delivered);
     }
@@ -79,7 +83,7 @@ class WorkflowResultDeliveryListenerCardTest {
                 .line(new OwnedText("release check"))
                 .build();
 
-        listener.onCardReady(new MessageCardReadyEvent("telegram", "42", crew));
+        listener.onCardReady(new MessageCardReadyEvent(MessageOrigin.CREW, "telegram", "42", crew));
 
         verify(notifications).sendCardTracked("telegram", "42", crew, null);
     }

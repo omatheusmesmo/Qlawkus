@@ -1,10 +1,16 @@
 package dev.omatheusmesmo.qlawkus.card;
 
-/** Asks messaging to deliver a system card. Only a successful send acknowledges delivery to the sender. */
-public record MessageCardReadyEvent(String providerId, String chatId, MessageCard card, Runnable onDelivered) {
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 
-    public MessageCardReadyEvent(String providerId, String chatId, MessageCard card) {
-        this(providerId, chatId, card, () -> {
+/**
+ * Asks messaging to deliver a system card. {@code origin} decides whether it may wait. {@code onDelivered} runs once the
+ * card was sent, or once it is saved to be sent later; a failed send runs nothing.
+ */
+public record MessageCardReadyEvent(MessageOrigin origin, String providerId, String chatId, MessageCard card,
+        Runnable onDelivered) {
+
+    public MessageCardReadyEvent(MessageOrigin origin, String providerId, String chatId, MessageCard card) {
+        this(origin, providerId, chatId, card, () -> {
         });
     }
 }

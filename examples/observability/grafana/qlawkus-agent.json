@@ -1521,6 +1521,48 @@
       ]
     },
     {
+      "type": "timeseries",
+      "title": "Messages that had to wait",
+      "description": "Messages the agent sends by itself that waited for the quiet hours or for the limit of their chat, by origin and by what became of them: held, released, dropped or discarded.",
+      "id": 68,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 122
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum by (origin, outcome) (qlawkus_messaging_held_total)",
+          "legendFormat": "{{outcome}} {{origin}}",
+          "refId": "A"
+        }
+      ]
+    },
+    {
       "type": "row",
       "title": "Approvals",
       "id": 36,
@@ -1529,7 +1571,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 122
+        "y": 130
       },
       "panels": []
     },
@@ -1546,7 +1588,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 123
+        "y": 131
       },
       "fieldConfig": {
         "defaults": {
@@ -1588,7 +1630,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 123
+        "y": 131
       },
       "fieldConfig": {
         "defaults": {
@@ -1630,7 +1672,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 131
+        "y": 139
       },
       "fieldConfig": {
         "defaults": {
@@ -1672,7 +1714,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 131
+        "y": 139
       },
       "fieldConfig": {
         "defaults": {
@@ -1714,7 +1756,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 139
+        "y": 147
       },
       "fieldConfig": {
         "defaults": {
@@ -1756,7 +1798,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 139
+        "y": 147
       },
       "fieldConfig": {
         "defaults": {
@@ -1794,7 +1836,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 147
+        "y": 155
       },
       "panels": []
     },
@@ -1811,7 +1853,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 148
+        "y": 156
       },
       "fieldConfig": {
         "defaults": {
@@ -1853,7 +1895,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 148
+        "y": 156
       },
       "fieldConfig": {
         "defaults": {
@@ -1895,7 +1937,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 156
+        "y": 164
       },
       "fieldConfig": {
         "defaults": {
@@ -1946,7 +1988,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 156
+        "y": 164
       },
       "fieldConfig": {
         "defaults": {
@@ -1997,7 +2039,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 164
+        "y": 172
       },
       "fieldConfig": {
         "defaults": {
@@ -2048,7 +2090,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 164
+        "y": 172
       },
       "fieldConfig": {
         "defaults": {
@@ -2090,7 +2132,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 172
+        "y": 180
       },
       "fieldConfig": {
         "defaults": {
@@ -2132,7 +2174,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 172
+        "y": 180
       },
       "fieldConfig": {
         "defaults": {
@@ -2174,7 +2216,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 180
+        "y": 188
       },
       "fieldConfig": {
         "defaults": {
@@ -2225,7 +2267,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 180
+        "y": 188
       },
       "fieldConfig": {
         "defaults": {
@@ -2272,7 +2314,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 188
+        "y": 196
       },
       "panels": []
     },
@@ -2289,7 +2331,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 189
+        "y": 197
       },
       "fieldConfig": {
         "defaults": {
@@ -2331,7 +2373,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 189
+        "y": 197
       },
       "fieldConfig": {
         "defaults": {
@@ -2373,7 +2415,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 197
+        "y": 205
       },
       "fieldConfig": {
         "defaults": {
@@ -2424,7 +2466,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 197
+        "y": 205
       },
       "fieldConfig": {
         "defaults": {
@@ -2466,7 +2508,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 205
+        "y": 213
       },
       "fieldConfig": {
         "defaults": {
@@ -2508,7 +2550,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 205
+        "y": 213
       },
       "fieldConfig": {
         "defaults": {
@@ -2550,7 +2592,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 213
+        "y": 221
       },
       "fieldConfig": {
         "defaults": {
@@ -2592,7 +2634,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 213
+        "y": 221
       },
       "fieldConfig": {
         "defaults": {
@@ -2634,7 +2676,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 221
+        "y": 229
       },
       "fieldConfig": {
         "defaults": {
@@ -2676,7 +2718,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 221
+        "y": 229
       },
       "fieldConfig": {
         "defaults": {

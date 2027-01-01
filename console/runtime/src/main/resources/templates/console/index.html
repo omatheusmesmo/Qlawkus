@@ -41,6 +41,13 @@
                 data-refresh-on-success>Pause</button>
         {/if}
     </div>
+    {#if inject:consoleAutonomy.heldMessages > 0}
+    <div class="panel-body autonomy-row" id="held-messages">
+        <p><span class="pill pill-warn">{inject:consoleAutonomy.heldMessages} held</span> Messages that wait to be sent: <span class="mono">{inject:consoleAutonomy.heldOrigins}</span>.{#if inject:consoleAutonomy.nextMessage} Next one: {#include console/time t=inject:consoleAutonomy.nextMessage /}{/if}</p>
+        <button class="btn btn-secondary" type="button" hx-delete="/api/admin/messaging/held" hx-swap="none"
+                hx-confirm="Discard the held messages? They are not sent." data-refresh-on-success>Discard</button>
+    </div>
+    {/if}
 </section>
 {#if thought && !needsSetup}
 <section class="panel" aria-labelledby="ov-thought-title">

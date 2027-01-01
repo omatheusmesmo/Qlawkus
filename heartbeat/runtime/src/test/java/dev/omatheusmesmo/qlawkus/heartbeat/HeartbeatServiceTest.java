@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.heartbeat.HeartbeatRun.Outcome;
@@ -482,7 +483,7 @@ class HeartbeatServiceTest {
             return provider.equals("discord");
         }
 
-        public void send(TaskDestination destination, MessageCard notice, Duration remaining) {
+        public void send(MessageOrigin origin, TaskDestination destination, MessageCard notice, Duration remaining) {
             target = destination;
             sends.incrementAndGet();
             lastNotice = notice;

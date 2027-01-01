@@ -8,6 +8,7 @@ import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
@@ -59,7 +60,8 @@ public class GoogleInvalidGrantNotifier {
                 + "\n\n" + GoogleAuthorizationUrls.LINK_LIFETIME
                 + " After signing in and approving permissions, if the page does not load, copy the address "
                 + "your browser ended on and paste it here in this chat, or into the Google step of the console.";
-        results.fireAsync(new WorkflowResultReadyEvent(target.providerId(), target.chatId(), notice));
+        results.fireAsync(
+                new WorkflowResultReadyEvent(MessageOrigin.AUTH_NOTICE, target.providerId(), target.chatId(), notice));
         Log.warn("GoogleInvalidGrantNotifier: sent invalid_grant re-authorization notice to owner chat");
         return true;
     }

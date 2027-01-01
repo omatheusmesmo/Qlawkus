@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 
 /**
@@ -22,6 +23,6 @@ public class CdiJobFinishedNotifier implements JobFinishedNotifier {
 
     @Override
     public void finished(String providerId, String chatId, String text) {
-        resultEvent.fireAsync(new WorkflowResultReadyEvent(providerId, chatId, text));
+        resultEvent.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.BACKGROUND_JOB, providerId, chatId, text));
     }
 }

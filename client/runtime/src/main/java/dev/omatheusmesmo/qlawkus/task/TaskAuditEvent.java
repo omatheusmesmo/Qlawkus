@@ -20,6 +20,7 @@ public record TaskAuditEvent(String taskId, UUID runId, String provider, Stage s
         QUEUED,
         KEPT,
         EXECUTION_FAILED,
+        DELIVERY_HELD,
         DELIVERY_SENT,
         DELIVERY_PARTIAL,
         DELIVERY_FAILED,

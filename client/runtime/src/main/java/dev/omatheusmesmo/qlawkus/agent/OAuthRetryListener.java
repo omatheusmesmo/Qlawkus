@@ -76,7 +76,7 @@ public class OAuthRetryListener {
                     memoryId, response != null ? response.length() : 0);
 
             if (response != null && !response.isBlank()) {
-                resultEvent.fireAsync(new WorkflowResultReadyEvent(
+                resultEvent.fireAsync(new WorkflowResultReadyEvent(MessageOrigin.REPLY,
                         event.providerId(), event.chatId(), response));
                 Log.infof("OAuthRetryListener: fired WorkflowResultReadyEvent for provider=%s chatId=%s",
                         event.providerId(), event.chatId());

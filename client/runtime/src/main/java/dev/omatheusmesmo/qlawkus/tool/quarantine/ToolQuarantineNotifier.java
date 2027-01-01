@@ -9,6 +9,7 @@ import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.ObservesAsync;
 import jakarta.inject.Inject;
 
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
@@ -37,7 +38,8 @@ public class ToolQuarantineNotifier {
         meters.toolQuarantined(event.tool());
         Optional<OwnerChat> chat = ownerChats.mostRecent();
         chat.ifPresent(target -> results.fireAsync(
-                new WorkflowResultReadyEvent(target.providerId(), target.chatId(), notice(event))));
+                new WorkflowResultReadyEvent(MessageOrigin.SYSTEM_NOTICE, target.providerId(), target.chatId(),
+                        notice(event))));
     }
 
     static String notice(ToolQuarantinedEvent event) {

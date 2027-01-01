@@ -19,6 +19,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
@@ -73,7 +74,7 @@ class HeartbeatActivityTest {
             }
 
             @Override
-            public void send(TaskDestination destination, MessageCard notice, Duration remaining) {
+            public void send(MessageOrigin origin, TaskDestination destination, MessageCard notice, Duration remaining) {
             }
         };
         HeartbeatConfig config = new HeartbeatConfig() {

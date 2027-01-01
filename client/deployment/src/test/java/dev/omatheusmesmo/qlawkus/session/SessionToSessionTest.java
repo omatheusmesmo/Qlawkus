@@ -31,6 +31,7 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.guard.OutsideContent;
@@ -100,7 +101,9 @@ class SessionToSessionTest {
         assertEquals(REVIEW, turn.conversation());
         assertTrue(turn.prompt().contains("From \"Code\": Look at the last commit."), turn.prompt());
         assertEquals(new AgentDeliveryContext.Snapshot(REVIEW, "discord", "7", null, true, "77"), turn.delivery());
-        assertTrue(said.contains(new WorkflowResultReadyEvent("discord", "7", "77", "Reviewed.")), said.toString());
+        assertTrue(
+                said.contains(new WorkflowResultReadyEvent(MessageOrigin.SESSION_MESSAGE, "discord", "7", "77", "Reviewed.")),
+                said.toString());
         assertEquals(CODE, delivery.memoryId(), "the turn must not leave its delivery context behind");
         assertFalse(gate.busy());
     }
@@ -152,8 +155,8 @@ class SessionToSessionTest {
         messages.send(CODE, REVIEW, "The secret plan.");
 
         String line = "Message from \"Code\" to \"Review\" (16 characters).";
-        assertEquals(List.of(new WorkflowResultReadyEvent("telegram", "42", null, line),
-                new WorkflowResultReadyEvent("discord", "7", "77", line)),
+        assertEquals(List.of(new WorkflowResultReadyEvent(MessageOrigin.SESSION_MESSAGE, "telegram", "42", null, line),
+                new WorkflowResultReadyEvent(MessageOrigin.SESSION_MESSAGE, "discord", "7", "77", line)),
                 said.stream().filter(event -> !event.response().equals("Reviewed.")).toList());
     }
 

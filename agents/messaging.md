@@ -39,6 +39,20 @@ The messaging allowlist (`qlawkus.messaging.auth.allowed-users.<provider>`) is f
 - **`BUTTONS` is not `PERMISSION_BUTTONS`.** WhatsApp sends reply buttons and lists for approvals and crew questions, but only Telegram and Discord turn a press on the permission matrix into the typed command. The `/permissions` overview is sent as cards only where `PERMISSION_BUTTONS` is declared.
 - `maxMessageLength` is `0` when the adapter does not say; `ChunkingService.DEFAULT_LIMIT` (4096) applies.
 
+## Messages nobody waits for
+
+`outbox.ProactiveOutbox` is the only way out for a `WorkflowResultReadyEvent`, a `MessageCardReadyEvent`, a `ScheduledTaskFailedEvent` and `OwnerNoticeDelivery`. It decides *when*, `ProactiveDelivery` sends, `ChatQueue` counts and orders one chat, `HeldMessageFiles` keeps one file for each held message.
+
+- **Every sender names a `MessageOrigin`.** Both events require it, so the compiler finds a sender that did not decide. The enum answers whether the message waits for the quiet hours and whether it counts for the limit. A crew asks `CrewOrigin.messages()`, because one that a schedule started waits and one the owner asked for does not.
+- **`NotificationService` has no gate on purpose.** Replies, approval prompts, crew questions and live cards call it directly and must arrive at any hour.
+- **The file is deleted after the send**, so a crash repeats a message and never loses one. `onDelivered` of a held card runs once the file is written, not when the card is sent, or a crew would announce itself again after a restart.
+- **A failed try gives its place in the limit back** and retries that message only. A 4xx (except 408 and 429) is a refusal, and ends like a failed delivery does without the outbox, with the failure notice of the task.
+- **The heartbeat does not know that its alert was held**, so the run counts as `NOTIFIED`. An alert that was held does not replace an older one: each has its own fingerprint and says something else.
+- **Only the timer thread releases.** The state is guarded by the lock of the outbox, and no send happens inside it. The timer waits five minutes at most, because it stops while the computer sleeps.
+- The logs, the meter, the REST answer and the console have the origin and counts, never a text or a chat.
+
+Considered instead: `@RateLimit` of SmallRye Fault Tolerance rejects what is over the limit and has no key per chat, and Bucket4j would be a new dependency for a count that still needs the queue, the files and the quiet hours around it.
+
 ## System messages are cards
 
 System messages are cards, never hand-built strings. An approval request, a crew completion, a heartbeat alert and a scheduled task failure each build a `MessageCard` in the `client` `card` package. Code-owned text is `OwnedText`; text from the model or a tool (a preview, a worker's question, a crew title) is `UntrustedText`, which every renderer escapes. Delivery goes through `NotificationService.sendCardTracked`, `OwnerNoticeDelivery.send` or a `MessageCardReadyEvent`, and the platform draws the card natively or as `CardTextRenderer` text. Do not join a notice into a `String` for `send`: the escaping, the marks and the command line live in the renderer.

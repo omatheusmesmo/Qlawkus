@@ -504,6 +504,58 @@ The turn stopped after 100 steps because it reached the limit of 100 tool steps.
 
 The text holds counts and the name of the last tool, never a tool's arguments or output. Saying "continue" is an ordinary next message, so the agent reads what it did and carries on. A turn that failed before any tool, or after tools that only read, is still answered again as before, since that cannot repeat anything. A tool the agent does not know the access class of, such as one from a remote MCP server, counts as a change. The limit is visible as a warning in the log and as the `qlawkus.agent.turn.ceiling` meter (see xref:operations.adoc[Operations]).
 
+[#proactive]
+== Quiet Hours and the Message Limit
+
+Some messages are not the answer to what you just wrote: the result of a scheduled task, a routine, a heartbeat alert, a crew that finished. Two rules keep them from waking you up or filling a chat. A message they stop is kept and sent later, in the order it came, with the time it was made.
+
+[cols="2,1,1", options="header"]
+|===
+|Message |Waits for the quiet hours to end |Counts for the limit
+
+|Result or failure of a scheduled task, a routine, a heartbeat alert, a crew that a schedule started, a notice about the agent itself (a tool in quarantine, the limit of skills)
+|Yes
+|Yes
+
+|A crew you asked for, a background job, a message between sessions, a Google access that has to be given again
+|No
+|Yes
+
+|Replies, approvals and their outcome, questions of a crew, security alarms
+|No
+|No
+|===
+
+=== Quiet hours
+
+They are off until you set both times, in the timezone of `qlawkus.agent.timezone`:
+
+[source,properties]
+----
+qlawkus.messaging.quiet-hours.start=22:00
+qlawkus.messaging.quiet-hours.end=07:00
+----
+
+The start belongs to the quiet hours and the end does not. The window may cross midnight. The agent does not start when only one of the two is set, when they are equal, or when one is not a time.
+
+The work still runs at night, only its message waits. A reminder you set for 06:00 arrives at 07:00 in this example, so leave room for the early ones. To stop the work as well, xref:scheduler.adoc#pause[pause it].
+
+=== Limit per chat
+
+A chat gets at most 20 such messages in an hour (`qlawkus.messaging.proactive.limit` and `.period`, and a limit of `0` turns it off). Normal use does not reach it. It is there for a task that repeats itself by mistake. The next messages wait until a place is free, and a minute later one notice says how many wait, where they come from and which task sent most of them. At most 50 wait for a chat (`.held-max`). After that, the oldest ones of the origin that sent most are dropped, so a flood pushes out its own messages first.
+
+The count starts again when the agent restarts. What waits does not get lost: each message is a file in `held-messages` under `qlawkus.agent.state.root`, which only the agent's user can read. A message that fails because the network or the channel is down stays there, and the agent tries again every five minutes for three days. If the agent stops in the middle of a delivery, the message can arrive twice.
+
+=== See and discard what waits
+
+The Overview page of the xref:console.adoc#_pause_of_autonomous_work[console] shows how many messages wait, from where and when the next one goes. *Discard* deletes them. The admin API does the same, and neither shows a text or a chat:
+
+[source,bash]
+----
+curl -u qlawkus:$PASSWORD http://localhost:8080/api/admin/messaging/held
+curl -u qlawkus:$PASSWORD -X DELETE http://localhost:8080/api/admin/messaging/held
+----
+
 == System Messages as Cards
 
 Messages the agent sends on its own are cards, not free text: an approval request, the completion of a background crew, a heartbeat alert and a scheduled task failure. A card has a kind (approval, crew, heartbeat, task failure, notice or question), a state that picks its mark from the xref:brand.adoc[Brand Kit] (working, done, needs you, failed or waiting), a short title, up to three lines of body, optional fields, a progress bar, a footer and up to four actions.

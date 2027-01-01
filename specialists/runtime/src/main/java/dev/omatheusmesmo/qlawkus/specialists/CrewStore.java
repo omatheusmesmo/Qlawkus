@@ -127,7 +127,7 @@ class CrewStore {
             return Optional.of(new Crew(id, text(node, "title"), principal == null ? Principals.OWNER : principal,
                     instant(node, "createdAt"),
                     new CrewOrigin(text(origin, "memoryId"), text(origin, "providerId"), text(origin, "chatId"),
-                            origin.path("readOutside").asBoolean(false)),
+                            origin.path("readOutside").asBoolean(false), origin.path("scheduled").asBoolean(false)),
                     node.path("notified").asBoolean(false), workers, node.path("tokens").asLong(0),
                     text(node, "request"), text(node, "summary")));
         } catch (IOException | RuntimeException failure) {
@@ -146,7 +146,8 @@ class CrewStore {
                 .put("memoryId", crew.origin().memoryId())
                 .put("providerId", crew.origin().providerId())
                 .put("chatId", crew.origin().chatId())
-                .put("readOutside", crew.origin().readOutside());
+                .put("readOutside", crew.origin().readOutside())
+                .put("scheduled", crew.origin().scheduled());
         node.put("notified", crew.notified());
         node.put("tokens", crew.tokens());
         node.put("request", crew.request());

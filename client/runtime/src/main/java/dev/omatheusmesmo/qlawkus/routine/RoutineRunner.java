@@ -18,6 +18,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentRunner;
 import dev.omatheusmesmo.qlawkus.agent.ConversationTurnGate;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.agent.WorkflowResultReadyEvent;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomyGate;
 import dev.omatheusmesmo.qlawkus.autonomy.AutonomySource;
@@ -149,7 +150,8 @@ public class RoutineRunner {
     }
 
     private void send(OwnerChat destination, String text) {
-        results.fireAsync(new WorkflowResultReadyEvent(destination.providerId(), destination.chatId(), text));
+        results.fireAsync(
+                new WorkflowResultReadyEvent(MessageOrigin.ROUTINE, destination.providerId(), destination.chatId(), text));
     }
 
     private boolean enabled(Routine routine) {

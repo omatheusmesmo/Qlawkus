@@ -15,6 +15,7 @@ import dev.omatheusmesmo.qlawkus.activity.ActivityKind;
 import dev.omatheusmesmo.qlawkus.activity.ActivityLog;
 import dev.omatheusmesmo.qlawkus.activity.ActivityQuery;
 import dev.omatheusmesmo.qlawkus.activity.ActivityRecorder;
+import dev.omatheusmesmo.qlawkus.agent.MessageOrigin;
 import dev.omatheusmesmo.qlawkus.card.CardKind;
 import dev.omatheusmesmo.qlawkus.card.CardState;
 import dev.omatheusmesmo.qlawkus.card.MessageCard;
@@ -110,7 +111,7 @@ public class CanaryAlarm {
 
     private void tellTheOwner(String exit) {
         chats.mostRecent().ifPresent(chat -> notices.accept(
-                new MessageCardReadyEvent(chat.providerId(), chat.chatId(), notice(exit))));
+                new MessageCardReadyEvent(MessageOrigin.SECURITY, chat.providerId(), chat.chatId(), notice(exit))));
     }
 
     private static MessageCard notice(String exit) {

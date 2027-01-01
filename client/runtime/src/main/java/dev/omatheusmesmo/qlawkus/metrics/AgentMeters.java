@@ -63,6 +63,9 @@ public class AgentMeters {
     public static final String AUTONOMY_PAUSED = "qlawkus.autonomy.paused";
     public static final String AUTONOMY_SKIPPED = "qlawkus.autonomy.skipped";
 
+    /** Messages the agent sends by itself that had to wait, by origin and by what became of them. */
+    public static final String MESSAGES_HELD = "qlawkus.messaging.held";
+
     public static final String MODEL_FALLBACK = "qlawkus.model.fallback";
 
     public static final String SKILL_EXTRACTOR = "qlawkus.skills.extractor";
@@ -229,7 +232,7 @@ public class AgentMeters {
             Stage.QUEUED, "queued", Stage.KEPT, "kept", Stage.NO_REPLY, "no_reply",
             Stage.EXECUTION_FAILED, "execution_failed");
     private static final Map<Stage, String> TASK_DELIVERY_OUTCOMES = Map.of(
-            Stage.DELIVERY_SENT, "sent", Stage.DELIVERY_PARTIAL, "partial",
+            Stage.DELIVERY_HELD, "held", Stage.DELIVERY_SENT, "sent", Stage.DELIVERY_PARTIAL, "partial",
             Stage.DELIVERY_FAILED, "failed", Stage.DELIVERY_NO_PROVIDER, "no_provider",
             Stage.FAILURE_NOTICE_SENT, "notice_sent", Stage.FAILURE_NOTICE_FAILED, "notice_failed");
 
@@ -246,6 +249,7 @@ public class AgentMeters {
     public static final String TASK_OUTCOME_HELD = "held";
 
     private static final String TAG_OUTCOME = "outcome";
+    private static final String TAG_ORIGIN = "origin";
     private static final String TAG_SOURCE = "source";
     private static final String TAG_REASON = "reason";
     private static final String TAG_QUESTION = "question";
@@ -407,6 +411,13 @@ public class AgentMeters {
     public <T> void autonomyPaused(T source, ToDoubleFunction<T> paused) {
         if (registry != null) {
             Gauge.builder(AUTONOMY_PAUSED, source, paused).register(registry);
+        }
+    }
+
+    /** Counts one step of a message that had to wait: held, released, dropped or discarded. */
+    public void messageHeld(String origin, String outcome) {
+        if (registry != null) {
+            registry.counter(MESSAGES_HELD, TAG_ORIGIN, origin, TAG_OUTCOME, outcome).increment();
         }
     }
 
