@@ -212,7 +212,36 @@ The last entry is `manifest.json`: `formatVersion` (now `1`), `qlawkusVersion`, 
 
 Every text file is UTF-8, every time is ISO 8601 in UTC, and every line of a `.jsonl` file is one JSON object. A reader should refuse a `formatVersion` higher than the one it knows and ignore parts, entries and fields it does not know: new ones can appear without a new version.
 
-The archive still holds personal data, so keep it as carefully as the backup. The agent keeps working during an export: each file is whole, but two parts can be some moments apart.
+The archive still holds personal data, so keep it as carefully as the backup, or <<_encrypt_an_archive,encrypt it with a passphrase>>. The agent keeps working during an export: each file is whole, but two parts can be some moments apart.
+
+==== Encrypt an archive
+
+Send a passphrase with a `POST` and the download is encrypted, as `qlawkus-<date>.zip.age`. Nothing of the content, not even the names of the entries, can be read without it. Send `include` in the same body:
+
+[source,bash]
+----
+printf %s "$PASSPHRASE" | curl -u qlawkus:$PASSWORD --data-urlencode passphrase@- --data-urlencode include=conversations -o qlawkus.zip.age http://localhost:8080/api/admin/export
+----
+
+*A lost passphrase cannot be recovered.* The passphrase goes in the body, never in the address, and the agent does not log or keep it. An empty one gives a plain `.zip`. Use a long one: whoever has the file can try passphrases against it for as long as they like. The console session and HTTP Basic both send it as it is, so reach the agent over HTTPS when it is not on your own machine.
+
+To import it, send the file and the passphrase as a form, with the same parameters as for a plain one (<<_import_an_export>>):
+
+[source,bash]
+----
+printf %s "$PASSPHRASE" | curl -u qlawkus:$PASSWORD -F archive=@qlawkus.zip.age -F "passphrase=<-" "http://localhost:8080/api/admin/import?dryRun=true"
+----
+
+A wrong passphrase, a cut file and a changed byte are refused with `400` and the same message, before anything is read from the archive. The agent decrypts into a file in its state folder that only its own user can read, and deletes it when the request ends. The copy that a replacement keeps under `exports/` is not encrypted, because it stays where the agent runs.
+
+It is an https://age-encryption.org[age] file with a passphrase (scrypt with work factor 17, which takes 128 MiB of memory to derive the key), so the `age` tool opens it without Qlawkus. It asks for the passphrase:
+
+[source,bash]
+----
+age -d -o qlawkus.zip qlawkus.zip.age
+----
+
+The import takes an age file that has one passphrase and a work factor of at most 18, in the binary form, not the armored one.
 
 === Import an export
 

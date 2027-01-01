@@ -159,6 +159,11 @@ Re-measure that gap whenever the embedding model changes: a new model with a low
 
 `GET /api/admin/export` (`client/runtime/.../export`) is one zip, documented in `site/content/storage.adoc`.
 
+- `ArchiveCipher` (`POST` with a passphrase) writes an age file with the jagged library. Closing its encrypting channel always seals a last chunk, so what is written after a failed export is dropped: never hand that channel to a `close()` that does not go through this.
+- Import decrypts the whole file to a temporary one before `ImportService` sees any of it, and `decrypt` deletes it unless every chunk was authenticated. Every refusal has the one message `REFUSAL`: do not add detail to it.
+- Never read the decrypting channel with `InputStream.transferTo` into a file: the JDK swallows a read failure that comes after some bytes and reads again, and the channel then gives data without end. `ArchiveCipher.copy` is the one loop, and it stops at the size of the encrypted file.
+- The work factor comes from the uploaded file and the library takes up to 20 (1 GiB), so `bounded` refuses more than 18 before a key is derived.
+
 - A part is a bean that implements `ExportPart` and reads through the store SPIs, never one per backend, so the archive is the same on every one. An optional module adds its part by adding a bean.
 - `ExportSink` is the only way into the zip and masks everything that goes through it, JSON value by value so that a mask never breaks a document. A writer must not build JSON as text and hand it over as such.
 - `SecretRedactor` alone is not enough here: it knows the shell secrets and the shapes of tokens. `InstanceSecrets` adds the value of every property that `SecretPropertyCatalog` calls a secret and everything in the keystore.

@@ -35,6 +35,14 @@
       <artifactId>quarkus-security</artifactId>
     </dependency>
     <dependency>
+      <groupId>com.exceptionfactory.jagged</groupId>
+      <artifactId>jagged-framework</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.exceptionfactory.jagged</groupId>
+      <artifactId>jagged-scrypt</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.bouncycastle</groupId>
       <artifactId>bcprov-jdk18on</artifactId>
     </dependency>

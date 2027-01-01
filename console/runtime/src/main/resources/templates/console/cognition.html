@@ -17,17 +17,25 @@
         </div>
     </div>
     <div class="cog-ops">
-        <form class="cog-op cog-op-safe form" id="export-form" method="get" action="/api/admin/export">
+        <form class="cog-op cog-op-safe form" id="export-form" method="post" action="/api/admin/export">
             <h3>Export</h3>
             <p class="muted">Persona, profile, facts, journals, skills, tasks and the settings you changed. The agent keeps working meanwhile.</p>
             <label class="field-check"><input type="checkbox" name="include" value="conversations"> Conversations too</label>
+            <label class="field"><span class="field-label">Passphrase, optional</span>
+                <input class="input" type="password" name="passphrase" autocomplete="new-password">
+                <span class="field-hint">Encrypts the file. A lost passphrase cannot be recovered.</span>
+            </label>
             <button class="btn btn-primary" type="submit">Download archive</button>
         </form>
         <form class="cog-op form" id="import-form" data-upload-limit="{uploadLimit}">
             <h3>Import</h3>
             <p class="muted">Checking an archive changes nothing. You see what it would do first, and then decide.</p>
             <label class="field"><span class="field-label">Archive</span>
-                <input class="input" type="file" name="archive" accept=".zip,application/zip" required>
+                <input class="input" type="file" name="archive" accept=".zip,.age,application/zip" required>
+            </label>
+            <label class="field" id="import-passphrase" hidden><span class="field-label">Passphrase of the archive</span>
+                <input class="input" type="password" name="passphrase" autocomplete="off">
+                <span class="field-hint">This archive is encrypted. A lost passphrase cannot be recovered.</span>
             </label>
             <fieldset class="cog-choices">
                 <legend class="field-label">What to do with it</legend>

@@ -604,6 +604,7 @@ p.ov-label { margin: 0 0 8px; }
    .textarea are the controls. They fill their column and may shrink inside a flex or grid row, so a
    form never pushes the page wider than a 320px screen. */
 .field { display: grid; gap: 6px; min-width: 0; }
+.field[hidden] { display: none; }
 .field-label { font-size: 14px; font-weight: 600; color: var(--text); }
 .field-hint { margin: 0; font-size: 13px; color: var(--muted); }
 .input,
