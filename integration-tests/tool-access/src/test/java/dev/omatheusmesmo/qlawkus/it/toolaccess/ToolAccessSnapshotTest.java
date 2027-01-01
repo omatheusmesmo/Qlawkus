@@ -77,7 +77,7 @@ class ToolAccessSnapshotTest {
             entry("file", Set.of("writeFile", "editFile", "applyPatch", "deleteFile", "makeDirectory", "registerArtifact",
                     "sendArtifact")),
             entry("background job", Set.of("startJob", "stopJob")),
-            entry("worktree", Set.of("createWorktree", "removeWorktree")),
+            entry("worktree", Set.of("createWorktree", "openPullRequest", "removeWorktree")),
             entry("terminal session", Set.of("startSession", "sendInput", "closeSession")));
 
     /** What has no view yet, with the issue that adds it. This list may only shrink. */

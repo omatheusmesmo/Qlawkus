@@ -80,6 +80,9 @@ public class GitHubCommandBroker {
             + "    done ;;\n"
             + "esac\n";
 
+    /** Footer appended to pull requests created for the owner. */
+    public static final String PULL_REQUEST_FOOTER = GitHubAttribution.SIGNATURE;
+
     static final int MAX_REQUEST_BYTES = 64 * 1024;
     private static final int MAX_ARGUMENTS = 128;
     private static final int MAX_ARGUMENT_CHARS = 8192;
@@ -406,6 +409,22 @@ public class GitHubCommandBroker {
         }
     }
 
+    /** Whether the broker is configured with a token, run-as and private config directory. */
+    public boolean available() {
+        String token = childEnvironment.configuredSecrets().get(ChildEnvironment.GH_TOKEN);
+        return runAs.enabled() && token != null && !token.isBlank() && privateConfigDirectory != null;
+    }
+
+    /** Encodes a working directory and argv in the broker's base64 NUL-delimited request format. */
+    public static byte[] encode(Path workingDirectory, List<String> arguments) {
+        StringBuilder payload = new StringBuilder();
+        payload.append(workingDirectory).append('\0');
+        for (String argument : arguments) {
+            payload.append(argument).append('\0');
+        }
+        return Base64.getEncoder().encode(payload.toString().getBytes(StandardCharsets.UTF_8));
+    }
+
     /** Runs a decoded, bounded command request and returns separate, redacted output streams. */
     public CommandResult gh(byte[] request) {
         return gh(request, null);
@@ -704,9 +723,9 @@ public class GitHubCommandBroker {
                 return execute(command, temporaryGitDirectory, gitEnvironment(token));
             }
             if (operation.equals("push")) {
-                Path source = repositoryInfo(cwd).orElseThrow().gitDirectory();
-                copyPushRefs(source, temporaryGitDirectory);
-                borrowObjects(source, temporaryGitDirectory);
+                RepositoryInfo source = repositoryInfo(cwd).orElseThrow();
+                copyPushRefs(source.commonDirectory(), source.gitDirectory(), temporaryGitDirectory);
+                borrowObjects(source.commonDirectory(), temporaryGitDirectory);
                 List<String> pushArgs = pushArguments(args, temporaryGitDirectory);
                 return execute(tempGitCommand(temporaryGitDirectory, pushArgs), temporaryGitDirectory,
                         gitEnvironment(token));
@@ -714,7 +733,7 @@ public class GitHubCommandBroker {
             if (operation.equals("fetch") || operation.equals("pull")) {
                 Optional<RepositoryInfo> repository = repositoryInfo(cwd);
                 if (repository.isPresent()) {
-                    Path source = repository.get().gitDirectory();
+                    Path source = repository.get().commonDirectory();
                     borrowObjects(source, temporaryGitDirectory);
                     declareHaves(source, temporaryGitDirectory);
                 }
@@ -996,8 +1015,9 @@ public class GitHubCommandBroker {
         }
     }
 
-    private void copyPushRefs(Path sourceGitDirectory, Path targetGitDirectory) throws IOException {
-        Path sourceRefs = sourceGitDirectory.resolve("refs");
+    private void copyPushRefs(Path sourceCommonDirectory, Path sourceHeadDirectory, Path targetGitDirectory)
+            throws IOException {
+        Path sourceRefs = sourceCommonDirectory.resolve("refs");
         Path workspace = confinement.getWorkspacePath().toRealPath();
         if (Files.isSymbolicLink(sourceRefs)
                 || (Files.exists(sourceRefs) && !sourceRefs.toRealPath().startsWith(workspace))) {
@@ -1032,7 +1052,7 @@ public class GitHubCommandBroker {
                 }
             }
         }
-        Path packedRefs = sourceGitDirectory.resolve("packed-refs");
+        Path packedRefs = sourceCommonDirectory.resolve("packed-refs");
         if (Files.isSymbolicLink(packedRefs)) {
             throw new IllegalArgumentException("The repository packed refs file cannot be a symbolic link");
         }
@@ -1056,7 +1076,7 @@ public class GitHubCommandBroker {
                 }
             }
         }
-        Path sourceHead = sourceGitDirectory.resolve("HEAD");
+        Path sourceHead = sourceHeadDirectory.resolve("HEAD");
         if (Files.isRegularFile(sourceHead) && !Files.isSymbolicLink(sourceHead)) {
             String head = readSmallFile(sourceHead, MAX_GIT_METADATA_FILE_BYTES).strip();
             if (head.matches("ref: refs/heads/[A-Za-z0-9._/-]+") || head.matches("[a-fA-F0-9]{40}|[a-fA-F0-9]{64}")) {
@@ -1527,7 +1547,11 @@ public class GitHubCommandBroker {
             Path dotGit = repository.resolve(".git");
             Path gitDirectory = resolveGitDirectory(dotGit, workspace);
             if (gitDirectory != null) {
-                Path config = gitDirectory.resolve("config");
+                Path commonDirectory = commonDirectory(gitDirectory, workspace);
+                if (commonDirectory == null) {
+                    return Optional.empty();
+                }
+                Path config = commonDirectory.resolve("config");
                 if (Files.isSymbolicLink(config) || !Files.isRegularFile(config)) {
                     return Optional.empty();
                 }
@@ -1538,12 +1562,12 @@ public class GitHubCommandBroker {
                     Config parsed = new Config();
                     parsed.fromText(readSmallFile(config, MAX_REPOSITORY_CONFIG_BYTES));
                     Optional<String> remote = originUrl(parsed);
-                    Path objects = gitDirectory.resolve("objects");
+                    Path objects = commonDirectory.resolve("objects");
                     if (remote.isEmpty() || Files.isSymbolicLink(objects) || !Files.isDirectory(objects)
                             || !objects.toRealPath().startsWith(workspace)) {
                         return Optional.empty();
                     }
-                    return Optional.of(new RepositoryInfo(gitDirectory, remote.get(), parsed));
+                    return Optional.of(new RepositoryInfo(gitDirectory, commonDirectory, remote.get(), parsed));
                 } catch (IOException | ConfigInvalidException failure) {
                     return Optional.empty();
                 }
@@ -1585,6 +1609,27 @@ public class GitHubCommandBroker {
                 return null;
             }
             return gitDirectory.startsWith(workspace) ? gitDirectory : null;
+        } catch (IOException | RuntimeException failure) {
+            return null;
+        }
+    }
+
+    private static Path commonDirectory(Path gitDirectory, Path workspace) {
+        Path common = gitDirectory.resolve("commondir");
+        if (!Files.exists(common, LinkOption.NOFOLLOW_LINKS)) {
+            return gitDirectory;
+        }
+        try {
+            if (Files.isSymbolicLink(common) || !Files.isRegularFile(common)) {
+                return null;
+            }
+            String text = readSmallFile(common, MAX_GIT_METADATA_FILE_BYTES).strip();
+            if (text.isEmpty()) {
+                return null;
+            }
+            Path value = Path.of(text);
+            Path resolved = (value.isAbsolute() ? value : gitDirectory.resolve(value)).toRealPath();
+            return resolved.startsWith(workspace) ? resolved : null;
         } catch (IOException | RuntimeException failure) {
             return null;
         }
@@ -1959,7 +2004,7 @@ public class GitHubCommandBroker {
     private static final java.util.Set<String> DENIED_GH_GROUPS = java.util.Set.of(
             "alias", "config", "codespace", "extension");
 
-    private record RepositoryInfo(Path gitDirectory, String remoteUrl, Config config) {
+    private record RepositoryInfo(Path gitDirectory, Path commonDirectory, String remoteUrl, Config config) {
     }
 
     public record Request(String workingDirectory, List<String> arguments) {
