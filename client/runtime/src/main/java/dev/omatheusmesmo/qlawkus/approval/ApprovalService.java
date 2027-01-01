@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
@@ -42,6 +43,7 @@ import dev.omatheusmesmo.qlawkus.metrics.ToolCallOutcome;
 import dev.omatheusmesmo.qlawkus.metrics.ToolOutcome;
 import dev.omatheusmesmo.qlawkus.permission.PermissionLevel;
 import dev.omatheusmesmo.qlawkus.permission.ToolPermissions;
+import dev.omatheusmesmo.qlawkus.tool.shell.ProjectVerifications;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.arc.Arc;
 import io.quarkus.arc.ManagedContext;
@@ -102,15 +104,19 @@ public class ApprovalService implements ApprovalGate {
     private final Function<String, String> decidedLanguages;
     private final HeldPrompts heldPrompts;
     private final SecureRandom random = new SecureRandom();
+    Consumer<String> beforeApprovedRun = memoryId -> {
+    };
 
     @Inject
     public ApprovalService(ApprovalStore store, ApprovalConfig config, ApprovedToolExecutors tools,
             ApprovalNotifier notifier, SecretRedactor redactor, AgentDeliveryContext delivery, AgentMeters meters,
             Instance<OwnerAction> ownerActions, ToolPermissions permissions,
-            @Any Instance<ApprovalSummary> summaries, ReplyLanguageResolver replyLanguages) {
+            @Any Instance<ApprovalSummary> summaries, ReplyLanguageResolver replyLanguages,
+            ProjectVerifications verifications) {
         this(store, config, tools, notifier, redactor::redact, ApprovalService::runOnWorker, delivery, meters,
                 Clock.systemUTC(), ownerActions, permissions, summaries, replyLanguages::settledLanguage,
                 replyLanguages::lastDecided);
+        this.beforeApprovedRun = verifications::begin;
     }
 
     ApprovalService(ApprovalStore store, ApprovalConfig config, ApprovedToolExecutors tools,
@@ -484,6 +490,7 @@ public class ApprovalService implements ApprovalGate {
                     .arguments(running.arguments())
                     .build();
             InvocationContext context = InvocationContext.builder().chatMemoryId(running.memoryId()).build();
+            beforeApprovedRun.accept(running.memoryId());
             ToolExecutionResult result = ApprovedExecution
                     .run(() -> executorOfTool.get().executeWithContext(call, context));
             return new Settlement(result.isError() ? FAILED : EXECUTED, bounded(redactor.apply(result.resultText())));

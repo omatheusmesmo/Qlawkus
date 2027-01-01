@@ -183,6 +183,47 @@ provider's prompt cache. Set
 `qlawkus.file.read.reread-guard=false` to return the text on every read. This applies to `readFile`
 only: a shell command such as `cat` always returns its output.
 
+== Verifying code changes
+
+You can name, for each project in the workspace, the command that checks it. The agent then runs it with
+`verifyProject`, and the program tells you after each reply whether the change was checked.
+
+[source,properties]
+----
+qlawkus.verification.projects."my-app".command=./mvnw -q test
+qlawkus.verification.projects."my-app".timeout=15m
+qlawkus.verification.projects."web".command=npm test
+----
+
+The key is a directory relative to the workspace (`.` for the workspace itself). The model passes only that name:
+it cannot choose or change the command. The command runs in the project directory the way `runCommand` does, with
+the same command filter, confinement, run-as user, redaction and audit log, and it is stopped at the timeout
+(default `10m`). The tool returns the exit status and the end of the output, up to
+`qlawkus.verification.max-summary-chars`. The tool is not offered while no project is configured.
+
+When the files of a configured project changed during a turn, the program appends one line for it to the reply,
+from the recorded result and not from the model:
+
+* `Verified: ./mvnw -q test passed in my-app.`
+* `Verification failed: ./mvnw -q test in my-app ended with exit code 1.` (or `timed out after 900s.`)
+* `Not verified: files in my-app changed and ./mvnw -q test has not run since the last change.`
+
+A run that came before the last change does not count. The line appears on `POST /api/chat` and
+`POST /api/chat/sync`, in the console and voice chat, on the messaging channels, in scheduled runs and in the
+result of a crew worker.
+
+A change is a difference in the set of files, or in the size or modification time of one, between the start of the
+turn and its end. That way a write by a file tool, a shell command, a terminal or a background job counts alike,
+with or without Git. The directories in `qlawkus.verification.ignored-directories` (build output, dependencies,
+caches) are skipped. The cost is reading the metadata of every other file of each configured project when a turn
+starts and ends, and when the verification ends, so keep the projects narrow. Two limits follow from this: a
+write that keeps both size and time is not seen, and a change made by someone else in the same project during the
+turn (you, or another conversation) is reported too.
+
+The command runs whatever the project's own files say, such as its build scripts, and the agent can edit those
+files. If you need a say before it runs, set `verifyProject` to `ask` in the permission matrix (see
+xref:approvals.adoc[Approvals]). A decision you made for `runCommand` does not carry over to it.
+
 == Exact file edits
 
 `editFile` changes an existing workspace text file without asking the model to rewrite it.

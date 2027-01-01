@@ -156,6 +156,7 @@ public class ApiResource {
 
     private String syncTurn(String conversation, String message, Optional<String> tier) {
         lifecycle.beforeTurn(conversation);
+        verificationNotice.begin(conversation);
         try {
             return verificationNotice.append(conversation,
                     tier.map(name -> agentService.chatSync(conversation, message, TierPin.to(name)))
@@ -164,7 +165,7 @@ public class ApiResource {
             if (!ConversationId.isCrew(conversation)) {
                 Optional<String> reply = ModelProblems.ownerReply(conversation, e);
                 if (reply.isPresent()) {
-                    return reply.get();
+                    return verificationNotice.append(conversation, reply.get());
                 }
             }
             throw e;

@@ -177,6 +177,7 @@ public class AgentStream {
                 .open(turnId, conversationId, AgentTurn.channelOf(conversationId, delivery), true, replyStyle)
                 .request(message);
         ledgers.turnStarted(conversationId, message);
+        notice.begin(conversationId);
         Turn turn = new Turn(conversationId, logged);
         lifecycle.beforeTurn(conversationId);
         streamedTools.capture(conversationId);
@@ -194,7 +195,7 @@ public class AgentStream {
             if (!ConversationId.isCrew(conversationId)) {
                 Optional<String> reply = ModelProblems.ownerReply(conversationId, e);
                 if (reply.isPresent()) {
-                    return answered(reply.get(), turn);
+                    return answered(notice.append(conversationId, reply.get()), turn);
                 }
             }
             throw e;
@@ -213,7 +214,8 @@ public class AgentStream {
         })
                 .map(Optional::get)
                 .onItem().transformToIterable(turn::translate)
-                .onCompletion().continueWith(() -> stopped.get() ? turn.cancelled() : turn.closing())
+                .onCompletion().switchTo(() -> stopped.get() ? Multi.createFrom().iterable(turn.cancelled())
+                        : ending(() -> Multi.createFrom().iterable(turn.closing())))
                 .onTermination().invoke((failure, cancelled) -> {
                     String outcome = AgentTurn.outcomeOf(failure, cancelled || handle.cancelled());
                     logged.close(outcome, failure == null ? null : FailureSummary.of(failure, redactor::redact));
@@ -224,8 +226,17 @@ public class AgentStream {
                 })
                 .onFailure(failure -> !ConversationId.isCrew(conversationId))
                 .recoverWithMulti(failure -> ModelProblems.ownerReply(conversationId, failure)
-                        .map(reply -> answered(reply, turn))
+                        .map(reply -> ending(() -> answered(notice.append(conversationId, reply), turn)))
                         .orElseGet(() -> Multi.createFrom().failure(failure)));
+    }
+
+    /**
+     * The end of a reply. The model client calls back on a thread that must not block, so a notice that has to read
+     * the files of a project is written on a worker.
+     */
+    private Multi<AgentEvent> ending(Supplier<Multi<AgentEvent>> events) {
+        Multi<AgentEvent> end = Multi.createFrom().deferred(events::get);
+        return notice.readsFiles() ? end.runSubscriptionOn(Infrastructure.getDefaultWorkerPool()) : end;
     }
 
     private static Multi<AgentEvent> answered(String reply, Turn turn) {

@@ -92,7 +92,9 @@ Background jobs (`BackgroundJobTool`, `JobRegistry`, `JobOutputFile` in `client/
 - **Output offsets are logical.** When a file passes its cap, `JobOutputFile` drops the oldest half and keeps counting, so an offset the agent holds stays valid and `read` says how much it dropped.
 - **Two redactions.** What a command prints is masked for good before the model or a log sees it (`CredentialPatterns`). What goes to a model provider is replaced with placeholders that are restored in the answer (`redaction.Redaction`, off by default, see [llm-configuration.md](llm-configuration.md)). The second reuses the token shapes of the first.
 
-User-facing guide: `site/content/secrets.adoc`.
+Project verification (`ProjectVerificationTool`, `ProjectVerifications`) runs the owner's command through `ShellTool.runCommand`, never through a process of its own. Invariants: the model supplies only a configured project key; the reply line comes from `VerificationNotice`, which every reply path appends (`AgentRunner`, `AgentStream`, `ApiResource`, `MessagingAgentTurn`), so a new reply path calls `begin` before the model and `append` after it. `begin` keeps a state that was never reported (an approved call that ran between turns, a turn that ended with no reply), and does nothing with no project configured.
+
+User-facing guide: `site/content/secrets.adoc` and "Verifying code changes" in `site/content/architecture.adoc`.
 
 ## Reading the workspace's repositories
 

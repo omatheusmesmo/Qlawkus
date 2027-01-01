@@ -56,6 +56,7 @@ public class AgentRunner {
                 : languages.resolve(memoryId, message, AgentReplyStyle.DEFAULT);
         AgentTurn turn = AgentTurn.open(memoryId, AgentTurn.channelOf(memoryId, delivery), false, style).request(message);
         ledgers.turnStarted(memoryId, message);
+        notice.begin(memoryId);
         FailureSummary failure = null;
         try (AgentTurn.Binding ignored = turn.bind()) {
             String soul = soulEngine.getSystemMessage(memoryId).orElse("");
@@ -65,7 +66,7 @@ public class AgentRunner {
             if (!ConversationId.isCrew(memoryId) && !refusedWithNobodyWaiting(e)) {
                 Optional<String> reply = ModelProblems.ownerReply(memoryId, e);
                 if (reply.isPresent()) {
-                    return TurnReply.notice(reply.get());
+                    return TurnReply.notice(notice.append(memoryId, reply.get()));
                 }
             }
             throw e;
