@@ -96,6 +96,11 @@ public final class AgentTurn {
         return id;
     }
 
+    /** The conversation this turn belongs to. */
+    public String conversation() {
+        return conversation;
+    }
+
     /** The channel a turn arrived on: the messaging provider when one delivers it, else REST. */
     public static String channelOf(String conversation, AgentDeliveryContext delivery) {
         if (ConversationId.SYSTEM.equals(conversation)) {

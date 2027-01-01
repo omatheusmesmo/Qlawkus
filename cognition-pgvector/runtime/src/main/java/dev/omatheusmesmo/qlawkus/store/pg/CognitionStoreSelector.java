@@ -31,6 +31,8 @@ import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSessionStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownSoulStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownUserProfileStore;
 import dev.omatheusmesmo.qlawkus.store.markdown.MarkdownWorkingMemoryStore;
+import dev.omatheusmesmo.qlawkus.usage.MarkdownUsageLog;
+import dev.omatheusmesmo.qlawkus.usage.UsageLog;
 import io.quarkus.arc.Unremovable;
 
 /**
@@ -146,6 +148,12 @@ public class CognitionStoreSelector {
     @ApplicationScoped
     ActivityLog activity(Instance<MarkdownActivityLog> markdown, Instance<PgActivityLog> postgres,
             Instance<HybridActivityLog> hybrid) {
+        return pick(markdown, postgres, hybrid);
+    }
+
+    @Produces
+    @ApplicationScoped
+    UsageLog usage(Instance<MarkdownUsageLog> markdown, Instance<PgUsageLog> postgres, Instance<HybridUsageLog> hybrid) {
         return pick(markdown, postgres, hybrid);
     }
 

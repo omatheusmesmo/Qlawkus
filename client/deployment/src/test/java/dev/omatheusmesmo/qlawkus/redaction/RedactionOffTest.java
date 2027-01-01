@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.redaction;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.mock;
 
 import java.util.List;
 
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.omatheusmesmo.qlawkus.usage.UsageRecorder;
 
 /** Off is the default, and nothing of the redaction may then stand between the agent and the provider. */
 class RedactionOffTest {
@@ -16,21 +18,25 @@ class RedactionOffTest {
     private static final String CARD = "4111111111111111";
 
     private final Redaction off = Redaction.disabled();
-    private final ModelTiers tiers = new ModelTiers(off);
+    private final UsageRecorder usage = mock(UsageRecorder.class);
+    private final ModelTiers tiers = new ModelTiers(off, usage);
 
     @Test
-    void theTiersAreTheBareProviderModels() {
+    void theTiersAreTheCountedProviderModels() {
         ChatModel chat = new ChatModel() {
         };
         StreamingChatModel streaming = new StreamingChatModel() {
         };
 
-        assertSame(chat, tiers.primary(chat));
-        assertSame(chat, tiers.secondary(chat));
-        assertSame(chat, tiers.fallback(chat));
-        assertSame(streaming, tiers.streamingPrimary(streaming));
-        assertSame(streaming, tiers.streamingSecondary(streaming));
-        assertSame(streaming, tiers.streamingFallback(streaming));
+        assertEquals(new TierChatModel("primary", chat, off, usage), tiers.primary(chat));
+        assertEquals(new TierChatModel("secondary", chat, off, usage), tiers.secondary(chat));
+        assertEquals(new TierChatModel("fallback", chat, off, usage), tiers.fallback(chat));
+        assertEquals(new TierStreamingChatModel("primary", streaming, off, usage),
+                tiers.streamingPrimary(streaming));
+        assertEquals(new TierStreamingChatModel("secondary", streaming, off, usage),
+                tiers.streamingSecondary(streaming));
+        assertEquals(new TierStreamingChatModel("fallback", streaming, off, usage),
+                tiers.streamingFallback(streaming));
     }
 
     @Test

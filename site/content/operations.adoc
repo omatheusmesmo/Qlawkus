@@ -766,6 +766,35 @@ Many providers charge less for input tokens they serve from a prompt cache. `cac
 
 The cached count comes from the OpenAI-compatible usage field `prompt_tokens_details.cached_tokens`. Every provider kind is read this way, but a provider that does not send the field leaves the count unknown, and its calls are priced as if nothing was cached. The Ollama fallback never reports one. xref:architecture.adoc#_what_a_provider_can_cache[What a provider can cache] says what keeps the prompt cacheable.
 
+[#usage]
+=== Usage per day
+
+The agent also keeps its own totals, so "what did yesterday cost" needs no metrics server. Every answer of a chat model adds to the line of its day, its tier and what it was made for:
+
+[source,shell]
+----
+curl -u qlawkus:PASSWORD 'localhost:8742/api/admin/usage?from=2027-01-01&to=2027-01-31'
+----
+
+Without dates the answer covers the last 30 days, and one request covers at most 366. It has a `total` and one entry in `lines` for each day, tier and origin:
+
+[cols="1,3",options="header"]
+|===
+|Field |Meaning
+
+|`day` |The day in `qlawkus.agent.timezone`.
+|`tier` |The model tier that answered: `primary`, `secondary` or `fallback`.
+|`origin` |`chat` (your turns on any channel), `scheduled` (scheduled tasks, routines and messages from another session), `heartbeat`, `crew`, or `maintenance` (work outside a turn: what the agent learns from a finished conversation, the nightly jobs on memory and skills, and specialist runs).
+|`calls` |Answers received. A call that failed is not counted, even if the provider charges for it.
+|`callsWithoutUsage` |Answers in which the provider sent no token counts. When this is not zero, the tokens of the line are a lower bound.
+|`inputTokens`, `cachedInputTokens`, `outputTokens` |The counts the provider returned. The cached tokens are part of the input.
+|`pricedCalls`, `estimatedCost` |How many of the calls had a price, and the sum of their estimates in `currency`. The cost is `null` when no call had one.
+|===
+
+The cost is an estimate from the prices you entered above, at the time of each call, so it is not your invoice and a later price change does not alter past days. Embeddings, speech and the post-turn decisions are not in the totals.
+
+The totals follow `qlawkus.cognition.backend`: one file per day under `<qlawkus.agent.state.root>/usage/`, or the `model_usage` table on `pgvector` and `hybrid`. They hold only numbers, never text. They are written in the background right after each call, so a store that is down does not delay an answer: the sums wait in memory and go with the next call, and only a process that is killed before that loses them.
+
 === The agent reading its own telemetry
 
 Everything above is written for a person at a dashboard. The `self-observe` capability hands the same signals to the agent, so "why was my last answer slow", "which tool failed today" or "did memory recall anything" are questions it can answer by looking rather than guessing. It adds four tools:
