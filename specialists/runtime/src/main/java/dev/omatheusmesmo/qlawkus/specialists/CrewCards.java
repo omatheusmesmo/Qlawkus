@@ -95,6 +95,9 @@ final class CrewCards {
             CrewWorker worker = crew.workers().get(index);
             card.field(mark(worker.state()), "Worker " + (index + 1),
                     new UntrustedText(CrewWorkerOutline.cardLabel(worker, crew, false)));
+            if (worker.worktree() != null && worker.worktree().exists()) {
+                card.field("Worktree " + (index + 1), new UntrustedText(worker.worktree().describe()));
+            }
         }
     }
 

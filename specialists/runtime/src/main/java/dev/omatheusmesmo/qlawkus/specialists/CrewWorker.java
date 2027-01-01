@@ -8,15 +8,15 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
  * One worker on the board, with what it was granted, the model tier it runs on, the approvals decided for it,
- * any owner questions it raised, any owner notes targeted at it, its retry count, and whether what it wrote may
- * follow from content it read from outside. A failure keeps the type of the error only, never its message, except for
- * the tool call ceiling, whose text names the setting.
+ * any owner questions it raised, any owner notes targeted at it, its retry count, its git worktree, and whether
+ * what it wrote may follow from content it read from outside. A failure keeps the type of the error only, never
+ * its message, except for the tool call ceiling, whose text names the setting.
  */
 @RegisterForReflection
 public record CrewWorker(String name, String brief, CrewGrant grant, SpecialistsConfig.Tier model,
         List<String> after, boolean requiresSuccess, WorkerState state, Instant queuedAt, Instant startedAt,
         Instant finishedAt, String result, String error, List<CrewApproval> approvals, long tokens,
-        List<CrewQuestion> questions, List<CrewNote> notes, int retries, boolean readOutside) {
+        List<CrewQuestion> questions, List<CrewNote> notes, int retries, boolean readOutside, CrewWorktree worktree) {
 
     static final int MAX_NOTES = 5;
     private static final int MAX_APPROVALS = 20;
@@ -27,6 +27,14 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
         approvals = approvals == null ? List.of() : List.copyOf(approvals);
         questions = questions == null ? List.of() : List.copyOf(questions);
         notes = notes == null ? List.of() : List.copyOf(notes);
+    }
+
+    public CrewWorker(String name, String brief, CrewGrant grant, SpecialistsConfig.Tier model,
+            List<String> after, boolean requiresSuccess, WorkerState state, Instant queuedAt, Instant startedAt,
+            Instant finishedAt, String result, String error, List<CrewApproval> approvals, long tokens,
+            List<CrewQuestion> questions, List<CrewNote> notes, int retries, boolean readOutside) {
+        this(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt, finishedAt, result, error,
+                approvals, tokens, questions, notes, retries, readOutside, null);
     }
 
     public CrewWorker(String name, String brief, CrewGrant grant, SpecialistsConfig.Tier model,
@@ -65,7 +73,7 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
                 .map(note -> note.status() == NoteStatus.QUEUED ? note.delivered(at) : note)
                 .toList();
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, WorkerState.RUNNING, queuedAt, at,
-                null, null, null, approvals, tokens, questions, updatedNotes, retries, readOutside);
+                null, null, null, approvals, tokens, questions, updatedNotes, retries, readOutside, worktree);
     }
 
     CrewWorker finished(WorkerState outcome, Instant at, String output, String errorType) {
@@ -73,23 +81,28 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
                 .map(CrewNote::undelivered)
                 .toList();
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, outcome, queuedAt, startedAt, at,
-                output, errorType, approvals, tokens, questions, updatedNotes, retries, readOutside);
+                output, errorType, approvals, tokens, questions, updatedNotes, retries, readOutside, worktree);
     }
 
     CrewWorker retried(Instant at) {
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, WorkerState.QUEUED, at, null, null,
-                null, null, approvals, tokens, questions, notes, retries + 1, false);
+                null, null, approvals, tokens, questions, notes, retries + 1, false, worktree);
     }
 
     /** The worker once its last request showed the model content from outside, so what it wrote may follow from it. */
     CrewWorker withReadOutside() {
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
-                finishedAt, result, error, approvals, tokens, questions, notes, retries, true);
+                finishedAt, result, error, approvals, tokens, questions, notes, retries, true, worktree);
+    }
+
+    CrewWorker withWorktree(CrewWorktree updated) {
+        return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
+                finishedAt, result, error, approvals, tokens, questions, notes, retries, readOutside, updated);
     }
 
     CrewWorker withTokens(long updatedTokens) {
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
-                finishedAt, result, error, approvals, updatedTokens, questions, notes, retries, readOutside);
+                finishedAt, result, error, approvals, updatedTokens, questions, notes, retries, readOutside, worktree);
     }
 
     CrewWorker withApproval(CrewApproval approval) {
@@ -98,7 +111,7 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
         next.add(approval);
         List<CrewApproval> bounded = next.subList(Math.max(0, next.size() - MAX_APPROVALS), next.size());
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
-                finishedAt, result, error, bounded, tokens, questions, notes, retries, readOutside);
+                finishedAt, result, error, bounded, tokens, questions, notes, retries, readOutside, worktree);
     }
 
     CrewWorker withQuestion(CrewQuestion question) {
@@ -116,7 +129,7 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
         }
         List<CrewQuestion> bounded = next.subList(Math.max(0, next.size() - MAX_QUESTIONS_STORED), next.size());
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
-                finishedAt, result, error, approvals, tokens, bounded, notes, retries, readOutside);
+                finishedAt, result, error, approvals, tokens, bounded, notes, retries, readOutside, worktree);
     }
 
     CrewWorker withNote(CrewNote note) {
@@ -132,6 +145,6 @@ public record CrewWorker(String name, String brief, CrewGrant grant, Specialists
                 .map(note -> note.status() == NoteStatus.QUEUED ? note.delivered(at) : note)
                 .toList();
         return new CrewWorker(name, brief, grant, model, after, requiresSuccess, state, queuedAt, startedAt,
-                finishedAt, result, error, approvals, tokens, questions, updatedNotes, retries, readOutside);
+                finishedAt, result, error, approvals, tokens, questions, updatedNotes, retries, readOutside, worktree);
     }
 }

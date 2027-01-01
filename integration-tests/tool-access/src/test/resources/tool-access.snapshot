@@ -19,6 +19,7 @@ createEmailDraft	CREATE	INFERRED	own	stays
 createEvent	CREATE	INFERRED	own	leaves with attendeeEmails
 createOrUpdateSkill	CREATE	INFERRED	own	stays	not gated
 createSpecialist	CREATE	INFERRED	own	stays	outlives the turn
+createWorktree	CREATE	INFERRED	own	stays
 crewStatus	READ	DECLARED	outside	stays	view of crew
 deleteAchievement	DELETE	INFERRED	own	stays
 deleteEvent	DELETE	INFERRED	own	stays
@@ -59,6 +60,7 @@ listSessions	READ	INFERRED	own	stays
 listSkillSources	READ	INFERRED	outside	stays
 listSkillsInSource	READ	INFERRED	outside	stays
 listSpecialists	READ	INFERRED	own	stays
+listWorktrees	READ	INFERRED	own	stays	view of worktree
 makeDirectory	CREATE	DECLARED	own	stays
 mcpAuthorizationStatus	READ	DECLARED	own	stays
 modifyEmailLabels	UPDATE	DECLARED	own	stays
@@ -76,6 +78,7 @@ readSheet	READ	INFERRED	outside	stays
 registerArtifact	CREATE	DECLARED	own	stays
 rememberFact	CREATE	DECLARED	own	stays	not gated
 removeMcpConnection	DELETE	INFERRED	own	stays
+removeWorktree	DELETE	INFERRED	own	stays
 replyToEmail	SEND	INFERRED	own	leaves
 requestHostAccess	READ	DECLARED	own	stays
 respondWithVoice	READ	DECLARED	own	stays

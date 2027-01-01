@@ -70,6 +70,9 @@ public record CrewTemplate(
             ArrayNode after = entry.putArray("after");
             task.after().forEach(after::add);
             entry.put("requiresSuccess", task.requiresSuccess());
+            if (task.worktree() != null) {
+                entry.put("worktree", task.worktree());
+            }
         }
         try {
             byte[] encoded = CANONICAL_JSON.writeValueAsBytes(root);

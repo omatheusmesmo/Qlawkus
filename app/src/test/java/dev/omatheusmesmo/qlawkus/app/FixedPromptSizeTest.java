@@ -47,7 +47,7 @@ class FixedPromptSizeTest {
     private static final int MAX_SYSTEM_PROMPT = 5_500;
     private static final int MAX_ALL_TOOLS = 33_000;
     private static final int MAX_TOOL = 1_200;
-    private static final List<String> TOOLKITS = List.of("crew-templates", "heartbeat", "mcp", "skill-hub");
+    private static final List<String> TOOLKITS = List.of("crew-templates", "heartbeat", "mcp", "skill-hub", "worktrees");
 
     /** The definitions that were longer than the limit when it was set. They may only shrink. */
     private static final Map<String, Integer> LONGER_TOOLS = Map.of(

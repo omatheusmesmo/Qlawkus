@@ -142,7 +142,7 @@ public class CrewTemplateService {
                 : tasks.stream()
                         .map(task -> task == null ? null
                                 : new TaskInput(task.name(), task.brief(), task.access(), task.tools(), task.model(),
-                                        task.after(), task.requiresSuccess()))
+                                        task.after(), task.requiresSuccess(), task.worktree()))
                         .toList();
         CrewTemplate draft = validateAndBuild(new TemplateInput(id, title, taskInputs, placeholders, false, false),
                 false, false, null);
@@ -291,7 +291,7 @@ public class CrewTemplateService {
                 : input.tasks().stream()
                         .map(task -> task == null ? null
                                 : new CrewTask(task.name(), task.brief(), task.access(), task.tools(), task.model(),
-                                        task.after(), task.requiresSuccess()))
+                                        task.after(), task.requiresSuccess(), null, task.worktree()))
                         .toList();
         List<SpecialistsConfig.Tier> permitted = models();
         CrewService.validatePlan(input.title(), crewTasks, config.crew(), permitted, redactor::redact);
@@ -300,7 +300,7 @@ public class CrewTemplateService {
                 .map(task -> {
                     CrewGrant grant = CrewService.grantOf(task);
                     return new CrewTemplateTask(task.name(), task.brief().strip(), grant.access(), grant.tools(),
-                            CrewService.modelOf(task), CrewService.afterOf(task), task.requiresSuccess());
+                            CrewService.modelOf(task), CrewService.afterOf(task), task.requiresSuccess(), task.worktree());
                 })
                 .toList();
         Instant now = clock.instant();
@@ -336,7 +336,8 @@ public class CrewTemplateService {
 
     private static String previewOf(CrewTemplate template) {
         String tasks = template.tasks().stream()
-                .map(task -> task.name() + ":" + task.access().word())
+                .map(task -> task.name() + ":" + task.access().word()
+                        + (task.worktree() == null ? "" : " in a worktree of " + task.worktree()))
                 .collect(Collectors.joining(", "));
         return "Crew template " + template.id() + " (\"" + template.title() + "\": " + tasks + ")";
     }
@@ -357,6 +358,11 @@ public class CrewTemplateService {
     }
 
     public record TaskInput(String name, String brief, String access, List<String> tools, String model,
-            List<String> after, boolean requiresSuccess) {
+            List<String> after, boolean requiresSuccess, String worktree) {
+
+        public TaskInput(String name, String brief, String access, List<String> tools, String model,
+                List<String> after, boolean requiresSuccess) {
+            this(name, brief, access, tools, model, after, requiresSuccess, null);
+        }
     }
 }

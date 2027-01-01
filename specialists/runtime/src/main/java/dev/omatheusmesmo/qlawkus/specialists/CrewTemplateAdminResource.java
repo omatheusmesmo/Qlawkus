@@ -117,7 +117,7 @@ public class CrewTemplateAdminResource {
                             .map(task -> task == null ? null
                                     : new CrewTemplateService.TaskInput(task.name(), task.brief(), task.access(),
                                             task.tools(), task.model(), task.after(),
-                                            Boolean.TRUE.equals(task.requiresSuccess())))
+                                            Boolean.TRUE.equals(task.requiresSuccess()), task.worktree()))
                             .toList();
             return new CrewTemplateService.TemplateInput(id, title, mapped, placeholders, confirmed, unattended);
         }
@@ -125,6 +125,6 @@ public class CrewTemplateAdminResource {
 
     @RegisterForReflection
     record TaskRequest(String name, String brief, String access, List<String> tools, String model, List<String> after,
-            @JsonAlias("requires-success") Boolean requiresSuccess) {
+            @JsonAlias("requires-success") Boolean requiresSuccess, String worktree) {
     }
 }

@@ -177,6 +177,9 @@ final class CrewResultFrame {
             }
             text.append('\n');
         }
+        if (worker.worktree() != null && worker.worktree().exists()) {
+            text.append("worktree with its work: ").append(worker.worktree().describe()).append('\n');
+        }
         text.append(worker.result() == null || worker.result().isBlank() ? "no result" : worker.result());
         return text.toString();
     }
