@@ -11,7 +11,12 @@ import io.quarkus.qute.TemplateData;
 @TemplateData
 public record UpcomingRun(String label, String kind, Instant at, TimeLabel when) {
 
+    /** Whether a pause of autonomous work holds the run. The background jobs are upkeep and go on. */
+    public boolean agentTask() {
+        return "task".equals(kind);
+    }
+
     public String kindLabel() {
-        return "task".equals(kind) ? "Agent task" : "Background job";
+        return agentTask() ? "Agent task" : "Background job";
     }
 }

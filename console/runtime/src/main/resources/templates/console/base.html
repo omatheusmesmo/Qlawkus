@@ -98,6 +98,13 @@
         </div>
     </aside>
     <main class="content" id="main" tabindex="-1">
+{#if inject:consoleAutonomy.paused}
+        <div class="setup-banner autonomy-banner" role="status">
+            <span><strong>Autonomous work is paused.</strong> {#if inject:consoleAutonomy.unreadable}The saved state could not be read, so nothing starts by itself until you resume it.{#else}Scheduled tasks, routines, the heartbeat and new crews do not start.{/if}</span>
+            <button class="btn btn-primary btn-sm" type="button" hx-post="/api/admin/autonomy/resume" hx-swap="none"
+                    data-refresh-on-success>Resume</button>
+        </div>
+{/if}
 {#insert /}
     </main>
 </div>

@@ -28,6 +28,20 @@
         <p class="muted">Loading status...</p>
     </div>
 </section>
+<section class="panel" aria-labelledby="ov-autonomy-title">
+    <h2 class="panel-title" id="ov-autonomy-title">Autonomous work</h2>
+    <div class="panel-body autonomy-row" data-paused="{inject:consoleAutonomy.paused}">
+        {#if inject:consoleAutonomy.paused}
+        <p><span class="pill pill-warn">Paused</span> {#include console/time t=inject:consoleAutonomy.since /}{#if inject:consoleAutonomy.skipped} Did not start: <span class="mono">{inject:consoleAutonomy.skipped}</span>.{/if}</p>
+        <button class="btn btn-primary" type="button" hx-post="/api/admin/autonomy/resume" hx-swap="none"
+                data-refresh-on-success>Resume</button>
+        {#else}
+        <p><span class="pill pill-ok">On</span> Scheduled tasks, routines, the heartbeat and crews start by themselves.</p>
+        <button class="btn btn-secondary" type="button" hx-post="/api/admin/autonomy/pause" hx-swap="none"
+                data-refresh-on-success>Pause</button>
+        {/if}
+    </div>
+</section>
 {#if thought && !needsSetup}
 <section class="panel" aria-labelledby="ov-thought-title">
     <h2 class="panel-title" id="ov-thought-title">Thought</h2>
