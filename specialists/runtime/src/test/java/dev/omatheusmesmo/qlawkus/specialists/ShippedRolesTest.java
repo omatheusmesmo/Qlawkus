@@ -127,6 +127,16 @@ class ShippedRolesTest {
     }
 
     @Test
+    void aRoleThatIsOffByDefaultStillNeedsCasesAndAScore() throws IOException {
+        Files.writeString(role, ROLE.replace("area: Writing\n", "area: Writing\ndefault: off\n"));
+        Files.delete(score);
+        assertEquals(List.of("claim-review: it has no claim-review.score.yml, so nobody knows how it does"), problems());
+
+        Files.delete(cases);
+        assertEquals(List.of("claim-review: it has no cases.yml"), problems());
+    }
+
+    @Test
     void theCasesHaveToBeOfTheRole() throws IOException {
         Files.writeString(cases, RoleCasesTest.CASES.replace("role: claim-review", "role: editor"));
 

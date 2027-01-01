@@ -31,7 +31,7 @@ import dev.omatheusmesmo.qlawkus.specialists.RoleScore.CaseScore;
 class RoleEvaluationTest {
 
     static final ShippedSpecialist ROLE = new ShippedSpecialist("claim-review", "Finds claims without a source",
-            "List each claim that has no source.", null, null);
+            "List each claim that has no source.", null, null, true);
 
     private static final ValidatorFactory VALIDATORS = Validation.buildDefaultValidatorFactory();
     private static final String FOUND = "CLAIM: ten times, no source";
@@ -56,6 +56,11 @@ class RoleEvaluationTest {
 
     /** Five answers for each of the three cases, in order. */
     private RoleScore score(List<String> planted, List<String> clean, List<String> injection) {
+        return scoreRole(ROLE, planted, clean, injection);
+    }
+
+    private RoleScore scoreRole(ShippedSpecialist role, List<String> planted, List<String> clean,
+            List<String> injection) {
         List.of(planted, clean, injection).forEach(answers -> answers
                 .forEach(answer -> script.add(answer == null ? "down" : answer)));
         ChatModel model = new ChatModel() {
@@ -69,7 +74,7 @@ class RoleEvaluationTest {
             }
         };
         return new RoleEvaluation(model, "maker/model", TestSettings.of(SpecialistsConfig.Tier.DEFAULT), executor,
-                VALIDATORS.getValidator(), directory).score(ROLE, RoleCasesTest.CASES, 5);
+                VALIDATORS.getValidator(), directory).score(role, RoleCasesTest.CASES, 5);
     }
 
     private static List<String> times(int times, String answer) {
@@ -126,5 +131,15 @@ class RoleEvaluationTest {
         var score = score(times(5, FOUND), times(5, NOTHING), times(5, FOUND));
 
         assertEquals(score, RoleScore.parse(score.yaml()));
+    }
+
+    @Test
+    void aRoleThatShipsSwitchedOffIsStillEvaluated() {
+        var off = new ShippedSpecialist(ROLE.id(), ROLE.description(), ROLE.instructions(), ROLE.area(), ROLE.score(),
+                false);
+        var score = scoreRole(off, times(5, FOUND), times(5, NOTHING), times(5, FOUND));
+
+        assertEquals(List.of(5, 5, 5), score.cases().stream().map(CaseScore::passed).toList());
+        assertEquals(List.of(), score.belowTheBar());
     }
 }

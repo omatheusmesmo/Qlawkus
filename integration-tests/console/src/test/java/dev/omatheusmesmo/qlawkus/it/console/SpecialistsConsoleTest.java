@@ -60,7 +60,8 @@ class SpecialistsConsoleTest {
                 .body(containsString("id=\"specialist-editor\""))
                 .body(containsString("href=\"/console/specialists\""));
         owner().get("/console/specialists.js").then().statusCode(200)
-                .body(containsString("textContent"));
+                .body(containsString("textContent"))
+                .body(containsString("Off until you turn it on"));
         owner().get(API).then().statusCode(200).body("models[0]", equalTo("DEFAULT"));
         owner().body(profile("../outside", "Review the supplied changes.", true)).post(API).then().statusCode(400);
 
@@ -139,6 +140,31 @@ class SpecialistsConsoleTest {
         }
         owner().get(API).then().statusCode(200).body(shipped + ".origin", equalTo("SHIPPED"))
                 .body(shipped + ".instructions", containsString("no evidence"));
+    }
+
+    @Test
+    void aRoleShippedOffStartsDisabledAndReturnsOffWhenRestored() {
+        String id = "finance-statement-reviewer";
+        String entry = "specialists.find { it.id == '" + id + "' }";
+        try {
+            owner().get(API).then().statusCode(200)
+                    .body(entry + ".origin", equalTo("SHIPPED"))
+                    .body(entry + ".enabled", equalTo(false))
+                    .body(entry + ".defaultOff", equalTo(true));
+            owner().body(run(id)).post(API + "/runs").then().statusCode(409);
+
+            String instructions = owner().get(API).then().extract().path(entry + ".instructions");
+            owner().body(profile(id, instructions, true)).put(API + "/" + id).then().statusCode(200)
+                    .body("origin", equalTo("OVERRIDDEN"))
+                    .body("enabled", equalTo(true))
+                    .body("defaultOff", equalTo(true));
+        } finally {
+            owner().delete(API + "/" + id);
+        }
+        owner().get(API).then().statusCode(200)
+                .body(entry + ".origin", equalTo("SHIPPED"))
+                .body(entry + ".enabled", equalTo(false))
+                .body(entry + ".defaultOff", equalTo(true));
     }
 
     @Test

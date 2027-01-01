@@ -14,7 +14,7 @@ Review this diff with code-reviewer. It should only rename a method.
 
 A role judges only the text it gets, so give it everything the table names. When that is not enough, it answers `NOT ENOUGH EVIDENCE` and says what is missing.
 
-Every role is on from the start. Switch one off, change it or copy it in the *Library* on the xref:console.adoc#_specialists[Specialists page] of the console. `qlawkus.specialists.shipped.enabled=false` turns all of them off. See xref:architecture.adoc#_shipped_roles[Shipped roles] for what an upgrade does to a role you changed, and xref:architecture.adoc#_bounded_specialist_delegation[Bounded specialist delegation] for the limits of a run.
+Most roles are on from the start. Roles that read sensitive material (`contract-reader` and `finance-statement-reviewer`) are off until you turn them on in the *Library*, because they are reading aids and not legal or financial advice. Switch any role on or off, change it or copy it in the *Library* on the xref:console.adoc#_specialists[Specialists page] of the console. `qlawkus.specialists.shipped.enabled=false` turns all of them off. See xref:architecture.adoc#_shipped_roles[Shipped roles] for what an upgrade does to a role you changed, and xref:architecture.adoc#_bounded_specialist_delegation[Bounded specialist delegation] for the limits of a run.
 
 == The roles
 
@@ -151,6 +151,18 @@ The score says how many test answers were right. Each role is asked at least thr
 [cols="2,4,4,4,1",options="header"]
 |===
 |Role |Purpose |What to give it |What comes back |Score
+
+|`contract-reader`
+|Explains a contract or terms excerpt in plain words for the stated side (off until you turn it on)
+|The excerpt and which side you are on
+|Obligations, permissions, money, renewal, how to end it and one sided wording with clause numbers, ending with one line saying it is not legal advice
+|15 of 15
+
+|`finance-statement-reviewer`
+|Reviews a list of personal expenses for totals, subscriptions and unusual charges (off until you turn it on)
+|A list of transactions with account numbers removed
+|Row count, totals by category, repeated charges, duplicate or unusual charges, and up to 3 questions
+|15 of 15
 
 |`meeting-notes`
 |Turns raw notes or a transcript into decisions, actions and open questions

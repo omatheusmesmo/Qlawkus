@@ -22,7 +22,8 @@ record ShippedRoles(Path roles, Path evaluations) {
     List<ShippedSpecialist> all() {
         return names(roles).stream().filter(name -> name.endsWith(".md")).map(name -> {
             var file = SpecialistFile.parse(text(roles.resolve(name)));
-            return new ShippedSpecialist(file.name(), file.description(), file.instructions(), file.area(), null);
+            return new ShippedSpecialist(file.name(), file.description(), file.instructions(), file.area(), null,
+                    file.enabledByDefault());
         }).toList();
     }
 

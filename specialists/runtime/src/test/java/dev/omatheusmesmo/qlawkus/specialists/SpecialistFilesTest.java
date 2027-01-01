@@ -75,7 +75,7 @@ class SpecialistFilesTest {
 
         assertEquals(List.of("color", "area", "tools", "model"), imported.ignored());
         assertEquals(new SpecialistView("risk-review", "Finds risks", BODY, SpecialistsConfig.Tier.DEFAULT, false,
-                SpecialistView.Origin.OWNER, false, null, null), imported.specialist());
+                SpecialistView.Origin.OWNER, false, null, null, false), imported.specialist());
     }
 
     @ParameterizedTest

@@ -478,7 +478,7 @@ area: Writing
 List each claim in the supplied text that has no evidence next to it.
 ----
 
-`name` is the file name without `.md` and `description` (up to 200 characters) tells the agent when to choose the role. `area` is optional, up to 40 characters, and is the heading the role gets in the library of the console. The instructions hold up to 6,000 characters, the same as a specialist of your own. A shipped role always uses the `default` tier and has no tools. The files are read when the application is built, and one that breaks a rule, or an id shipped twice, fails that build. Quarkus only looks into a jar that has a Jandex index, which every Quarkus extension has: add one to a plain jar that ships roles.
+`name` is the file name without `.md` and `description` (up to 200 characters) tells the agent when to choose the role. `area` is optional, up to 40 characters, and is the heading the role gets in the library of the console. `default` is optional and accepts `on` (the default) or `off`; a role with `default: off` starts disabled until you turn it on. The instructions hold up to 6,000 characters, the same as a specialist of your own. A shipped role always uses the `default` tier and has no tools. The files are read when the application is built, and one that breaks a rule, or an id shipped twice, fails that build. Quarkus only looks into a jar that has a Jandex index, which every Quarkus extension has: add one to a plain jar that ships roles.
 
 A role can bring the result of its evaluation in `<id>.score.yml` next to it, and the console shows how many test answers were right, with which model and on which day. A score of other instructions fails the build, and a role whose instructions you changed shows no score.
 
