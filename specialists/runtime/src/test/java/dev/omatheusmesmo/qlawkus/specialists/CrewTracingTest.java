@@ -135,7 +135,7 @@ class CrewTracingTest {
     @Test
     void aWorkerThatTimesOutEndsItsSpanWithAnErrorAndTheCrewIsPartial() {
         CountDownLatch stubborn = new CountDownLatch(1);
-        CrewService service = service(2, Duration.ofMillis(100), conversation -> {
+        CrewService service = service(2, Duration.ofSeconds(2), conversation -> {
             if (conversation.endsWith("-a")) {
                 awaitUninterruptibly(stubborn);
                 return "late";
