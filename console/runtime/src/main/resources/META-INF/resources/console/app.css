@@ -393,7 +393,11 @@ body {
 }
 
 .setup-banner strong { color: var(--accent-ink); }
-.setup-banner:hover { background: rgba(245, 130, 31, 0.18); }
+.autonomy-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: 0 0 28px; }
+.autonomy-banner > span, .autonomy-row > p { flex: 1 1 20rem; }
+.autonomy-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.autonomy-row p { margin: 0; }
+a.setup-banner:hover { background: rgba(245, 130, 31, 0.18); }
 
 .status-line { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 

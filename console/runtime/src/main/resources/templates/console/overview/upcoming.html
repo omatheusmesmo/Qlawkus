@@ -6,6 +6,7 @@
     <li class="upcoming-row" data-kind="{run.kind}" data-at="{run.at}">
         <span class="upcoming-when">{#if run.when}{#include console/time t=run.when /}{/if}</span>
         <span class="upcoming-label">{run.label}</span>
+        {#if run.agentTask && inject:consoleAutonomy.paused}<span class="pill pill-warn">Held</span>{/if}
         <span class="ov-chip ov-chip-muted upcoming-kind">{run.kindLabel}</span>
     </li>
     {/for}

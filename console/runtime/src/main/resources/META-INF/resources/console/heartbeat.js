@@ -12,6 +12,7 @@
     const refreshButton = panel.querySelector("[data-heartbeat-refresh]");
     const result = panel.querySelector("[data-heartbeat-result]");
     const output = (id, value) => panel.querySelector('[data-heartbeat="' + id + '"]').textContent = value;
+    const enabledLabel = panel.dataset.held === "true" ? "Enabled, held while autonomous work is paused" : "Enabled";
     const formatTime = (value, fallback) => value ? new Date(value).toLocaleString() : fallback;
 
     function display(status) {
@@ -30,7 +31,7 @@
         provider.value = settings.provider || "";
 
         const last = status.lastRun;
-        const localStatus = status.storageAvailable ? (settings.enabled ? "Enabled" : "Disabled") : "Storage unavailable";
+        const localStatus = status.storageAvailable ? (settings.enabled ? enabledLabel : "Disabled") : "Storage unavailable";
         output("state", localStatus);
         output("next", formatTime(status.nextRun, "Not scheduled"));
         output("last", last ? String(last.outcome).toLowerCase().replaceAll("_", " ") + " · "

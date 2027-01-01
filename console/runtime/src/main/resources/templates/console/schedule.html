@@ -73,7 +73,11 @@
                     <td data-label="Destination">{row.provider} <span class="mono">{row.chat}</span></td>
                     <td class="mono" data-label="Next run">{#if row.nextFireTime}{#include console/time t=row.nextFireTime /}{#else}not scheduled{/if}</td>
                     <td data-label="Status">
+                        {#if row.active && inject:consoleAutonomy.paused}
+                        <span class="pill pill-warn" title="Not run while autonomous work is paused">Held</span>
+                        {#else}
                         <span class="pill {#if row.active}pill-ok{#else}pill-err{/if}">{row.statusLabel}</span>
+                        {/if}
                     </td>
                     <td data-label="Actions">
                         <button class="btn btn-danger btn-sm" hx-delete="/api/admin/scheduled-tasks/{row.id}"
@@ -118,7 +122,7 @@
 <div id="sched-result" class="result"></div>
 
 {#if heartbeatAvailable}
-<section class="panel" id="heartbeat" aria-labelledby="heartbeat-title">
+<section class="panel" id="heartbeat" data-held="{inject:consoleAutonomy.paused}" aria-labelledby="heartbeat-title">
     <h2 class="panel-title" id="heartbeat-title">Heartbeat</h2>
     <p class="muted">Check schedule health and curated memory on an interval. Enable notifications by choosing an accepted owner chat.</p>
     <dl class="sched-facts">

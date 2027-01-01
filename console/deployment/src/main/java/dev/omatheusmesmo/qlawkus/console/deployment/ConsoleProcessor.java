@@ -6,6 +6,7 @@ import org.jboss.jandex.AnnotationInstance;
 import org.jboss.jandex.ClassInfo;
 import org.jboss.jandex.DotName;
 
+import dev.omatheusmesmo.qlawkus.console.ConsoleAutonomy;
 import dev.omatheusmesmo.qlawkus.console.ConsoleFeatures;
 import dev.omatheusmesmo.qlawkus.console.ConsoleNavigation;
 import dev.omatheusmesmo.qlawkus.console.ConsoleResource;
@@ -98,7 +99,7 @@ class ConsoleProcessor {
                         CognitionConsoleResource.class, ConfigConsoleResource.class, DiagnosticsConsoleResource.class,
                         ScheduleConsoleResource.class,
                         ChatConsoleResource.class, SessionsConsoleResource.class, ConsoleNavigation.class,
-                        ConsoleFeatures.class, McpConsoleResource.class,
+                        ConsoleAutonomy.class, ConsoleFeatures.class, McpConsoleResource.class,
                         ArtifactsConsoleResource.class, SpecialistsConsoleResource.class,
                         OverviewConsoleResource.class, FirstTasks.class, FirstTasksConsoleResource.class)
                 .setUnremovable()
