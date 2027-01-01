@@ -279,7 +279,7 @@ Voice is not a page of its own: it is a full-screen layer on the Chat page. With
 ++++
 <picture>
 <source srcset="{html-image-root}console/specialists-dark.png" media="(prefers-color-scheme: dark)">
-<img src="{html-image-root}console/specialists-light.png" alt="The Specialists page with the catalog and the form for a new specialist" width="1280" height="800" loading="lazy">
+<img src="{html-image-root}console/specialists-light.png" alt="The Specialists page with your specialists, the library of shipped roles and the form for a new specialist" width="1280" height="800" loading="lazy">
 </picture>
 ++++
 
