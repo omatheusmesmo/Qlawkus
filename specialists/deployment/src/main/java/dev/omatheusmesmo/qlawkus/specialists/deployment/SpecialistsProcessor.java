@@ -12,6 +12,7 @@ import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateStore;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTemplateTools;
 import dev.omatheusmesmo.qlawkus.specialists.CrewToolAvailability;
 import dev.omatheusmesmo.qlawkus.specialists.CrewTools;
+import dev.omatheusmesmo.qlawkus.specialists.ShippedCrewTemplates;
 import dev.omatheusmesmo.qlawkus.specialists.ShippedSpecialists;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistAdminResource;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistTools;
@@ -53,6 +54,17 @@ class SpecialistsProcessor {
         return SyntheticBeanBuildItem.configure(ShippedSpecialists.class)
                 .scope(Singleton.class)
                 .runtimeValue(recorder.shipped(files.roles()))
+                .done();
+    }
+
+    @BuildStep
+    @Record(ExecutionTime.STATIC_INIT)
+    SyntheticBeanBuildItem shippedCrewTemplates(SpecialistsRecorder recorder, ApplicationArchivesBuildItem archives) {
+        var files = new ShippedCrewTemplateFiles();
+        archives.getAllApplicationArchives().forEach(files::collect);
+        return SyntheticBeanBuildItem.configure(ShippedCrewTemplates.class)
+                .scope(Singleton.class)
+                .runtimeValue(recorder.shippedTemplates(files.templates()))
                 .done();
     }
 }

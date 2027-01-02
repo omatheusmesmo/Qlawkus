@@ -1,5 +1,6 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -62,16 +63,17 @@ public class CrewTemplateTools implements FollowUpTools {
             + "placeholders and fixed worker grants.")
     public String listCrewTemplates() {
         return authorized(() -> {
-            List<CrewTemplate> entries = templates.list();
+            List<CrewTemplateView> entries = templates.views();
             if (entries.isEmpty()) {
                 return "No crew templates registered.";
             }
             StringBuilder text = new StringBuilder();
-            for (CrewTemplate template : entries) {
+            for (CrewTemplateView template : entries) {
                 if (!text.isEmpty()) {
                     text.append('\n');
                 }
-                text.append(header(template));
+                text.append(header(template.id(), template.title(), template.confirmed(), template.unattended(),
+                        template.origin() == CrewTemplateView.Origin.SHIPPED));
                 if (!template.placeholders().isEmpty()) {
                     text.append(" placeholders: ").append(String.join(", ", template.placeholders()));
                 }
@@ -85,7 +87,7 @@ public class CrewTemplateTools implements FollowUpTools {
 
     @ToolAccess(AccessClass.READ)
     @ViewOf("crew template")
-    @Tool("Show a saved crew template without running it: its placeholders and each task's grant and full brief. "
+    @Tool("Show a saved crew template without running it: its budget, placeholders and each task's grant and full brief. "
             + "With values, also show the Inputs block every worker's brief would end with.")
     public String viewCrewTemplate(
             @P("Crew template id from listCrewTemplates.") String id,
@@ -93,7 +95,14 @@ public class CrewTemplateTools implements FollowUpTools {
         return authorized(() -> {
             CrewTemplateService.Preview preview = templates.preview(id, values);
             CrewTemplate template = preview.template();
-            StringBuilder text = new StringBuilder(header(template));
+            CrewTemplateService.Budget budget = templates.budget();
+            StringBuilder text = new StringBuilder(
+                    header(template.id(), template.title(), template.confirmed(), template.unattended(),
+                            preview.shipped()))
+                    .append("\nBudget: up to ").append(budget.maxToolCalls()).append(" tool calls per worker, ")
+                    .append(formatDuration(budget.workerTimeout())).append(" per worker, ")
+                    .append(formatDuration(budget.maxDuration())).append(" total, ")
+                    .append(budget.contextTokens()).append(" context tokens per worker");
             for (CrewTemplateTask task : template.tasks()) {
                 text.append("\n\n").append(task.name()).append(": ").append(grant(task)).append('\n')
                         .append(task.brief());
@@ -158,9 +167,21 @@ public class CrewTemplateTools implements FollowUpTools {
         });
     }
 
-    private static String header(CrewTemplate template) {
-        return template.id() + " [" + (template.confirmed() ? "confirmed" : "draft")
-                + (template.unattended() ? ", unattended" : "") + "] \"" + template.title() + '"';
+    private static String header(String id, String title, boolean confirmed, boolean unattended, boolean shipped) {
+        return id + " [" + (confirmed ? "confirmed" : "draft")
+                + (shipped ? ", shipped" : "")
+                + (unattended ? ", unattended" : "") + "] \"" + title + '"';
+    }
+
+    private static String formatDuration(Duration duration) {
+        long seconds = duration.toSeconds();
+        if (seconds > 0 && seconds % 3600 == 0) {
+            return (seconds / 3600) + "h";
+        }
+        if (seconds > 0 && seconds % 60 == 0) {
+            return (seconds / 60) + "m";
+        }
+        return seconds + "s";
     }
 
     private static String grant(CrewTemplateTask task) {

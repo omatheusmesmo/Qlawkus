@@ -113,7 +113,7 @@ class CrewToolsTest {
     @Test
     void theCrewIsOnUnlessTheOwnerTurnsItOff() throws NoSuchMethodException {
         assertEquals("true", defaultOf("enabled"));
-        assertEquals("4", defaultOf("maxWorkers"));
+        assertEquals("5", defaultOf("maxWorkers"));
         assertEquals("2", defaultOf("concurrency"));
         assertEquals("10m", defaultOf("workerTimeout"));
         assertEquals("4000", defaultOf("maxResultChars"));

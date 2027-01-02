@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -8,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -34,6 +36,7 @@ public class CrewTemplateService {
     static final int MAX_TEMPLATES = 64;
     static final int MAX_PLACEHOLDERS = 16;
     static final int MAX_PLACEHOLDER_VALUE = 200;
+    private static final String SHIPPED_READ_ONLY = "A shipped crew template is read only. Copy it to make changes.";
     private static final Pattern PLACEHOLDER_NAME = Pattern.compile("[a-z][a-z0-9_-]{0,31}");
 
     private final CrewTemplateStore store;
@@ -43,21 +46,28 @@ public class CrewTemplateService {
     private final SecretRedactor redactor;
     private final ApprovalGate approvals;
     private final Clock clock;
+    private final ShippedCrewTemplates shipped;
     private final ObjectMapper json = JsonMapper.builder().build();
 
     @Inject
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
-            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals) {
-        this(store, crews, catalog, config, redactor, approvals, Clock.systemUTC());
+            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, ShippedCrewTemplates shipped) {
+        this(store, crews, catalog, config, redactor, approvals, Clock.systemUTC(), shipped);
     }
 
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistsConfig config, SecretRedactor redactor,
             ApprovalGate approvals, Clock clock) {
-        this(store, crews, null, config, redactor, approvals, clock);
+        this(store, crews, null, config, redactor, approvals, clock, ShippedCrewTemplates.EMPTY);
     }
 
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
             SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, Clock clock) {
+        this(store, crews, catalog, config, redactor, approvals, clock, ShippedCrewTemplates.EMPTY);
+    }
+
+    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
+            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, Clock clock,
+            ShippedCrewTemplates shipped) {
         this.store = store;
         this.crews = crews;
         this.catalog = catalog;
@@ -65,19 +75,42 @@ public class CrewTemplateService {
         this.redactor = redactor;
         this.approvals = approvals;
         this.clock = clock;
+        this.shipped = shipped == null ? ShippedCrewTemplates.EMPTY : shipped;
     }
 
     boolean hasTemplates() {
-        return store.hasTemplates();
+        return store.hasTemplates() || (config.shipped().enabled() && !shipped.all().isEmpty());
+    }
+
+    Budget budget() {
+        SpecialistsConfig.CrewSettings settings = config.crew();
+        return new Budget(settings.maxToolCalls(), settings.workerTimeout(), settings.maxDuration(),
+                settings.contextTokens());
     }
 
     public synchronized List<CrewTemplate> list() {
-        return store.list();
+        return List.copyOf(merged(store.loadMap()).values());
+    }
+
+    synchronized List<CrewTemplateView> views() {
+        Map<String, CrewTemplate> owned = store.loadMap();
+        return merged(owned).values().stream()
+                .map(template -> CrewTemplateView.of(template, originOf(template.id(), owned)))
+                .toList();
     }
 
     public synchronized CrewTemplate get(String id) {
-        return store.find(id)
+        return Optional.ofNullable(merged(store.loadMap()).get(id))
                 .orElseThrow(() -> new SpecialistProblem(404, "That crew template does not exist."));
+    }
+
+    synchronized CrewTemplateView view(String id) {
+        Map<String, CrewTemplate> owned = store.loadMap();
+        CrewTemplate template = merged(owned).get(id);
+        if (template == null) {
+            throw new SpecialistProblem(404, "That crew template does not exist.");
+        }
+        return CrewTemplateView.of(template, originOf(id, owned));
     }
 
     List<SpecialistsConfig.Tier> models() {
@@ -89,7 +122,7 @@ public class CrewTemplateService {
         boolean unattended = input != null && Boolean.TRUE.equals(input.unattended());
         CrewTemplate draft = validateAndBuild(input, confirmed, unattended, null);
         Map<String, CrewTemplate> templates = store.loadMap();
-        if (templates.containsKey(draft.id())) {
+        if (merged(templates).containsKey(draft.id())) {
             throw new SpecialistProblem(409, "That crew template id already exists.");
         }
         if (templates.size() >= MAX_TEMPLATES) {
@@ -107,6 +140,9 @@ public class CrewTemplateService {
         Map<String, CrewTemplate> templates = store.loadMap();
         CrewTemplate existing = templates.get(id);
         if (existing == null) {
+            if (offered(id).isPresent()) {
+                throw new SpecialistProblem(409, SHIPPED_READ_ONLY);
+            }
             throw new SpecialistProblem(404, "That crew template does not exist.");
         }
         boolean confirmed = input.confirmed() == null ? existing.confirmed() : input.confirmed();
@@ -121,6 +157,9 @@ public class CrewTemplateService {
         Map<String, CrewTemplate> templates = store.loadMap();
         CrewTemplate existing = templates.get(id);
         if (existing == null) {
+            if (offered(id).isPresent()) {
+                throw new SpecialistProblem(409, SHIPPED_READ_ONLY);
+            }
             throw new SpecialistProblem(404, "That crew template does not exist.");
         }
         if (existing.confirmed()) {
@@ -135,6 +174,9 @@ public class CrewTemplateService {
     public synchronized void delete(String id) {
         Map<String, CrewTemplate> templates = store.loadMap();
         if (templates.remove(id) == null) {
+            if (offered(id).isPresent()) {
+                throw new SpecialistProblem(409, SHIPPED_READ_ONLY);
+            }
             throw new SpecialistProblem(404, "That crew template does not exist.");
         }
         store.saveAll(templates.values());
@@ -154,7 +196,7 @@ public class CrewTemplateService {
         CrewTemplate draft = validateAndBuild(new TemplateInput(id, title, taskInputs, placeholders, false, false),
                 false, false, null);
         Map<String, CrewTemplate> templates = store.loadMap();
-        if (templates.containsKey(draft.id())) {
+        if (merged(templates).containsKey(draft.id())) {
             throw new SpecialistProblem(409, "That crew template id already exists.");
         }
         if (templates.size() >= MAX_TEMPLATES) {
@@ -219,7 +261,7 @@ public class CrewTemplateService {
         }
         CrewTemplate template;
         synchronized (this) {
-            template = store.find(id)
+            template = Optional.ofNullable(merged(store.loadMap()).get(id))
                     .orElseThrow(() -> new SpecialistProblem(404, "That crew template does not exist."));
         }
         if (!template.confirmed()) {
@@ -236,17 +278,19 @@ public class CrewTemplateService {
      */
     Preview preview(String id, Map<String, String> values) {
         CrewTemplate template = get(id);
+        boolean isShipped = view(id).origin() == CrewTemplateView.Origin.SHIPPED;
         if (values == null || values.isEmpty()) {
-            return new Preview(template, Optional.empty());
+            return new Preview(template, isShipped, Optional.empty());
         }
         Map<String, String> cleanValues = validatePlaceholderValues(template, values);
-        return new Preview(template, Optional.of(CrewResultFrame.inputsBlock(template.placeholders(), cleanValues)));
+        return new Preview(template, isShipped,
+                Optional.of(CrewResultFrame.inputsBlock(template.placeholders(), cleanValues)));
     }
 
     Crew run(String id, Map<String, String> values, CrewOrigin origin, String request, boolean requireUnattended) {
         CrewTemplate template;
         synchronized (this) {
-            template = store.find(id)
+            template = Optional.ofNullable(merged(store.loadMap()).get(id))
                     .orElseThrow(() -> new SpecialistProblem(404, "That crew template does not exist."));
         }
         if (!template.confirmed()) {
@@ -301,7 +345,8 @@ public class CrewTemplateService {
                                         task.after(), task.requiresSuccess(), null, task.worktree(), task.specialist()))
                         .toList();
         List<SpecialistsConfig.Tier> permitted = models();
-        CrewService.validatePlan(input.title(), crewTasks, config.crew(), permitted, redactor::redact);
+        CrewService.validatePlan(input.title(), crewTasks, config.crew().maxWorkers(), config.crew().maxDepth(), permitted,
+                redactor::redact);
         List<String> placeholders = validatePlaceholders(input.placeholders());
         List<CrewTemplateTask> storedTasks = crewTasks.stream()
                 .map(task -> {
@@ -321,7 +366,7 @@ public class CrewTemplateService {
                 createdAt, now, confirmedAt);
     }
 
-    private static List<String> validatePlaceholders(List<String> raw) {
+    static List<String> validatePlaceholders(List<String> raw) {
         if (raw == null || raw.isEmpty()) {
             return List.of();
         }
@@ -351,10 +396,32 @@ public class CrewTemplateService {
         return "Crew template " + template.id() + " (\"" + template.title() + "\": " + tasks + ")";
     }
 
+    private Optional<ShippedCrewTemplate> offered(String id) {
+        return config.shipped().enabled() ? shipped.find(id) : Optional.empty();
+    }
+
+    private CrewTemplateView.Origin originOf(String id, Map<String, CrewTemplate> owned) {
+        return !owned.containsKey(id) && offered(id).isPresent()
+                ? CrewTemplateView.Origin.SHIPPED
+                : CrewTemplateView.Origin.OWNER;
+    }
+
+    private Map<String, CrewTemplate> merged(Map<String, CrewTemplate> owned) {
+        Map<String, CrewTemplate> all = new TreeMap<>();
+        if (config.shipped().enabled()) {
+            shipped.all().forEach(template -> all.put(template.id(), template.toCrewTemplate()));
+        }
+        all.putAll(owned);
+        return all;
+    }
+
     record ProposalOutcome(CrewTemplate template, String requestId) {
     }
 
-    record Preview(CrewTemplate template, Optional<String> inputs) {
+    record Preview(CrewTemplate template, boolean shipped, Optional<String> inputs) {
+    }
+
+    record Budget(int maxToolCalls, Duration workerTimeout, Duration maxDuration, int contextTokens) {
     }
 
     public record TemplateInput(String id, String title, List<TaskInput> tasks, List<String> placeholders,

@@ -100,6 +100,30 @@ After three failures in a row, the agent stops calling the backend for 30 second
 immediately. The pause is logged once as `Web search paused`; the first search after it reaches the backend again.
 The pause is kept in memory and fixed at 30 seconds, so a restart clears it.
 
+== Research crew template
+
+The `specialists` extension ships a read-only crew template named `research` for answering questions with cited
+sources instead of a single turn of search snippets. It takes four inputs (`question`, `angle-1`, `angle-2`,
+`angle-3`), each up to 200 characters, passed as untrusted data inside `<crew-inputs>`:
+
+* Three parallel researchers (`research-1`, `research-2`, `research-3`), each limited to `read` access and only
+  `searchWeb` and `fetchUrl`, collect claims with exact quotes and `http` or `https` addresses.
+* `checker` runs after the researchers using the shipped `fact-checker` role (`read` access, `fetchUrl` only) to
+  mark each claim as supported, contradicted or unsupported against its source.
+* `writer` runs after `checker` (`read` access, `fetchUrl` only, so that text from a page cannot make it read
+  anything private) and writes the report. Every factual claim carries its address.
+  Claims that are unsupported, contradicted or lack a source go under *Unverified* instead of being stated as fact
+  or dropped.
+
+All page text and predecessor output are treated as untrusted data. The template is confirmed and can never be
+marked `unattended`. Call `viewCrewTemplate` before starting to inspect its briefs and active crew budget
+(`max-tool-calls`, `worker-timeout`, `max-duration` and `context-tokens`). If a researcher fails or runs out of time
+or tool calls, `checker` and `writer` still run with what finished and the closing reply reports the partial run.
+
+To change the template, use *Copy* under *Crew templates* on xref:console.adoc#_specialists[Specialists] to save an
+editable copy of your own. Setting `qlawkus.specialists.shipped.enabled=false` hides shipped templates while keeping
+your copies. See xref:architecture.adoc#_crew_templates[Crew templates] for how templates run and stay bounded.
+
 == Replace the engine
 
 A distribution may supply a CDI bean implementing LangChain4j's `WebSearchEngine`. The extension's

@@ -96,7 +96,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private static final int MAX_BRIEF = 2_000;
     private static final int MAX_REQUEST = 2_000;
     private static final int MAX_TOOLS = 30;
-    private static final int MAX_DEPTH = 4;
+    static final int MAX_DEPTH = 4;
     private static final int MAX_APPROVAL_SUMMARY = 500;
     private static final int MAX_QUESTION_CHARS = 500;
     private static final int MAX_QUESTION_OPTIONS = 4;
@@ -1837,16 +1837,16 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     }
 
     void validate(String title, List<CrewTask> tasks) {
-        validatePlan(title, tasks, settings, permitted, redactor);
+        validatePlan(title, tasks, settings.maxWorkers(), settings.maxDepth(), permitted, redactor);
     }
 
-    static void validatePlan(String title, List<CrewTask> tasks, SpecialistsConfig.CrewSettings settings,
+    static void validatePlan(String title, List<CrewTask> tasks, int maxWorkers, int maxDepth,
             List<SpecialistsConfig.Tier> permitted, UnaryOperator<String> redactor) {
         if (title == null || title.isBlank() || title.strip().length() > MAX_TITLE) {
             throw SpecialistProblem.invalid("The title must be 1 to " + MAX_TITLE + " characters.");
         }
-        if (tasks == null || tasks.isEmpty() || tasks.size() > settings.maxWorkers()) {
-            throw SpecialistProblem.invalid("A crew takes 1 to " + settings.maxWorkers() + " tasks.");
+        if (tasks == null || tasks.isEmpty() || tasks.size() > maxWorkers) {
+            throw SpecialistProblem.invalid("A crew takes 1 to " + maxWorkers + " tasks.");
         }
         Set<String> names = new HashSet<>();
         for (CrewTask task : tasks) {
@@ -1882,11 +1882,10 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         if (looksSecret(title, redactor) || tasks.stream().anyMatch(task -> looksSecret(task.brief(), redactor))) {
             throw SpecialistProblem.invalid("Crew titles and briefs must not contain credentials.");
         }
-        validateDependencies(tasks, names, settings);
+        validateDependencies(tasks, names, Math.clamp(maxDepth, 1, MAX_DEPTH));
     }
 
-    private static void validateDependencies(List<CrewTask> tasks, Set<String> names,
-            SpecialistsConfig.CrewSettings settings) {
+    private static void validateDependencies(List<CrewTask> tasks, Set<String> names, int limit) {
         Map<String, List<String>> graph = new HashMap<>();
         for (CrewTask task : tasks) {
             List<String> after = afterOf(task);
@@ -1907,7 +1906,6 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         for (CrewTask task : tasks) {
             maxDepth = Math.max(maxDepth, measureDepth(task.name(), graph, visit, depths));
         }
-        int limit = Math.max(1, Math.min(settings.maxDepth(), MAX_DEPTH));
         if (maxDepth > limit) {
             throw SpecialistProblem.invalid("Task dependency depth " + maxDepth + " exceeds the limit of "
                     + limit + ".");
