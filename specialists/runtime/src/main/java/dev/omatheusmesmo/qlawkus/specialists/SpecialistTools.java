@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.specialists;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -67,7 +68,7 @@ public class SpecialistTools implements ApprovalSummary {
     public String listSpecialists() {
         return authorized(() -> {
             String entries = catalog.list().stream()
-                    .map(SpecialistTools::summary)
+                    .map(this::summary)
                     .collect(Collectors.joining("\n"));
             return "Permitted model tiers: " + catalog.models() + "\nSnapshot limit: " + runner.snapshotLimit() + "\n"
                     + (entries.isEmpty() ? "No specialists registered." : entries);
@@ -108,9 +109,11 @@ public class SpecialistTools implements ApprovalSummary {
         });
     }
 
-    private static String summary(SpecialistDefinition definition) {
+    private String summary(SpecialistDefinition definition) {
+        List<String> tools = catalog.toolsOf(definition.id());
+        String toolNote = tools.isEmpty() ? "" : ", tools: " + String.join(", ", tools);
         return definition.id() + " (" + definition.model() + ", " + (definition.enabled() ? "enabled" : "disabled")
-                + ")" + (definition.description() == null ? "" : ": " + definition.description());
+                + toolNote + ")" + (definition.description() == null ? "" : ": " + definition.description());
     }
 
     private String authorized(Supplier<String> action) {

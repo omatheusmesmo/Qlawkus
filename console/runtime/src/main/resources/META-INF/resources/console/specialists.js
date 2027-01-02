@@ -165,6 +165,9 @@
         const meta = element("div", undefined, "spec-card-meta");
         meta.append(element("span", modelNames[specialist.model] ?? specialist.model, "chip"));
         if (originNames[specialist.origin]) meta.append(element("span", originNames[specialist.origin], "chip"));
+        if (specialist.tools && specialist.tools.length) {
+            meta.append(element("span", "reads " + specialist.tools.join(", "), "chip mono"));
+        }
         const offByDefault = specialist.defaultOff && !specialist.enabled && specialist.origin === "SHIPPED";
         if (offByDefault) meta.append(element("span", "Off until you turn it on", "chip"));
         if (specialist.shippedChanged) meta.append(element("span", "Shipped role has changed", "pill pill-warn"));

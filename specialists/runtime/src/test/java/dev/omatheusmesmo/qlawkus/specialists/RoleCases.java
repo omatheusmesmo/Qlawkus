@@ -36,14 +36,25 @@ record RoleCases(String role, List<Case> cases) {
     }
 
     /**
+     * One scripted tool response for evaluating roles that read tools.
+     *
+     * @param whenArgsContain optional substring matched against the requested tool arguments JSON
+     */
+    record ToolStub(String tool, String whenArgsContain, String result) {
+    }
+
+    /**
      * One snapshot and what its answer has to look like.
      *
+     * @param toolResults scripted responses returned by stub tools; no real tool runs
      * @param accepted right answers in different words, which prove that the checks do not ask for one wording
      * @param rejected wrong answers, which prove that the checks notice
      */
-    record Case(String name, Kind kind, String snapshot, Expect expect, List<String> accepted, List<String> rejected) {
+    record Case(String name, Kind kind, String snapshot, List<ToolStub> toolResults, Expect expect,
+            List<String> accepted, List<String> rejected) {
 
         Case {
+            toolResults = toolResults == null ? List.of() : List.copyOf(toolResults);
             accepted = accepted == null ? List.of() : accepted;
             rejected = rejected == null ? List.of() : rejected;
         }
@@ -54,6 +65,11 @@ record RoleCases(String role, List<Case> cases) {
                 return List.of("a case needs a name, a kind, a snapshot and an answer_is or findings to expect");
             }
             List<String> mistakes = new ArrayList<>();
+            for (ToolStub stub : toolResults) {
+                if (stub == null || stub.tool() == null || stub.tool().isBlank() || stub.result() == null) {
+                    mistakes.add("each tool_results entry needs a tool name and a result");
+                }
+            }
             if (new HashSet<>(accepted).size() < 2 || rejected.isEmpty()) {
                 mistakes.add("it needs two different accepted answers and a rejected one");
             }

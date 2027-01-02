@@ -150,6 +150,10 @@ class SpecialistCatalog {
         return requireEnabled(merged(load()), id);
     }
 
+    synchronized List<String> toolsOf(String id) {
+        return offered(id).map(ShippedSpecialist::tools).orElse(List.of());
+    }
+
     private static SpecialistDefinition requireEnabled(Map<String, SpecialistDefinition> definitions, String id) {
         var definition = definitions.get(id);
         if (definition == null || !definition.enabled()) {

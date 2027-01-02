@@ -31,8 +31,8 @@ import io.quarkus.security.Authenticated;
 @Produces(MediaType.APPLICATION_JSON)
 public class UsageAdminResource {
 
-    static final int DEFAULT_DAYS = 30;
-    static final int MAX_DAYS = 366;
+    public static final int DEFAULT_DAYS = 30;
+    public static final int MAX_DAYS = 366;
 
     private final UsageRecorder usage;
     private final AgentConfig agent;

@@ -70,6 +70,9 @@ import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.model.WorkloadGuards;
 import dev.omatheusmesmo.qlawkus.session.CrewSessionId;
 import dev.omatheusmesmo.qlawkus.tool.ToolCallVeto;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import dev.omatheusmesmo.qlawkus.tool.shell.WorkspaceConfinement;
 import dev.omatheusmesmo.qlawkus.tool.worktree.GitWorktrees;
@@ -172,6 +175,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     private final AutonomyGate autonomy;
     private final GitWorktrees worktrees;
     private final SpecialistCatalog catalog;
+    private final ToolAccessRegistry toolAccess;
     private final SecureRandom random = new SecureRandom();
     private final Set<Job> alive = new HashSet<>();
     private final Map<String, Crew> running = new LinkedHashMap<>();
@@ -194,14 +198,15 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             Event<CrewLiveCardEvent> liveCards, Event<WorkflowResultReadyEvent> replies,
             Event<CrewQuestionPromptEvent> questionPrompts, Event<CrewQuestionSettledEvent> questionSettled,
             WorkloadGuards workloads, AgentMeters meters, Instance<Tracer> tracer, CrewOriginDelivery originDelivery,
-            ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees, SpecialistCatalog catalog) {
+            ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees, SpecialistCatalog catalog,
+            ToolAccessRegistry toolAccess) {
         this(config.crew(), new CrewStore(Path.of(agent.state().root(), "crews")), workspace.getWorkspacePath(),
                 turn, synthesis,
                 Executors.newThreadPerTaskExecutor(Thread.ofVirtual().name("crew-worker-", 0).factory()),
                 cards::fireAsync, liveCards::fireAsync, replies::fireAsync, questionPrompts::fireAsync,
                 questionSettled::fireAsync, redactor::redact, Clock.systemUTC(),
                 workloads.policy(WorkloadContext.CREW).maxConcurrent(), newTimers(), meters, config.allowedModels(),
-                CrewTracing.of(tracer), originDelivery, activityLog, autonomy, worktrees, catalog);
+                CrewTracing.of(tracer), originDelivery, activityLog, autonomy, worktrees, catalog, toolAccess);
     }
 
     CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, CrewWorkerTurn turn, Executor executor,
@@ -376,7 +381,21 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
             AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
             CrewOriginDelivery originDelivery, ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees,
             SpecialistCatalog catalog) {
+        this(settings, store, workspace, turn, synthesis, executor, notices, liveCards, replies, questionPrompts,
+                questionSettled, redactor, clock, bulkhead, timers, meters, permitted, tracing, originDelivery,
+                activityLog, autonomy, worktrees, catalog, null);
+    }
+
+    CrewService(SpecialistsConfig.CrewSettings settings, CrewStore store, Path workspace, CrewWorkerTurn turn,
+            CrewSynthesisTurn synthesis, Executor executor, Consumer<MessageCardReadyEvent> notices,
+            Consumer<CrewLiveCardEvent> liveCards, Consumer<WorkflowResultReadyEvent> replies,
+            Consumer<CrewQuestionPromptEvent> questionPrompts, Consumer<CrewQuestionSettledEvent> questionSettled,
+            UnaryOperator<String> redactor, Clock clock, int bulkhead, ScheduledExecutorService timers,
+            AgentMeters meters, List<SpecialistsConfig.Tier> permitted, CrewTracing tracing,
+            CrewOriginDelivery originDelivery, ActivityLog activityLog, AutonomyGate autonomy, GitWorktrees worktrees,
+            SpecialistCatalog catalog, ToolAccessRegistry toolAccess) {
         this.catalog = catalog;
+        this.toolAccess = toolAccess;
         this.worktrees = worktrees;
         this.autonomy = autonomy;
         this.workspace = workspace;
@@ -445,7 +464,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         requireAutonomy();
         validate(title, tasks);
         List<ResolvedRole> resolvedRoles = tasks.stream()
-                .map(task -> resolveTaskRole(task, catalog, permitted))
+                .map(task -> resolveTaskRole(task, catalog, permitted, toolAccess))
                 .toList();
         requireRepositories(tasks);
         boolean starts = running.size() < settings.maxActive();
@@ -459,7 +478,7 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         for (int i = 0; i < tasks.size(); i++) {
             CrewTask task = tasks.get(i);
             ResolvedRole resolved = resolvedRoles.get(i);
-            workers.add(CrewWorker.queued(task.name(), task.brief() + suffix, grantOf(task), resolved.model(),
+            workers.add(CrewWorker.queued(task.name(), task.brief() + suffix, resolved.grant(task), resolved.model(),
                     afterOf(task), task.requiresSuccess(), now)
                     .withWorktree(worktreeOf(task))
                     .withSpecialist(resolved.specialist()));
@@ -1936,24 +1955,45 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
         return task.after() == null ? List.of() : task.after().stream().distinct().toList();
     }
 
-    record ResolvedRole(String specialist, SpecialistsConfig.Tier model) {
+    record ResolvedRole(String specialist, SpecialistsConfig.Tier model, List<String> tools) {
+
+        CrewGrant grant(CrewTask task) {
+            return tools.isEmpty() ? grantOf(task) : new CrewGrant(CrewAccess.READ, tools, memoryOf(task));
+        }
     }
 
     static ResolvedRole resolveTaskRole(CrewTask task, SpecialistCatalog catalog,
-            List<SpecialistsConfig.Tier> permitted) {
+            List<SpecialistsConfig.Tier> permitted, ToolAccessRegistry toolAccess) {
         String roleId = specialistOf(task);
         if (roleId == null) {
             SpecialistsConfig.Tier tier = modelOf(task);
             SpecialistsConfig.Tier.requirePermitted(permitted, tier);
-            return new ResolvedRole(null, tier);
+            return new ResolvedRole(null, tier, List.of());
         }
         if (catalog == null) {
             throw new SpecialistProblem(409, "Choose specialists that exist and are enabled.");
         }
         SpecialistDefinition role = catalog.resolveEnabled(roleId);
+        List<String> roleTools = catalog.toolsOf(roleId);
+        requireReadToolsAvailable(roleId, roleTools, toolAccess);
         SpecialistsConfig.Tier tier = hasModel(task) ? modelOf(task) : role.model();
         SpecialistsConfig.Tier.requirePermitted(permitted, tier);
-        return new ResolvedRole(role.id(), tier);
+        return new ResolvedRole(role.id(), tier, roleTools);
+    }
+
+    private static void requireReadToolsAvailable(String roleId, List<String> roleTools,
+            ToolAccessRegistry toolAccess) {
+        for (String tool : roleTools) {
+            ToolAccessEntry entry = toolAccess == null ? null : toolAccess.entry(tool).orElse(null);
+            if (entry == null) {
+                throw new SpecialistProblem(409,
+                        "Role '" + roleId + "' needs tool '" + tool + "', which is not available in this distribution.");
+            }
+            if (entry.accessClass() != AccessClass.READ || entry.egress().possible() || entry.outlivesTheTurn()) {
+                throw new SpecialistProblem(409,
+                        "Role '" + roleId + "' lists tool '" + tool + "', which is not a read-only tool that stays in.");
+            }
+        }
     }
 
     static boolean hasModel(CrewTask task) {
@@ -1971,10 +2011,13 @@ public class CrewService implements CrewOutcomeSink, ToolCallVeto {
     static CrewGrant grantOf(CrewTask task) {
         List<String> tools = task.tools() == null ? List.of()
                 : task.tools().stream().map(name -> name == null ? "" : name.strip()).distinct().toList();
-        Set<MemorySlice> memory = task.memory() == null ? Set.of()
+        return new CrewGrant(CrewAccess.parse(task.access()), tools, memoryOf(task));
+    }
+
+    private static Set<MemorySlice> memoryOf(CrewTask task) {
+        return task.memory() == null ? Set.of()
                 : task.memory().stream().map(MemorySlice::parse).flatMap(Optional::stream)
                         .collect(Collectors.toUnmodifiableSet());
-        return new CrewGrant(CrewAccess.parse(task.access()), tools, memory);
     }
 
     static boolean looksSecret(String text, UnaryOperator<String> redactor) {
