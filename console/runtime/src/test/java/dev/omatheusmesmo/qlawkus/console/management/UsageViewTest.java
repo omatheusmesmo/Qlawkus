@@ -54,6 +54,18 @@ class UsageViewTest {
     }
 
     @Test
+    void showsCacheWritesAndThinkingTokensWhenPresent() {
+        UsageView view = view(Map.of(
+                new UsageKey(FIRST, "primary", UsageOrigin.CHAT),
+                new UsageTotals(2, 0, 1_100, 800, 200, 500, 300, 2, new BigDecimal("1.25"))));
+
+        assertEquals("200", view.cacheWrite());
+        assertEquals("300", view.thinking());
+        assertEquals("200", view.rows().getFirst().cacheWrite());
+        assertEquals("300", view.rows().getFirst().thinking());
+    }
+
+    @Test
     void onlyAPastMonthHasANextOne() {
         assertNull(view(Map.of()).next());
         assertEquals("2026-12", view(Map.of()).previous());

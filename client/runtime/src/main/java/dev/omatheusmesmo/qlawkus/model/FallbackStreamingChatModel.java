@@ -176,17 +176,24 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
     private static ChatResponse runBridged(StreamingChatModel model, ChatRequest request,
             StreamingChatResponseHandler downstream, AtomicBoolean partialSent, String tier) {
         CompletableFuture<ChatResponse> future = new CompletableFuture<>();
+        AtomicBoolean textSent = new AtomicBoolean(false);
         StreamingChatResponseHandler bridge = new StreamingChatResponseHandler() {
 
             @Override
             public void onPartialResponse(String partial) {
                 partialSent.set(true);
+                if (partial != null && !partial.isBlank()) {
+                    textSent.set(true);
+                }
                 downstream.onPartialResponse(partial);
             }
 
             @Override
             public void onPartialResponse(PartialResponse partial, PartialResponseContext context) {
                 partialSent.set(true);
+                if (partial != null && partial.text() != null && !partial.text().isBlank()) {
+                    textSent.set(true);
+                }
                 downstream.onPartialResponse(partial, context);
             }
 
@@ -218,6 +225,12 @@ public class FallbackStreamingChatModel implements StreamingChatModel {
             @Override
             public void onCompleteResponse(ChatResponse response) {
                 ChatResponse answered = ServedTier.answered(tier, response);
+                try {
+                    IncompleteResponseException.check(answered, textSent.get());
+                } catch (IncompleteResponseException incomplete) {
+                    onError(incomplete);
+                    return;
+                }
                 downstream.onCompleteResponse(answered);
                 future.complete(answered);
             }

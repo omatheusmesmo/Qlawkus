@@ -49,11 +49,11 @@ class PgUsageLogTest {
     void theDatabaseAddsToTheLineOfTheDay() {
         assertInstanceOf(PgUsageLog.class, ClientProxy.unwrap(log));
 
-        log.add(Map.of(CHAT, new UsageTotals(1, 0, 1000, 900, 10, 1, new BigDecimal("0.0000012")), CREW,
+        log.add(Map.of(CHAT, new UsageTotals(1, 0, 1000, 900, 50, 10, 4, 1, new BigDecimal("0.0000012")), CREW,
                 new UsageTotals(1, 1, 0, 0, 0, 0, BigDecimal.ZERO)));
-        log.add(Map.of(CHAT, new UsageTotals(2, 1, 5, 0, 1, 1, new BigDecimal("0.25"))));
+        log.add(Map.of(CHAT, new UsageTotals(2, 1, 5, 0, 10, 1, 2, 1, new BigDecimal("0.25"))));
 
-        assertEquals(Map.of(CHAT, new UsageTotals(3, 1, 1005, 900, 11, 2, new BigDecimal("0.2500012")), CREW,
+        assertEquals(Map.of(CHAT, new UsageTotals(3, 1, 1005, 900, 60, 11, 6, 2, new BigDecimal("0.2500012")), CREW,
                 new UsageTotals(1, 1, 0, 0, 0, 0, BigDecimal.ZERO)), log.between(DAY, DAY));
         assertEquals(Map.of(), log.between(DAY.plusDays(1), DAY.plusDays(2)));
     }

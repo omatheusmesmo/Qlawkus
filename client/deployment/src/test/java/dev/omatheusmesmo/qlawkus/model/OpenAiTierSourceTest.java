@@ -2,6 +2,7 @@ package dev.omatheusmesmo.qlawkus.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
@@ -34,5 +35,7 @@ class OpenAiTierSourceTest {
         assertSame(streamingPrimary, source.streaming("primary"));
         assertSame(streamingSecondary, source.streaming("secondary"));
         assertSame(streamingFallback, source.streaming("fallback"));
+        assertThrows(IllegalArgumentException.class, () -> source.chat("unknown"));
+        assertThrows(IllegalArgumentException.class, () -> source.streaming("unknown"));
     }
 }

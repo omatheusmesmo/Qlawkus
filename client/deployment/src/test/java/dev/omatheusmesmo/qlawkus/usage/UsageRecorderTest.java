@@ -15,6 +15,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -34,7 +35,12 @@ import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.agent.AgentTurn;
 import dev.omatheusmesmo.qlawkus.agent.ConversationId;
 import dev.omatheusmesmo.qlawkus.config.CostConfig;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageNormalizer;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageSemantics;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
+import io.quarkiverse.langchain4j.cost.CacheTokenUsage;
+import io.quarkiverse.langchain4j.cost.CacheTokenUsageExtractor;
+import io.quarkiverse.langchain4j.cost.CacheTokenUsageResolver;
 import io.quarkiverse.langchain4j.cost.Cost;
 import io.quarkiverse.langchain4j.cost.CostEstimatorService;
 
@@ -134,6 +140,76 @@ class UsageRecorderTest {
         assertEquals(3, totals.calls());
         assertEquals(1, totals.pricedCalls());
         assertEquals(new BigDecimal("0.25"), totals.estimatedCost());
+    }
+
+    @Test
+    void anOldStoredFileWithoutCacheWriteOrThinkingLoadsAsZero() throws IOException {
+        Path file = Files.createDirectories(root.resolve("usage")).resolve(FIRST + ".json");
+        Files.writeString(file, """
+                [{"tier":"primary","origin":"CHAT","calls":2,"callsWithoutUsage":0,"inputTokens":500,
+                  "cachedInputTokens":300,"outputTokens":40,"pricedCalls":2,"estimatedCost":"0.15"}]
+                """);
+
+        UsageTotals totals = recorder(log()).between(FIRST, FIRST).values().iterator().next();
+        assertEquals(new UsageTotals(2, 0, 500, 300, 0, 40, 0, 2, new BigDecimal("0.15")), totals);
+    }
+
+    @Test
+    void cacheWritesAndThinkingTokensAreNormalizedAndPersisted() {
+        TokenUsageNormalizer normalizer = new TokenUsageNormalizer(
+                new CacheTokenUsageResolver(List.of(new CacheTokenUsageExtractor() {
+                    @Override
+                    public boolean supports(TokenUsage usage) {
+                        return usage instanceof BesideUsage;
+                    }
+
+                    @Override
+                    public CacheTokenUsage extract(TokenUsage usage) {
+                        BesideUsage beside = (BesideUsage) usage;
+                        return new CacheTokenUsage(beside.cacheRead, beside.cacheWrite);
+                    }
+                })),
+                List.of(new TokenUsageSemantics() {
+                    @Override
+                    public boolean supports(TokenUsage usage) {
+                        return usage instanceof BesideUsage;
+                    }
+
+                    @Override
+                    public boolean cacheBesideInput() {
+                        return true;
+                    }
+
+                    @Override
+                    public Integer thinkingTokens(TokenUsage usage) {
+                        return ((BesideUsage) usage).thinking;
+                    }
+
+                    @Override
+                    public boolean thinkingBesideOutput() {
+                        return true;
+                    }
+                }));
+        UsageRecorder before = new UsageRecorder(log(), delivery, Clock.fixed(LATE_EVENING, ZONE), worker::add,
+                costs, prices, normalizer);
+        before.answered("primary", UsageOrigin.CHAT, answer("m", new BesideUsage(100, 50, 800, 200, 75)));
+        before.onStop(null);
+
+        UsageTotals loaded = recorder(log()).between(FIRST, FIRST).values().iterator().next();
+        assertEquals(new UsageTotals(1, 0, 1_100, 800, 200, 125, 75, 0, BigDecimal.ZERO), loaded);
+    }
+
+    private static final class BesideUsage extends TokenUsage {
+        private final int cacheRead;
+        private final int cacheWrite;
+        private final int thinking;
+
+        private BesideUsage(int input, int output, int cacheRead, int cacheWrite, int thinking) {
+            super(input, output);
+            this.cacheRead = cacheRead;
+            this.cacheWrite = cacheWrite;
+            this.thinking = thinking;
+        }
     }
 
     @Test

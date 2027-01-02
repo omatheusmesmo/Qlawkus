@@ -24,8 +24,8 @@ import dev.omatheusmesmo.qlawkus.usage.UsageTotals;
  * @param withoutUsage the calls that the token counts miss
  */
 record UsageView(String month, String title, String previous, String next, String cost, String limit, String currency,
-        String calls, String input, String cached, String output, long withoutPrice, long withoutUsage,
-        List<UsageRow> rows) {
+        String calls, String input, String cached, String cacheWrite, String output, String thinking, long withoutPrice,
+        long withoutUsage, List<UsageRow> rows) {
 
     private static final int DECIMALS = 2;
     private static final DateTimeFormatter TITLE = DateTimeFormatter.ofPattern("MMMM uuuu", Locale.ENGLISH);
@@ -42,7 +42,8 @@ record UsageView(String month, String title, String previous, String next, Strin
                 total.pricedCalls() == 0 ? null : amount(total.estimatedCost(), DECIMALS) + " " + currency,
                 now && limit != null ? amount(limit, DECIMALS) + " " + currency : null, currency,
                 count(total.calls()), count(total.inputTokens()), count(total.cachedInputTokens()),
-                count(total.outputTokens()), total.calls() - total.pricedCalls(), total.callsWithoutUsage(),
+                count(total.cacheWriteInputTokens()), count(total.outputTokens()), count(total.thinkingTokens()),
+                total.calls() - total.pricedCalls(), total.callsWithoutUsage(),
                 lines.entrySet().stream().sorted(Map.Entry.comparingByKey(NEWEST_FIRST))
                         .map(line -> UsageRow.of(line.getKey(), line.getValue())).toList());
     }

@@ -20,7 +20,8 @@ import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.config.AgentConfig;
 import dev.omatheusmesmo.qlawkus.config.CostConfig;
-import dev.omatheusmesmo.qlawkus.model.CachedInputTokens;
+import dev.omatheusmesmo.qlawkus.model.NormalizedTokenUsage;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageNormalizer;
 import io.quarkiverse.langchain4j.cost.Cost;
 import io.quarkiverse.langchain4j.cost.CostEstimatorService;
 import io.quarkus.logging.Log;
@@ -39,6 +40,7 @@ public class UsageRecorder {
     private final Executor worker;
     private final CostEstimatorService costs;
     private final CostConfig prices;
+    private final TokenUsageNormalizer normalizer;
     private final Object writes = new Object();
     private Map<UsageKey, UsageTotals> pending = new HashMap<>();
     private boolean writing;
@@ -46,18 +48,24 @@ public class UsageRecorder {
 
     @Inject
     public UsageRecorder(UsageLog log, AgentDeliveryContext delivery, AgentConfig agent, ManagedExecutor worker,
-            CostEstimatorService costs, CostConfig prices) {
-        this(log, delivery, Clock.system(ZoneId.of(agent.timezone())), worker, costs, prices);
+            CostEstimatorService costs, CostConfig prices, TokenUsageNormalizer normalizer) {
+        this(log, delivery, Clock.system(ZoneId.of(agent.timezone())), worker, costs, prices, normalizer);
     }
 
     UsageRecorder(UsageLog log, AgentDeliveryContext delivery, Clock clock, Executor worker, CostEstimatorService costs,
             CostConfig prices) {
+        this(log, delivery, clock, worker, costs, prices, TokenUsageNormalizer.defaults());
+    }
+
+    UsageRecorder(UsageLog log, AgentDeliveryContext delivery, Clock clock, Executor worker, CostEstimatorService costs,
+            CostConfig prices, TokenUsageNormalizer normalizer) {
         this.log = log;
         this.delivery = delivery;
         this.clock = clock;
         this.worker = worker;
         this.costs = costs;
         this.prices = prices;
+        this.normalizer = normalizer;
         this.spent = Spent.sinceTheStart(LocalDate.now(clock));
     }
 
@@ -163,12 +171,14 @@ public class UsageRecorder {
     private UsageTotals totalsOf(ChatModelResponseContext answer) {
         TokenUsage usage = answer.chatResponse().tokenUsage();
         if (usage == null) {
-            return new UsageTotals(1, 1, 0, 0, 0, 0, BigDecimal.ZERO);
+            return new UsageTotals(1, 1, 0, 0, 0, 0, 0, 0, BigDecimal.ZERO);
         }
+        NormalizedTokenUsage normalized = normalizer.normalize(usage);
         Cost cost = prices.enabled() ? costs.estimate(answer) : null;
         boolean priced = cost != null && prices.currency().equals(cost.currencyCode());
-        return new UsageTotals(1, 0, count(usage.inputTokenCount()), count(CachedInputTokens.of(usage)),
-                count(usage.outputTokenCount()), priced ? 1 : 0, priced ? cost.number() : BigDecimal.ZERO);
+        return new UsageTotals(1, 0, count(normalized.inputTokens()), count(normalized.cachedInputTokens()),
+                count(normalized.cacheWriteInputTokens()), count(normalized.outputTokens()),
+                count(normalized.thinkingTokens()), priced ? 1 : 0, priced ? cost.number() : BigDecimal.ZERO);
     }
 
     private static long count(Integer tokens) {

@@ -7,6 +7,7 @@ import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
+import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.config.CostConfig;
 import io.quarkiverse.langchain4j.cost.CostEstimator;
 
@@ -42,10 +43,16 @@ public class TokenPriceCostEstimator implements CostEstimator {
     private static final BigDecimal MILLION = new BigDecimal(1_000_000);
 
     private final CostConfig config;
+    private final TokenUsageNormalizer normalizer;
+
+    public TokenPriceCostEstimator(CostConfig config) {
+        this(config, TokenUsageNormalizer.defaults());
+    }
 
     @Inject
-    public TokenPriceCostEstimator(CostConfig config) {
+    public TokenPriceCostEstimator(CostConfig config, TokenUsageNormalizer normalizer) {
         this.config = config;
+        this.normalizer = normalizer;
     }
 
     /**
@@ -69,16 +76,15 @@ public class TokenPriceCostEstimator implements CostEstimator {
 
     @Override
     public CostResult estimate(CostContext context) {
-        Integer cached = CachedInputTokens.of(context.responseContext().chatResponse().tokenUsage());
-        BigDecimal input = cost(withoutCached(context.inputTokens(), cached), inputPerMillion(context.model()));
-        BigDecimal cachedInput = cost(cached, cachedInputPerMillion(context.model()));
-        BigDecimal output = cost(context.outputTokens(), outputPerMillion(context.model()));
-        return new CostResult(input, output, cachedInput, null, config.currency());
-    }
-
-    /** The cached tokens are a part of the input count, so they leave it before the input rate is applied. */
-    private static Integer withoutCached(Integer input, Integer cached) {
-        return input == null || cached == null ? input : Integer.valueOf(input - cached);
+        TokenUsage raw = context.responseContext().chatResponse().tokenUsage();
+        NormalizedTokenUsage normalized = raw == null
+                ? new NormalizedTokenUsage(context.inputTokens(), null, null, context.outputTokens(), null)
+                : normalizer.normalize(raw);
+        BigDecimal input = cost(normalized.uncachedInputTokens(), inputPerMillion(context.model()));
+        BigDecimal cachedInput = cost(normalized.cachedInputTokens(), cachedInputPerMillion(context.model()));
+        BigDecimal cacheWriteInput = cost(normalized.cacheWriteInputTokens(), cacheWriteInputPerMillion(context.model()));
+        BigDecimal output = cost(normalized.outputTokens(), outputPerMillion(context.model()));
+        return new CostResult(input, output, cachedInput, cacheWriteInput, config.currency());
     }
 
     /**
@@ -102,6 +108,13 @@ public class TokenPriceCostEstimator implements CostEstimator {
         return price == null
                 ? config.cachedInputPerMillion().orElseGet(config::inputPerMillion)
                 : price.cachedInputPerMillion().orElseGet(price::inputPerMillion);
+    }
+
+    private BigDecimal cacheWriteInputPerMillion(String model) {
+        CostConfig.ModelPrice price = config.models().get(model);
+        return price == null
+                ? config.cacheWriteInputPerMillion().orElseGet(config::inputPerMillion)
+                : price.cacheWriteInputPerMillion().orElseGet(price::inputPerMillion);
     }
 
     private BigDecimal outputPerMillion(String model) {

@@ -43,10 +43,31 @@ class ActiveModelTest {
     }
 
     @Test
-    void theTimeoutFallsBackToTheExtensionThenToTenSeconds() {
+    void theTimeoutFallsBackToTheExtensionThenToGlobalThenToTenSeconds() {
         assertEquals(Duration.ofSeconds(20),
                 ActiveModel.of(config(Map.of("quarkus.langchain4j.openai.timeout", "20s"))).timeout("primary"));
+        assertEquals(Duration.ofSeconds(30),
+                ActiveModel.of(config(Map.of("quarkus.langchain4j.timeout", "30s"))).timeout("primary"));
         assertEquals(Duration.ofSeconds(10), ActiveModel.of(config(Map.of())).timeout("primary"));
+    }
+
+    @Test
+    void configuredKindOnlyReadsTheExplicitProperty() {
+        assertTrue(ActiveModel.of(config(Map.of("LLM_KIND", "mistral"))).configuredKind().isEmpty());
+        assertEquals(Optional.of("nvidia"),
+                ActiveModel.of(config(Map.of("qlawkus.openai.kind", "nvidia"))).configuredKind());
+    }
+
+    @Test
+    void endpointReadsTheProviderBaseUrlOrDefaultsOllamaToLocalhost() {
+        ActiveModel active = ActiveModel.of(config(Map.of(
+                "quarkus.langchain4j.\"primary\".chat-model.provider", "openai",
+                "quarkus.langchain4j.openai.\"primary\".base-url", "https://models.example/v1",
+                "quarkus.langchain4j.\"fallback\".chat-model.provider", "ollama")));
+
+        assertEquals(Optional.of("https://models.example/v1"), active.endpoint("primary", "chat-model"));
+        assertEquals(Optional.of("http://localhost:11434"), active.endpoint("fallback", "chat-model"));
+        assertTrue(active.endpoint("secondary", "chat-model").isEmpty());
     }
 
     @Test

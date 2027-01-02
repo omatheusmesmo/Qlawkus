@@ -14,6 +14,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
 
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -27,6 +28,7 @@ import dev.omatheusmesmo.qlawkus.model.ContextOverflowException;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
 import dev.omatheusmesmo.qlawkus.model.ModelScope;
 import dev.omatheusmesmo.qlawkus.model.ModelTier;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageNormalizer;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkus.logging.Log;
@@ -50,12 +52,15 @@ class SpecialistRunner {
     private final ChatModel fallback;
     private final SecretRedactor redactor;
     private final SpecialistsConfig config;
+    private final TokenUsageNormalizer normalizer;
     private final Semaphore group = new Semaphore(1);
     private final Semaphore slots = new Semaphore(2);
 
+    @Inject
     SpecialistRunner(SpecialistCatalog catalog, @VirtualThreads ExecutorService executor, ChatModel standard,
             @ModelTier("primary") ChatModel primary, @ModelTier("secondary") ChatModel secondary,
-            @ModelTier("fallback") ChatModel fallback, SecretRedactor redactor, SpecialistsConfig config) {
+            @ModelTier("fallback") ChatModel fallback, SecretRedactor redactor, SpecialistsConfig config,
+            TokenUsageNormalizer normalizer) {
         this.catalog = catalog;
         this.executor = executor;
         this.standard = standard;
@@ -64,6 +69,13 @@ class SpecialistRunner {
         this.fallback = fallback;
         this.redactor = redactor;
         this.config = config;
+        this.normalizer = normalizer;
+    }
+
+    SpecialistRunner(SpecialistCatalog catalog, ExecutorService executor, ChatModel standard, ChatModel primary,
+            ChatModel secondary, ChatModel fallback, SecretRedactor redactor, SpecialistsConfig config) {
+        this(catalog, executor, standard, primary, secondary, fallback, redactor, config,
+                TokenUsageNormalizer.defaults());
     }
 
     List<Result> run(Pattern pattern, List<String> ids, String snapshot) {
@@ -161,7 +173,8 @@ class SpecialistRunner {
                             config.crew().contextTokens());
                     var response = model(definition.model()).chat(fitted);
                     var usage = response.tokenUsage();
-                    Integer tokens = usage == null ? null : usage.totalTokenCount();
+                    Integer tokens = usage == null || usage.totalTokenCount() == null ? null
+                            : normalizer.total(usage);
                     if (response.finishReason() == FinishReason.LENGTH
                             || usage != null && ((tokens != null && tokens > config.maxReportedTokens())
                                     || (usage.outputTokenCount() != null && usage.outputTokenCount() > outputLimit))) {

@@ -48,11 +48,13 @@ public class UsageAdminResource {
     /** {@code estimatedCost} is null when no call in the line had a price. */
     @RegisterForReflection
     public record Line(LocalDate day, String tier, String origin, long calls, long callsWithoutUsage, long inputTokens,
-            long cachedInputTokens, long outputTokens, long pricedCalls, BigDecimal estimatedCost) {
+            long cachedInputTokens, long cacheWriteInputTokens, long outputTokens, long thinkingTokens, long pricedCalls,
+            BigDecimal estimatedCost) {
 
         static Line of(LocalDate day, String tier, String origin, UsageTotals totals) {
             return new Line(day, tier, origin, totals.calls(), totals.callsWithoutUsage(), totals.inputTokens(),
-                    totals.cachedInputTokens(), totals.outputTokens(), totals.pricedCalls(),
+                    totals.cachedInputTokens(), totals.cacheWriteInputTokens(), totals.outputTokens(),
+                    totals.thinkingTokens(), totals.pricedCalls(),
                     totals.pricedCalls() == 0 ? null : totals.estimatedCost());
         }
     }
