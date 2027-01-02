@@ -84,8 +84,8 @@ class SpecialistCatalogTest {
         var catalog = catalog(shipped("Find risks."));
 
         assertEquals(List.of(new SpecialistView("risk-review", "Finds risks", "Find risks.",
-                SpecialistsConfig.Tier.DEFAULT, true, SpecialistView.Origin.SHIPPED, false, "Engineering", SCORE, false)),
-                catalog.views());
+                SpecialistsConfig.Tier.DEFAULT, true, SpecialistView.Origin.SHIPPED, false, "Engineering", SCORE, false,
+                List.of())), catalog.views());
         assertEquals("Find risks.", catalog.resolve(List.of("risk-review")).getFirst().instructions());
         assertFalse(Files.exists(directory.resolve("specialists.json")));
     }
@@ -166,8 +166,9 @@ class SpecialistCatalogTest {
     void turnedOffShippedRolesDisappearAndTheOwnersChangesStay() {
         catalog(shipped("Find risks.")).update(role("Find risks in SQL.", true));
         var ships = new ShippedSpecialists(
-                List.of(new ShippedSpecialist("risk-review", "Finds risks", "Find risks.", null, null, true),
-                        new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null, true)));
+                List.of(new ShippedSpecialist("risk-review", "Finds risks", "Find risks.", null, null, true, List.of()),
+                        new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null, true,
+                                List.of())));
 
         var catalog = catalog(TIERS.withShipped(false), ships);
 
@@ -192,7 +193,7 @@ class SpecialistCatalogTest {
     @Test
     void refusesToWriteACatalogTheNextReadWouldReject() throws Exception {
         var ships = IntStream.range(0, 400)
-                .mapToObj(i -> new ShippedSpecialist("role-" + i, "A role", "Review.", null, null, true))
+                .mapToObj(i -> new ShippedSpecialist("role-" + i, "A role", "Review.", null, null, true, List.of()))
                 .toList();
         var catalog = catalog(TIERS, new ShippedSpecialists(ships));
         String text = "x".repeat(SpecialistDefinition.MAX_INSTRUCTIONS);
@@ -261,12 +262,12 @@ class SpecialistCatalogTest {
 
     private static ShippedSpecialists shipped(String instructions) {
         return new ShippedSpecialists(List.of(new ShippedSpecialist("risk-review", "Finds risks", instructions,
-                "Engineering", SCORE, true)));
+                "Engineering", SCORE, true, List.of())));
     }
 
     private static ShippedSpecialists shippedOff(String instructions) {
         return new ShippedSpecialists(List.of(new ShippedSpecialist("risk-review", "Finds risks", instructions,
-                "Everyday", SCORE, false)));
+                "Everyday", SCORE, false, List.of())));
     }
 
     private SpecialistCatalog catalog() {

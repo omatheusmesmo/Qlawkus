@@ -90,6 +90,12 @@ class SpecialistRunner {
             throw SpecialistProblem.invalid("Specialist snapshots must not contain credentials.");
         }
         var definitions = catalog.resolve(ids);
+        for (var definition : definitions) {
+            if (!catalog.toolsOf(definition.id()).isEmpty()) {
+                throw new SpecialistProblem(409,
+                        "Role '" + definition.id() + "' reads tools and must run in a crew with startCrew.");
+            }
+        }
         if (!group.tryAcquire()) {
             throw new SpecialistProblem(409, "A specialist run is already in progress.");
         }

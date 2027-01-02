@@ -803,7 +803,7 @@ Without dates the answer covers the last 30 days, and one request covers at most
 
 The cost is an estimate from the prices you entered above, at the time of each call, so it is not your invoice and a later price change does not alter past days. Embeddings, speech and the post-turn decisions are not in the totals.
 
-The console shows the same totals, one month at a time, on its xref:console.adoc#_usage[Usage page].
+The console shows the same totals, one month at a time, on its xref:console.adoc#_usage[Usage page]. The model can also read them with the read-only `readUsage` tool (used by the `usage-analyst` specialist role).
 
 The totals follow `qlawkus.cognition.backend`: one file per day under `<qlawkus.agent.state.root>/usage/`, or the `model_usage` table on `pgvector` and `hybrid`. They hold only numbers, never text. They are written in the background right after each call, so a store that is down does not delay an answer: the sums wait in memory and go with the next call, and only a process that is killed before that loses them.
 

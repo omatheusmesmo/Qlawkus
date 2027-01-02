@@ -19,6 +19,7 @@ import jakarta.inject.Inject;
 import dev.omatheusmesmo.qlawkus.agent.AgentDeliveryContext;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalGate;
 import dev.omatheusmesmo.qlawkus.approval.ApprovalRequest;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessRegistry;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -42,6 +43,7 @@ public class CrewTemplateService {
     private final CrewTemplateStore store;
     private final CrewService crews;
     private final SpecialistCatalog catalog;
+    private final ToolAccessRegistry toolAccess;
     private final SpecialistsConfig config;
     private final SecretRedactor redactor;
     private final ApprovalGate approvals;
@@ -51,26 +53,40 @@ public class CrewTemplateService {
 
     @Inject
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
-            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, ShippedCrewTemplates shipped) {
-        this(store, crews, catalog, config, redactor, approvals, Clock.systemUTC(), shipped);
+            ToolAccessRegistry toolAccess, SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals,
+            ShippedCrewTemplates shipped) {
+        this(store, crews, catalog, config, redactor, approvals, Clock.systemUTC(), toolAccess, shipped);
     }
 
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistsConfig config, SecretRedactor redactor,
             ApprovalGate approvals, Clock clock) {
-        this(store, crews, null, config, redactor, approvals, clock, ShippedCrewTemplates.EMPTY);
+        this(store, crews, null, config, redactor, approvals, clock, null, ShippedCrewTemplates.EMPTY);
     }
 
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
             SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, Clock clock) {
-        this(store, crews, catalog, config, redactor, approvals, clock, ShippedCrewTemplates.EMPTY);
+        this(store, crews, catalog, config, redactor, approvals, clock, null, ShippedCrewTemplates.EMPTY);
     }
 
     CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
             SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, Clock clock,
             ShippedCrewTemplates shipped) {
+        this(store, crews, catalog, config, redactor, approvals, clock, null, shipped);
+    }
+
+    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
+            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, Clock clock,
+            ToolAccessRegistry toolAccess) {
+        this(store, crews, catalog, config, redactor, approvals, clock, toolAccess, ShippedCrewTemplates.EMPTY);
+    }
+
+    CrewTemplateService(CrewTemplateStore store, CrewService crews, SpecialistCatalog catalog,
+            SpecialistsConfig config, SecretRedactor redactor, ApprovalGate approvals, Clock clock,
+            ToolAccessRegistry toolAccess, ShippedCrewTemplates shipped) {
         this.store = store;
         this.crews = crews;
         this.catalog = catalog;
+        this.toolAccess = toolAccess;
         this.config = config;
         this.redactor = redactor;
         this.approvals = approvals;
@@ -350,8 +366,9 @@ public class CrewTemplateService {
         List<String> placeholders = validatePlaceholders(input.placeholders());
         List<CrewTemplateTask> storedTasks = crewTasks.stream()
                 .map(task -> {
-                    CrewService.ResolvedRole resolved = CrewService.resolveTaskRole(task, catalog, permitted);
-                    CrewGrant grant = CrewService.grantOf(task);
+                    CrewService.ResolvedRole resolved = CrewService.resolveTaskRole(task, catalog, permitted,
+                            toolAccess);
+                    CrewGrant grant = resolved.grant(task);
                     return new CrewTemplateTask(task.name(), task.brief().strip(), grant.access(), grant.tools(),
                             resolved.model(), CrewService.afterOf(task), task.requiresSuccess(), task.worktree(),
                             resolved.specialist());

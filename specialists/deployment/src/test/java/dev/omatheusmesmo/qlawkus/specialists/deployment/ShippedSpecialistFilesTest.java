@@ -13,6 +13,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 
@@ -22,6 +23,10 @@ import org.junit.jupiter.api.io.TempDir;
 import dev.omatheusmesmo.qlawkus.specialists.ShippedScore;
 import dev.omatheusmesmo.qlawkus.specialists.ShippedSpecialist;
 import dev.omatheusmesmo.qlawkus.specialists.SpecialistDefinition;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessClass;
+import dev.omatheusmesmo.qlawkus.tool.access.AccessSource;
+import dev.omatheusmesmo.qlawkus.tool.access.Egress;
+import dev.omatheusmesmo.qlawkus.tool.access.ToolAccessEntry;
 import io.quarkus.deployment.ApplicationArchiveImpl;
 import io.quarkus.paths.PathTree;
 
@@ -44,8 +49,10 @@ class ShippedSpecialistFilesTest {
         files.collect("org.example:none", root.resolve("absent"));
         files.collect("org.example:second", root.resolve("second"));
 
-        assertEquals(List.of(new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null, true),
-                new ShippedSpecialist("risk-review", "Finds risks in a diff", BODY, null, null, true)), files.roles());
+        assertEquals(List.of(
+                new ShippedSpecialist("docs-review", "Checks a page", "Read the page.", null, null, true, List.of()),
+                new ShippedSpecialist("risk-review", "Finds risks in a diff", BODY, null, null, true, List.of())),
+                files.roles());
     }
 
     @Test
@@ -62,7 +69,8 @@ class ShippedSpecialistFilesTest {
             files.collect(new ApplicationArchiveImpl(null, content, null));
         }
 
-        assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, null, null, true)), files.roles());
+        assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, null, null, true, List.of())),
+                files.roles());
     }
 
     @Test
@@ -73,7 +81,7 @@ class ShippedSpecialistFilesTest {
         files.collect("org.example:first", root.resolve("first"));
 
         assertEquals(List.of(new ShippedSpecialist("risk-review", "Finds risks", BODY, "Engineering",
-                new ShippedScore("maker/model", "2027-01-02", 9, 10), true)), files.roles());
+                new ShippedScore("maker/model", "2027-01-02", 9, 10), true, List.of())), files.roles());
     }
 
     @Test
@@ -138,6 +146,46 @@ class ShippedSpecialistFilesTest {
     }
 
     @Test
+    void acceptsReadToolsThatStayInAndKeepsUnknownToolsForPlanTime() throws IOException {
+        Map<String, ToolAccessEntry> known = Map.of(
+                "readFile", entry("readFile", AccessClass.READ, Egress.NEVER, false, "dev.omatheusmesmo.qlawkus.tool.FileTool"),
+                "listEvents",
+                entry("listEvents", AccessClass.READ, Egress.NEVER, false,
+                        "dev.omatheusmesmo.qlawkus.tools.google.calendar.CalendarTool"));
+        ship("first", "calendar-check.md",
+                role("calendar-check", "description: Finds conflicts\ntools:\n  - listEvents\n  - optionalTool\n  - listEvents",
+                        BODY));
+        var checked = new ShippedSpecialistFiles(known);
+
+        checked.collect("org.example:first", root.resolve("first"));
+
+        assertEquals(List.of("listEvents", "optionalTool"), checked.roles().getFirst().tools());
+    }
+
+    @Test
+    void refusesNonReadOrEgressOrOutlivingToolsFromAnyModule() throws IOException {
+        Map<String, ToolAccessEntry> known = Map.of(
+                "readFile", entry("readFile", AccessClass.READ, Egress.NEVER, false, "pkg.FileTool"),
+                "createEvent", entry("createEvent", AccessClass.CREATE, Egress.NEVER, false, "other.CalendarTool"),
+                "writeFile", entry("writeFile", AccessClass.UPDATE, Egress.NEVER, false, "pkg.FileTool"),
+                "deleteFile", entry("deleteFile", AccessClass.DELETE, Egress.NEVER, false, "pkg.FileTool"),
+                "sendEmail", entry("sendEmail", AccessClass.SEND, Egress.ALWAYS, false, "other.GmailTool"),
+                "runCommand", entry("runCommand", AccessClass.EXECUTE, Egress.ALWAYS, false, "pkg.ShellTool"),
+                "leakyRead", entry("leakyRead", AccessClass.READ, Egress.ALWAYS, false, "other.LeakyTool"),
+                "stickyRead", entry("stickyRead", AccessClass.READ, Egress.NEVER, true, "other.StickyTool"));
+
+        refusesWithTools(known, "CREATE",
+                role("risk-review", "description: Finds risks\ntools: [readFile, createEvent]", BODY));
+        refusesWithTools(known, "UPDATE", role("risk-review", "description: Finds risks\ntools: writeFile", BODY));
+        refusesWithTools(known, "DELETE", role("risk-review", "description: Finds risks\ntools: [deleteFile]", BODY));
+        refusesWithTools(known, "SEND", role("risk-review", "description: Finds risks\ntools: [sendEmail]", BODY));
+        refusesWithTools(known, "EXECUTE", role("risk-review", "description: Finds risks\ntools: [runCommand]", BODY));
+        refusesWithTools(known, "take data out", role("risk-review", "description: Finds risks\ntools: [leakyRead]", BODY));
+        refusesWithTools(known, "outlives", role("risk-review", "description: Finds risks\ntools: [stickyRead]", BODY));
+        refusesWithTools(known, "tool name", role("risk-review", "description: Finds risks\ntools: ['bad name']", BODY));
+    }
+
+    @Test
     void aRoleThatCannotBeUsedStopsTheBuildAndItsTextIsNotRepeated() throws IOException {
         refuses("frontmatter", BODY);
         refuses("frontmatter", "---\nname: risk-review\n" + BODY);
@@ -149,8 +197,6 @@ class ShippedSpecialistFilesTest {
         refuses("description must hold", role("risk-review", "model: default", BODY));
         refuses("description must hold", role("risk-review", "description: " + "x".repeat(201), BODY));
         refuses("description must be text", role("risk-review", "description: [secret-text]", BODY));
-        refuses("has no tools", role("risk-review", "description: Finds risks\ntools: [readFile]", BODY));
-        refuses("has no tools", role("risk-review", "description: Finds risks\ntools: readFile", BODY));
         refuses("tools must be a list", role("risk-review", "description: Finds risks\ntools: 1", BODY));
         refuses("model must be default", role("risk-review", "description: Finds risks\nmodel: primary", BODY));
         refuses("the instructions must hold", role("risk-review", "description: Finds risks", " "));
@@ -158,6 +204,20 @@ class ShippedSpecialistFilesTest {
                 "x".repeat(SpecialistDefinition.MAX_INSTRUCTIONS + 1)));
         refuses("private key", role("risk-review", "description: Finds risks",
                 "secret-text -----BEGIN PRIVATE KEY-----"));
+    }
+
+    private void refusesWithTools(Map<String, ToolAccessEntry> known, String reason, String content) throws IOException {
+        ship("broken", "risk-review.md", content);
+        var failure = assertThrows(IllegalStateException.class,
+                () -> new ShippedSpecialistFiles(known).collect("org.example:broken", root.resolve("broken")));
+        assertTrue(failure.getMessage().contains(reason), failure.getMessage());
+        assertTrue(failure.getMessage().contains("org.example:broken")
+                && failure.getMessage().contains("risk-review.md"), failure.getMessage());
+    }
+
+    private static ToolAccessEntry entry(String tool, AccessClass accessClass, Egress egress, boolean outlives,
+            String origin) {
+        return new ToolAccessEntry(tool, accessClass, AccessSource.DECLARED, origin + "#" + tool, egress, outlives);
     }
 
     private void refuses(String reason, String content) throws IOException {

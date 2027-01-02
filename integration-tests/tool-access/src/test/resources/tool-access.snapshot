@@ -78,6 +78,7 @@ queryMetrics	READ	INFERRED	own	stays
 readFile	READ	INFERRED	own	stays	view of file
 readSession	READ	INFERRED	own	stays	view of terminal session
 readSheet	READ	INFERRED	outside	stays
+readUsage	READ	DECLARED	own	stays
 registerArtifact	CREATE	DECLARED	own	stays
 rememberFact	CREATE	DECLARED	own	stays	not gated
 removeMcpConnection	DELETE	INFERRED	own	stays

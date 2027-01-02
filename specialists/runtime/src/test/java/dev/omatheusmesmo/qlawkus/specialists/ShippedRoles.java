@@ -23,7 +23,7 @@ record ShippedRoles(Path roles, Path evaluations) {
         return names(roles).stream().filter(name -> name.endsWith(".md")).map(name -> {
             var file = SpecialistFile.parse(text(roles.resolve(name)));
             return new ShippedSpecialist(file.name(), file.description(), file.instructions(), file.area(), null,
-                    file.enabledByDefault());
+                    file.enabledByDefault(), file.tools());
         }).toList();
     }
 
@@ -59,6 +59,16 @@ record ShippedRoles(Path roles, Path evaluations) {
         List<String> mistakes = new ArrayList<>(cases.mistakes());
         if (!role.id().equals(cases.role())) {
             mistakes.add("its cases are for " + cases.role());
+        }
+        for (RoleCases.Case one : cases.cases()) {
+            for (RoleCases.ToolStub stub : one.toolResults()) {
+                if (stub != null && stub.tool() != null && !role.tools().contains(stub.tool())) {
+                    mistakes.add(one.name() + ": tool_results names '" + stub.tool() + "', which the role does not list");
+                }
+            }
+            if (role.tools().isEmpty() && !one.toolResults().isEmpty()) {
+                mistakes.add(one.name() + ": a role without tools cannot have tool_results");
+            }
         }
         if (!mistakes.isEmpty()) {
             return mistakes;

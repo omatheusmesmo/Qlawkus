@@ -84,7 +84,7 @@ class ResearchCrewTemplateTest {
         research = ShippedCrewTemplateFile.parse(Files.readString(TEMPLATE_PATH));
         var roleFile = SpecialistFile.parse(Files.readString(FACT_CHECKER_PATH));
         factChecker = new ShippedSpecialist(roleFile.name(), roleFile.description(), roleFile.instructions(),
-                roleFile.area(), null, roleFile.enabledByDefault());
+                roleFile.area(), null, roleFile.enabledByDefault(), List.of());
         SecretRedactor redactor = new SecretRedactor(null) {
             @Override
             public String redact(String text) {
