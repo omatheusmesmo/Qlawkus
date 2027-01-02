@@ -15,8 +15,8 @@
 <ul class="stat-strip" data-month="{usage.month}">
     <li class="stat"><span class="stat-value">{usage.cost ?: 'No price'}</span><span class="stat-label">Estimated cost{#if usage.limit}, limit {usage.limit}{/if}</span></li>
     <li class="stat"><span class="stat-value">{usage.calls}</span><span class="stat-label">Model calls</span></li>
-    <li class="stat"><span class="stat-value">{usage.input}</span><span class="stat-label">Input tokens, {usage.cached} cached</span></li>
-    <li class="stat"><span class="stat-value">{usage.output}</span><span class="stat-label">Output tokens</span></li>
+    <li class="stat"><span class="stat-value">{usage.input}</span><span class="stat-label">Input tokens, {usage.cached} cached, {usage.cacheWrite} cache write</span></li>
+    <li class="stat"><span class="stat-value">{usage.output}</span><span class="stat-label">Output tokens, {usage.thinking} thinking</span></li>
 </ul>
 
 <section class="panel" id="usage-days" aria-labelledby="usage-days-title">
@@ -29,7 +29,7 @@
     {/if}
     {#if usage.rows}
     <table class="tbl tbl-stack usage-table">
-        <thead><tr><th>Day</th><th>Origin</th><th>Tier</th><th>Calls</th><th>Input</th><th>Cached</th><th>Output</th><th>Cost ({usage.currency})</th></tr></thead>
+        <thead><tr><th>Day</th><th>Origin</th><th>Tier</th><th>Calls</th><th>Input</th><th>Cached</th><th>Cache write</th><th>Output</th><th>Thinking</th><th>Cost ({usage.currency})</th></tr></thead>
         <tbody>
         {#for row in usage.rows}
             <tr data-day="{row.day}" data-origin="{row.origin}" data-tier="{row.tier}">
@@ -39,7 +39,9 @@
                 <td data-label="Calls">{row.calls}</td>
                 <td data-label="Input">{row.input}</td>
                 <td data-label="Cached">{row.cached}</td>
+                <td data-label="Cache write">{row.cacheWrite}</td>
                 <td data-label="Output">{row.output}</td>
+                <td data-label="Thinking">{row.thinking}</td>
                 <td data-label="Cost ({usage.currency})">{row.cost ?: 'no price'}</td>
             </tr>
         {/for}

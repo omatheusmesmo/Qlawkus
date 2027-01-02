@@ -173,11 +173,12 @@ public final class ModelProblems {
         return unsent;
     }
 
-    /** Why the agent itself did not send the request, when that is the failure. */
+    /** Why the agent itself did not send the request, or why an empty answer was not delivered. */
     private static Optional<String> unsent(Throwable failure) {
         return RedactionFailedException.in(failure).map(Throwable::getMessage)
                 .or(() -> EgressRefusedException.in(failure).map(Throwable::getMessage))
-                .or(() -> SpendLimitReachedException.in(failure).map(Throwable::getMessage));
+                .or(() -> SpendLimitReachedException.in(failure).map(Throwable::getMessage))
+                .or(() -> IncompleteResponseException.in(failure).map(Throwable::getMessage));
     }
 
     private static boolean saysContextTooLong(String message) {

@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import org.jboss.logmanager.MDC;
 
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
+import dev.omatheusmesmo.qlawkus.model.NormalizedTokenUsage;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import io.quarkus.logging.Log;
@@ -58,7 +59,9 @@ public final class AgentTurn {
     private final Map<Object, String> toolResults = new ConcurrentHashMap<>();
     private volatile Integer inputTokens;
     private volatile Integer cachedInputTokens;
+    private volatile Integer cacheWriteInputTokens;
     private volatile Integer outputTokens;
+    private volatile Integer thinkingTokens;
     private volatile String tier;
     private volatile String request;
 
@@ -206,6 +209,25 @@ public final class AgentTurn {
         cachedInput(plus(cachedInputTokens, cached));
     }
 
+    /** Adds normalized token counts from one blocking model call of this turn. */
+    public synchronized void addUsage(NormalizedTokenUsage usage) {
+        addUsage(usage.inputTokens(), usage.cachedInputTokens(), usage.outputTokens());
+        cacheWriteInput(plus(cacheWriteInputTokens, usage.cacheWriteInputTokens()));
+        thinking(plus(thinkingTokens, usage.thinkingTokens()));
+    }
+
+    public void cacheWriteInput(Integer written) {
+        if (written != null) {
+            cacheWriteInputTokens = written;
+        }
+    }
+
+    public void thinking(Integer tokens) {
+        if (tokens != null) {
+            thinkingTokens = tokens;
+        }
+    }
+
     private static Integer plus(Integer total, Integer more) {
         if (total == null || more == null) {
             return total == null ? more : total;
@@ -286,13 +308,24 @@ public final class AgentTurn {
         putMdc();
         try {
             Log.infof("Agent turn channel=%s conversation=%s workload=%s outcome=%s tier=%s duration=%dms "
-                    + "tools=%s facts=%d tokens=%s cachedInput=%s replyLanguage=%s%s",
+                    + "tools=%s facts=%d tokens=%s cachedInput=%s replyLanguage=%s%s%s",
                     channel, conversation, workload, outcome, orUnknown(tier), durationMs, describeTools(),
                     facts.get(), describeTokens(), describeCachedInput(), orUnknown(replyStyle.language()),
-                    describeFailure(failure));
+                    describeOptionalCounts(), describeFailure(failure));
         } finally {
             clearMdc();
         }
+    }
+
+    private String describeOptionalCounts() {
+        StringBuilder extra = new StringBuilder();
+        if (cacheWriteInputTokens != null) {
+            extra.append(" cacheWrite=").append(cacheWriteInputTokens);
+        }
+        if (thinkingTokens != null) {
+            extra.append(" thinking=").append(thinkingTokens);
+        }
+        return extra.toString();
     }
 
     private static String describeFailure(FailureSummary failure) {

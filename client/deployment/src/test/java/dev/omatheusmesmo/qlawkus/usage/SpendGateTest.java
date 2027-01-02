@@ -44,10 +44,16 @@ import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.config.CostConfig;
 import dev.omatheusmesmo.qlawkus.config.SpendLimitConfig;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
+import dev.omatheusmesmo.qlawkus.model.TokenPriceCostEstimator;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageNormalizer;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageSemantics;
 import dev.omatheusmesmo.qlawkus.model.WorkloadContext;
 import dev.omatheusmesmo.qlawkus.task.OwnerChat;
 import dev.omatheusmesmo.qlawkus.task.OwnerChatDirectory;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import io.quarkiverse.langchain4j.cost.CacheTokenUsage;
+import io.quarkiverse.langchain4j.cost.CacheTokenUsageExtractor;
+import io.quarkiverse.langchain4j.cost.CacheTokenUsageResolver;
 import io.quarkiverse.langchain4j.cost.Cost;
 import io.quarkiverse.langchain4j.cost.CostEstimatorService;
 
@@ -140,6 +146,66 @@ class SpendGateTest {
         assertFalse(gate.holdsBackground());
         assertEquals(1, notices.size());
         assertTrue(textOf(notices.getFirst()).contains("warn-only"));
+    }
+
+    @Test
+    void spendingLimitCountsCacheWritesAtTheirRateOrAtInputRate() {
+        when(prices.inputPerMillion()).thenReturn(new BigDecimal("10000"));
+        when(prices.cacheWriteInputPerMillion()).thenReturn(Optional.empty());
+        when(prices.cachedInputPerMillion()).thenReturn(Optional.empty());
+        when(prices.outputPerMillion()).thenReturn(BigDecimal.ZERO);
+        when(prices.models()).thenReturn(Map.of(
+                "local", price("0", "0"),
+                "write-only", new Price(BigDecimal.ZERO, BigDecimal.ZERO, Optional.empty(), Optional.of(BigDecimal.TEN))));
+        TokenUsageNormalizer normalizer = new TokenUsageNormalizer(
+                new CacheTokenUsageResolver(List.of(new CacheTokenUsageExtractor() {
+                    @Override
+                    public boolean supports(TokenUsage usage) {
+                        return usage instanceof BesideWriteUsage;
+                    }
+
+                    @Override
+                    public CacheTokenUsage extract(TokenUsage usage) {
+                        return new CacheTokenUsage(0, ((BesideWriteUsage) usage).cacheWrite);
+                    }
+                })),
+                List.of(new TokenUsageSemantics() {
+                    @Override
+                    public boolean supports(TokenUsage usage) {
+                        return usage instanceof BesideWriteUsage;
+                    }
+
+                    @Override
+                    public boolean cacheBesideInput() {
+                        return true;
+                    }
+                }));
+        TokenPriceCostEstimator estimator = new TokenPriceCostEstimator(prices, normalizer);
+        CostEstimatorService realCosts = new CostEstimatorService(List.of(estimator));
+        usage = new UsageRecorder(log, new AgentDeliveryContext(), clock, Runnable::run, realCosts, prices, normalizer);
+        gate = new SpendGate(usage, prices, config, root.resolve(SpendFile.NAME), chats, notices::add, reopened::add,
+                new AgentMeters(meters), Runnable::run);
+        gate.open();
+
+        ChatResponse response = ChatResponse.builder().aiMessage(AiMessage.from("ok"))
+                .tokenUsage(new BesideWriteUsage(100, 900)).build();
+        usage.answered("primary", UsageOrigin.CHAT,
+                new ChatModelResponseContext(response, request("paid-default"), ModelProvider.OPEN_AI, Map.of()));
+        gate.counted();
+
+        assertEquals(0, new BigDecimal("10.00").compareTo(gate.status().day().spent()));
+        assertThrows(SpendLimitReachedException.class, this::chat);
+        assertThrows(SpendLimitReachedException.class, () -> gate.admit(request("write-only")));
+        assertDoesNotThrow(() -> gate.admit(request("local")));
+    }
+
+    private static final class BesideWriteUsage extends TokenUsage {
+        private final int cacheWrite;
+
+        private BesideWriteUsage(int input, int cacheWrite) {
+            super(input, 0);
+            this.cacheWrite = cacheWrite;
+        }
     }
 
     @Test
@@ -340,12 +406,13 @@ class SpendGateTest {
         return ChatRequest.builder().messages(UserMessage.from("hi")).modelName(model).build();
     }
 
-    private record Price(BigDecimal inputPerMillion, BigDecimal outputPerMillion, Optional<BigDecimal> cachedInputPerMillion)
+    private record Price(BigDecimal inputPerMillion, BigDecimal outputPerMillion,
+            Optional<BigDecimal> cachedInputPerMillion, Optional<BigDecimal> cacheWriteInputPerMillion)
             implements
                 CostConfig.ModelPrice {
     }
 
     private static CostConfig.ModelPrice price(String input, String output) {
-        return new Price(new BigDecimal(input), new BigDecimal(output), Optional.empty());
+        return new Price(new BigDecimal(input), new BigDecimal(output), Optional.empty(), Optional.empty());
     }
 }

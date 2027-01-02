@@ -4,7 +4,6 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 import dev.langchain4j.model.chat.response.ChatResponse;
-import dev.langchain4j.model.output.TokenUsage;
 
 /**
  * What the model calls made on this thread are routed to and counted against, for one background turn.
@@ -82,7 +81,7 @@ public final class ModelScope {
     }
 
     /** Reports the tokens an answer used and any non-blank assistant text to this thread's budget, if it has one. */
-    public static void reportTokens(ChatResponse response) {
+    public static void reportTokens(ChatResponse response, TokenUsageNormalizer normalizer) {
         Scope scope = CURRENT.get();
         if (scope == null || scope.budget() == null || response == null) {
             return;
@@ -92,16 +91,7 @@ public final class ModelScope {
             scope.budget().observedText(response.aiMessage().text());
         }
         if (response.tokenUsage() != null) {
-            scope.budget().spent(tokensOf(response.tokenUsage()));
+            scope.budget().spent(normalizer.total(response.tokenUsage()));
         }
-    }
-
-    private static int tokensOf(TokenUsage usage) {
-        if (usage.totalTokenCount() != null) {
-            return usage.totalTokenCount();
-        }
-        int input = usage.inputTokenCount() == null ? 0 : usage.inputTokenCount();
-        int output = usage.outputTokenCount() == null ? 0 : usage.outputTokenCount();
-        return input + output;
     }
 }

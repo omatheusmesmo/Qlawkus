@@ -39,14 +39,14 @@ class ModelScopeTest {
             ModelScope.reportTokens(ChatResponse.builder()
                     .aiMessage(AiMessage.from("first findings"))
                     .tokenUsage(new TokenUsage(10, 5))
-                    .build());
+                    .build(), TokenUsageNormalizer.defaults());
             ModelScope.reportTokens(ChatResponse.builder()
                     .aiMessage(AiMessage.from("   "))
                     .tokenUsage(new TokenUsage(5, 2))
-                    .build());
+                    .build(), TokenUsageNormalizer.defaults());
             ModelScope.reportTokens(ChatResponse.builder()
                     .aiMessage(AiMessage.from("without usage"))
-                    .build());
+                    .build(), TokenUsageNormalizer.defaults());
             return null;
         });
 

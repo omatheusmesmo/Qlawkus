@@ -20,10 +20,11 @@ import dev.omatheusmesmo.qlawkus.agent.ledger.VerificationNotice;
 import dev.omatheusmesmo.qlawkus.cognition.ConversationLifecycle;
 import dev.omatheusmesmo.qlawkus.cognition.RecalledFacts;
 import dev.omatheusmesmo.qlawkus.logging.FailureSummary;
-import dev.omatheusmesmo.qlawkus.model.CachedInputTokens;
 import dev.omatheusmesmo.qlawkus.model.ModelProblems;
+import dev.omatheusmesmo.qlawkus.model.NormalizedTokenUsage;
 import dev.omatheusmesmo.qlawkus.model.ServedTier;
 import dev.omatheusmesmo.qlawkus.model.TierPin;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageNormalizer;
 import dev.omatheusmesmo.qlawkus.tool.shell.SecretRedactor;
 import io.quarkiverse.langchain4j.runtime.aiservice.ChatEvent;
 import io.quarkus.logging.Log;
@@ -59,13 +60,15 @@ public class AgentStream {
     private final TurnRegistry turns;
     private final VerificationNotice notice;
     private final ConversationTurnGate gate;
+    private final TokenUsageNormalizer normalizer;
 
     @Inject
     public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
             AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
             ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns,
-            VerificationNotice notice, ConversationTurnGate gate) {
+            VerificationNotice notice, ConversationTurnGate gate, TokenUsageNormalizer normalizer) {
         this.gate = gate;
+        this.normalizer = normalizer;
         this.agent = agent;
         this.activity = activity;
         this.redactor = redactor;
@@ -81,9 +84,17 @@ public class AgentStream {
     public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
             AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
             ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns,
+            VerificationNotice notice, ConversationTurnGate gate) {
+        this(agent, activity, redactor, delivery, streamedTools, languages, lifecycle, ledgers, turns, notice, gate,
+                TokenUsageNormalizer.defaults());
+    }
+
+    public AgentStream(AgentService agent, Event<ToolActivityEvent> activity, SecretRedactor redactor,
+            AgentDeliveryContext delivery, StreamedToolContext streamedTools, ReplyLanguageResolver languages,
+            ConversationLifecycle lifecycle, TaskLedgers ledgers, TurnRegistry turns,
             VerificationNotice notice) {
         this(agent, activity, redactor, delivery, streamedTools, languages, lifecycle, ledgers, turns, notice,
-                new ConversationTurnGate());
+                new ConversationTurnGate(), TokenUsageNormalizer.defaults());
     }
 
     public Multi<AgentEvent> stream(String conversationId, String message) {
@@ -318,10 +329,13 @@ public class AgentStream {
             var response = completed.getChatResponse();
             var usage = response == null ? null : response.tokenUsage();
             if (usage != null) {
-                inputTokens.set(usage.inputTokenCount());
-                outputTokens.set(usage.outputTokenCount());
-                logged.usage(usage.inputTokenCount(), usage.outputTokenCount());
-                logged.cachedInput(CachedInputTokens.of(usage));
+                NormalizedTokenUsage normalized = normalizer.normalize(usage);
+                inputTokens.set(normalized.inputTokens());
+                outputTokens.set(normalized.outputTokens());
+                logged.usage(normalized.inputTokens(), normalized.outputTokens());
+                logged.cachedInput(normalized.cachedInputTokens());
+                logged.cacheWriteInput(normalized.cacheWriteInputTokens());
+                logged.thinking(normalized.thinkingTokens());
             }
             ServedTier.of(response).ifPresent(logged::tier);
         }

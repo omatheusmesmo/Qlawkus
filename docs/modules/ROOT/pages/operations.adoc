@@ -524,7 +524,7 @@ Each turn ends with one line, whatever channel it came from (REST, Discord, Tele
 Agent turn channel=rest conversation=qlawkus-shared workload=interactive outcome=ok tier=primary duration=2310ms tools=2 [searchMemories,remember] facts=3 tokens=1204/233 cachedInput=903 (75%)
 ----
 
-`tier` is the model that produced the reply (`primary`, `secondary` or `fallback`), or `unknown` when the path does not report it. `tools` is the count and the names, `facts` is how many memories active memory injected, and `tokens` is `unknown` when the provider did not report them. `cachedInput` is the part of the input tokens the provider served from its prompt cache, with its share of the input, or `unknown` when the provider reports none (see <<_what_the_model_calls_cost,What the model calls cost>>). Both add up every model call of the turn, on every channel. A turn that was cut short by an error or a disconnect ends with `outcome=error` or `outcome=cancelled`. An `outcome=error` line ends with two more fields, `error` and `cause`, which say what failed (see the troubleshooting section below).
+`tier` is the model that produced the reply (`primary`, `secondary` or `fallback`), or `unknown` when the path does not report it. `tools` is the count and the names, `facts` is how many memories active memory injected, and `tokens` is `unknown` when the provider did not report them. `cachedInput` is the part of the input tokens the provider served from its prompt cache, with its share of the input, or `unknown` when the provider reports none (see <<_what_the_model_calls_cost,What the model calls cost>>). When a provider reports them, `cacheWrite` and `thinking` are appended as parts of the input and output totals. Both add up every model call of the turn, on every channel. A turn that was cut short by an error or a disconnect ends with `outcome=error` or `outcome=cancelled`. An `outcome=error` line ends with two more fields, `error` and `cause`, which say what failed (see the troubleshooting section below).
 
 Each `@QlawTool` call ends with one line that names the tool and says how it went:
 
@@ -765,15 +765,16 @@ Cost estimation is off until you enter real prices, because a default price woul
 qlawkus.cost.enabled=true
 qlawkus.cost.input-per-million=2.00
 qlawkus.cost.cached-input-per-million=0.20
+qlawkus.cost.cache-write-input-per-million=2.50
 qlawkus.cost.output-per-million=10.00
 
 qlawkus.cost.models."local-model".input-per-million=0
 qlawkus.cost.models."local-model".output-per-million=0
 ----
 
-Many providers charge less for input tokens they serve from a prompt cache. `cached-input-per-million` is that rate, and only the rest of the input is priced at `input-per-million`. Leave it unset and cached tokens cost what other input costs. A model with its own entry uses only its own prices: without a cached rate there, its cached tokens are priced at its own input rate.
+Many providers charge different rates for input tokens read from or written to a prompt cache. `cached-input-per-million` prices cache reads, `cache-write-input-per-million` prices cache writes, and only the rest of the input is priced at `input-per-million`. Leave either cache rate unset and those tokens cost what ordinary input costs, never zero, so the spending limit never misses them. A model with its own entry uses only its own prices: without a cache read or write rate there, those tokens are priced at its own input rate.
 
-The cached count comes from the OpenAI-compatible usage field `prompt_tokens_details.cached_tokens`. Every provider kind is read this way, but a provider that does not send the field leaves the count unknown, and its calls are priced as if nothing was cached. The Ollama fallback never reports one. xref:architecture.adoc#_what_a_provider_can_cache[What a provider can cache] says what keeps the prompt cacheable.
+Token counts are normalized across providers: cache reads and cache writes are always counted inside `inputTokens`, and thinking tokens are always counted inside `outputTokens`. OpenAI-compatible providers report cached tokens through `prompt_tokens_details.cached_tokens` (and reasoning tokens inside output); providers that report cache reads or writes beside input (such as Anthropic) or thinking tokens beside output (such as Gemini) are normalized before totaling, pricing and spending checks. The Ollama fallback never reports cache counts. A blank reply whose finish reason is `LENGTH`, `CONTENT_FILTER` or `OTHER` is reported to you as a clear failure message instead of an empty reply, and is not retried. An answer that carries text cut by the limit or a tool call is still delivered. xref:architecture.adoc#_what_a_provider_can_cache[What a provider can cache] says what keeps the prompt cacheable.
 
 [#usage]
 === Usage per day
@@ -796,7 +797,7 @@ Without dates the answer covers the last 30 days, and one request covers at most
 |`origin` |`chat` (your turns on any channel), `scheduled` (scheduled tasks, routines and messages from another session), `heartbeat`, `crew`, or `maintenance` (work outside a turn: what the agent learns from a finished conversation, the nightly jobs on memory and skills, and specialist runs).
 |`calls` |Answers received. A call that failed is not counted, even if the provider charges for it.
 |`callsWithoutUsage` |Answers in which the provider sent no token counts. When this is not zero, the tokens of the line are a lower bound.
-|`inputTokens`, `cachedInputTokens`, `outputTokens` |The counts the provider returned. The cached tokens are part of the input.
+|`inputTokens`, `cachedInputTokens`, `cacheWriteInputTokens`, `outputTokens`, `thinkingTokens` |Normalized counts: cache reads and cache writes are parts of `inputTokens`, and thinking tokens are a part of `outputTokens`. Older stored files and rows without cache write or thinking counts load as zero.
 |`pricedCalls`, `estimatedCost` |How many of the calls had a price, and the sum of their estimates in `currency`. The cost is `null` when no call had one.
 |===
 

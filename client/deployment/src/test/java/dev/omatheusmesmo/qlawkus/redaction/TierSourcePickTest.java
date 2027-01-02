@@ -44,6 +44,20 @@ class TierSourcePickTest {
     }
 
     @Test
+    void duplicateSourcesFailTheStart() {
+        ChatModel chat = new ChatModel() {
+        };
+        StreamingChatModel streaming = new StreamingChatModel() {
+        };
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> ModelTiers.pick(List.of(source("openai", chat, streaming), source("OPENAI", chat, streaming)),
+                        "openai"));
+
+        assertEquals("More than one chat client for openai.", failure.getMessage());
+    }
+
+    @Test
     void theTiersWrapWhatTheSourceGives() {
         ChatModel chat = new ChatModel() {
         };

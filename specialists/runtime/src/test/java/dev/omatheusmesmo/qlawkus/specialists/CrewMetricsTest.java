@@ -29,6 +29,7 @@ import dev.langchain4j.model.output.TokenUsage;
 import dev.omatheusmesmo.qlawkus.card.MessageCardReadyEvent;
 import dev.omatheusmesmo.qlawkus.metrics.AgentMeters;
 import dev.omatheusmesmo.qlawkus.model.ModelScope;
+import dev.omatheusmesmo.qlawkus.model.TokenUsageNormalizer;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -228,10 +229,10 @@ class CrewMetricsTest {
     void workerTokensAreMeteredByDeltaWithCrewFreeTags() {
         CrewService service = service(2, Duration.ofMinutes(1), conversation -> {
             if (conversation.endsWith("-a")) {
-                ModelScope.reportTokens(responseWithTokens(120));
-                ModelScope.reportTokens(responseWithTokens(80));
+                ModelScope.reportTokens(responseWithTokens(120), TokenUsageNormalizer.defaults());
+                ModelScope.reportTokens(responseWithTokens(80), TokenUsageNormalizer.defaults());
             } else {
-                ModelScope.reportTokens(responseWithTokens(150));
+                ModelScope.reportTokens(responseWithTokens(150), TokenUsageNormalizer.defaults());
             }
             return "done";
         });

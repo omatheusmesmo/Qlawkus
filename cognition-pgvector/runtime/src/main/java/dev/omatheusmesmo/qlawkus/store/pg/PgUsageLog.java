@@ -27,20 +27,23 @@ public class PgUsageLog implements UsageLog {
 
     private static final String ADD = """
             INSERT INTO model_usage AS stored (day, tier, origin, calls, calls_without_usage, input_tokens,
-                                               cached_input_tokens, output_tokens, priced_calls, estimated_cost)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                               cached_input_tokens, cache_write_input_tokens, output_tokens,
+                                               thinking_tokens, priced_calls, estimated_cost)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (day, tier, origin) DO UPDATE
             SET calls = stored.calls + EXCLUDED.calls,
                 calls_without_usage = stored.calls_without_usage + EXCLUDED.calls_without_usage,
                 input_tokens = stored.input_tokens + EXCLUDED.input_tokens,
                 cached_input_tokens = stored.cached_input_tokens + EXCLUDED.cached_input_tokens,
+                cache_write_input_tokens = stored.cache_write_input_tokens + EXCLUDED.cache_write_input_tokens,
                 output_tokens = stored.output_tokens + EXCLUDED.output_tokens,
+                thinking_tokens = stored.thinking_tokens + EXCLUDED.thinking_tokens,
                 priced_calls = stored.priced_calls + EXCLUDED.priced_calls,
                 estimated_cost = stored.estimated_cost + EXCLUDED.estimated_cost
             """;
     private static final String BETWEEN = """
-            SELECT day, tier, origin, calls, calls_without_usage, input_tokens, cached_input_tokens, output_tokens,
-                   priced_calls, estimated_cost
+            SELECT day, tier, origin, calls, calls_without_usage, input_tokens, cached_input_tokens,
+                   cache_write_input_tokens, output_tokens, thinking_tokens, priced_calls, estimated_cost
             FROM model_usage
             WHERE day BETWEEN ? AND ?
             """;
@@ -78,9 +81,11 @@ public class PgUsageLog implements UsageLog {
         statement.setLong(5, totals.callsWithoutUsage());
         statement.setLong(6, totals.inputTokens());
         statement.setLong(7, totals.cachedInputTokens());
-        statement.setLong(8, totals.outputTokens());
-        statement.setLong(9, totals.pricedCalls());
-        statement.setBigDecimal(10, totals.estimatedCost());
+        statement.setLong(8, totals.cacheWriteInputTokens());
+        statement.setLong(9, totals.outputTokens());
+        statement.setLong(10, totals.thinkingTokens());
+        statement.setLong(11, totals.pricedCalls());
+        statement.setBigDecimal(12, totals.estimatedCost());
     }
 
     @Override
@@ -95,7 +100,8 @@ public class PgUsageLog implements UsageLog {
                             new UsageKey(rows.getObject(1, LocalDate.class), rows.getString(2),
                                     UsageOrigin.valueOf(rows.getString(3))),
                             new UsageTotals(rows.getLong(4), rows.getLong(5), rows.getLong(6), rows.getLong(7),
-                                    rows.getLong(8), rows.getLong(9), rows.getBigDecimal(10)));
+                                    rows.getLong(8), rows.getLong(9), rows.getLong(10), rows.getLong(11),
+                                    rows.getBigDecimal(12)));
                 }
             }
             return found;

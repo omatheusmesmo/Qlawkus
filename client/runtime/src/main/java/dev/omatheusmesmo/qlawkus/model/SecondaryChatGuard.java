@@ -45,8 +45,8 @@ public class SecondaryChatGuard {
 
     /** Failures that say nothing about the provider and that another tier would repeat. */
     private static final List<Class<? extends Throwable>> NOT_THE_PROVIDER = List.of(ModelScope.BudgetExhausted.class,
-            AbandonedCallException.class, RedactionFailedException.class, EgressRefusedException.class,
-            SpendLimitReachedException.class);
+            AbandonedCallException.class, IncompleteResponseException.class, RedactionFailedException.class,
+            EgressRefusedException.class, SpendLimitReachedException.class);
 
     static final int RETRIES = 1;
 

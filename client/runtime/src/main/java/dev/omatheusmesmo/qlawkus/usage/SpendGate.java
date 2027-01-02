@@ -370,7 +370,8 @@ public class SpendGate {
 
     private static boolean free(CostConfig.ModelPrice price) {
         return price.inputPerMillion().signum() == 0 && price.outputPerMillion().signum() == 0
-                && price.cachedInputPerMillion().orElse(BigDecimal.ZERO).signum() == 0;
+                && price.cachedInputPerMillion().orElse(BigDecimal.ZERO).signum() == 0
+                && price.cacheWriteInputPerMillion().orElse(BigDecimal.ZERO).signum() == 0;
     }
 
     private static void requirePart(String name, BigDecimal part) {

@@ -38,13 +38,18 @@ public final class ServedTier {
 
     /** Records that {@code tier} produced {@code response} and returns the response unchanged. */
     public static ChatResponse answered(String tier, ChatResponse response) {
+        return answered(tier, response, TokenUsageNormalizer.defaults());
+    }
+
+    /** As {@link #answered(String, ChatResponse)}, counting the tokens the way the provider of the answer means them. */
+    public static ChatResponse answered(String tier, ChatResponse response, TokenUsageNormalizer normalizer) {
         LAST.set(tier);
         if (WorkloadContext.INTERACTIVE.equals(WorkloadContext.current())) {
             lastInteractive = new Last(tier, Instant.now());
         }
         if (response != null) {
             BY_RESPONSE.put(response, tier);
-            ModelScope.reportTokens(response);
+            ModelScope.reportTokens(response, normalizer);
         }
         return response;
     }

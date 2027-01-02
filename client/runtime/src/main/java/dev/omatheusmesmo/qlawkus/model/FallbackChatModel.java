@@ -47,6 +47,17 @@ public class FallbackChatModel implements ChatModel {
     private final SecondaryChatGuard secondaryGuard;
     private final ModelFallbackConfig config;
     private final TierWindows windows;
+    private final TokenUsageNormalizer normalizer;
+
+    public FallbackChatModel(
+            @ModelTier("primary") ChatModel delegate,
+            @ModelTier("secondary") ChatModel secondary,
+            @ModelTier("fallback") ChatModel fallback,
+            PrimaryChatGuard guard,
+            SecondaryChatGuard secondaryGuard,
+            ModelFallbackConfig config) {
+        this(delegate, secondary, fallback, guard, secondaryGuard, config, TokenUsageNormalizer.defaults());
+    }
 
     @Inject
     public FallbackChatModel(
@@ -55,7 +66,8 @@ public class FallbackChatModel implements ChatModel {
             @ModelTier("fallback") ChatModel fallback,
             PrimaryChatGuard guard,
             SecondaryChatGuard secondaryGuard,
-            ModelFallbackConfig config) {
+            ModelFallbackConfig config,
+            TokenUsageNormalizer normalizer) {
         this.delegate = delegate;
         this.secondary = secondary;
         this.fallback = fallback;
@@ -63,6 +75,7 @@ public class FallbackChatModel implements ChatModel {
         this.secondaryGuard = secondaryGuard;
         this.config = config;
         this.windows = TierWindows.from(config);
+        this.normalizer = normalizer;
         Log.info("FallbackChatModel initialized with @ModelTier(\"primary\") delegate");
     }
 
@@ -74,11 +87,11 @@ public class FallbackChatModel implements ChatModel {
     }
 
     /** A streamed turn is left alone: its last event already carries the sum of its calls. */
-    private static void recordUsage(ChatResponse response) {
+    private void recordUsage(ChatResponse response) {
         AgentTurn turn = AgentTurn.current();
         TokenUsage usage = response == null ? null : response.tokenUsage();
         if (turn != null && !turn.streamed() && usage != null) {
-            turn.addUsage(usage.inputTokenCount(), CachedInputTokens.of(usage), usage.outputTokenCount());
+            turn.addUsage(normalizer.normalize(usage));
         }
     }
 
@@ -132,19 +145,21 @@ public class FallbackChatModel implements ChatModel {
 
     private ChatResponse callPrimary(ChatRequest request) {
         ModelScope.admit();
-        return ServedTier.answered(ServedTier.PRIMARY,
-                guard.withDeadline(() -> delegate.chat(windows.forPrimary(request))));
+        return IncompleteResponseException.check(ServedTier.answered(ServedTier.PRIMARY,
+                guard.withDeadline(() -> delegate.chat(windows.forPrimary(request))), normalizer));
     }
 
     private ChatResponse callSecondary(ChatRequest request) {
         ModelScope.admit();
-        return ServedTier.answered(ServedTier.SECONDARY, secondaryGuard.withDeadline(
-                () -> secondary.chat(windows.forSecondary(request))));
+        return IncompleteResponseException.check(ServedTier.answered(ServedTier.SECONDARY,
+                secondaryGuard.withDeadline(() -> secondary.chat(windows.forSecondary(request))), normalizer));
     }
 
     private ChatResponse ollama(ChatRequest request) {
         ModelScope.admit();
-        return ServedTier.answered(ServedTier.FALLBACK, fallback.chat(windows.forFallback(request)));
+        return IncompleteResponseException
+                .check(ServedTier.answered(ServedTier.FALLBACK, fallback.chat(windows.forFallback(request)),
+                        normalizer));
     }
 
     @Override

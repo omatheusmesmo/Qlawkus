@@ -50,6 +50,12 @@ public interface CostConfig {
     Optional<BigDecimal> cachedInputPerMillion();
 
     /**
+     * Price per million input tokens the provider wrote into its prompt cache, applied to any model without a
+     * specific entry in {@link #models()}. Unset, cache write tokens are priced as ordinary input.
+     */
+    Optional<BigDecimal> cacheWriteInputPerMillion();
+
+    /**
      * Price per million output (completion) tokens, applied to any model without a specific entry in
      * {@link #models()}.
      */
@@ -73,6 +79,12 @@ public interface CostConfig {
          * are priced as this model's ordinary input.
          */
         Optional<BigDecimal> cachedInputPerMillion();
+
+        /**
+         * Price per million input tokens this model's provider wrote into its prompt cache. Unset, cache write
+         * tokens are priced as this model's ordinary input.
+         */
+        Optional<BigDecimal> cacheWriteInputPerMillion();
 
         /** Price per million output (completion) tokens for this model. */
         BigDecimal outputPerMillion();
