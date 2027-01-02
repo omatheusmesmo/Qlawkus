@@ -48,7 +48,9 @@ public enum ProviderKind {
     MISTRAL("https://api.mistral.ai/v1", "mistral-large-latest", null, "mistral-embed", 1024, null, false, 128_000),
     GROQ("https://api.groq.com/openai/v1", "qwen/qwen3.6-27b", null, null, 0, null, false, 131_072),
     XAI("https://api.x.ai/v1", "grok-4.3", null, null, 0, null, false, 256_000),
-    OPENROUTER("https://openrouter.ai/api/v1", "openrouter/owl-alpha", null, null, 0, null, false, 128_000);
+    OPENROUTER("https://openrouter.ai/api/v1", "openrouter/owl-alpha", null, null, 0, null, false, 128_000),
+    ANTHROPIC("https://api.anthropic.com/v1/", "claude-sonnet-5-6", "claude-haiku-5-5",
+            null, 0, null, false, 200_000);
 
     private final String baseUrl;
     private final String chatModel;

@@ -45,18 +45,42 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
     private static final String LOCAL_EMBEDDING_MODEL = "mxbai-embed-large";
     private static final int LOCAL_EMBEDDING_DIMENSIONS = 1024;
     private static final String PRIMARY_API_KEY_REFERENCE = "${quarkus.langchain4j.openai.\"primary\".api-key}";
+    private static final String ANTHROPIC_PRIMARY_API_KEY = "quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key";
+    private static final String ANTHROPIC_PRIMARY_API_KEY_REFERENCE = "${" + ANTHROPIC_PRIMARY_API_KEY + "}";
+    private static final String ANTHROPIC_PRIMARY_BASE_URL = "quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url";
+    private static final String ANTHROPIC_PRIMARY_MODEL = "quarkus.langchain4j.anthropic.\"anthropic-primary\".chat-model.model-name";
+    private static final String ANTHROPIC_PRIMARY_ENABLED = "quarkus.langchain4j.anthropic.\"anthropic-primary\".enable-integration";
+    private static final String ANTHROPIC_SECONDARY_API_KEY = "quarkus.langchain4j.anthropic.\"anthropic-secondary\".api-key";
+    private static final String ANTHROPIC_SECONDARY_BASE_URL = "quarkus.langchain4j.anthropic.\"anthropic-secondary\".base-url";
+    private static final String ANTHROPIC_SECONDARY_MODEL = "quarkus.langchain4j.anthropic.\"anthropic-secondary\".chat-model.model-name";
+    private static final String ANTHROPIC_SECONDARY_ENABLED = "quarkus.langchain4j.anthropic.\"anthropic-secondary\".enable-integration";
+    private static final String OPENAI_PRIMARY_ENABLED = "quarkus.langchain4j.openai.\"primary\".enable-integration";
+    private static final String OPENAI_SECONDARY_ENABLED = "quarkus.langchain4j.openai.\"secondary\".enable-integration";
 
     /**
      * Whether the qlawkus-cognition-pgvector extension is on the classpath. Gates emitting the
      * pgvector table dimension so a markdown-only, database-free build does not feed config to an
      * absent extension.
      */
-    private static final boolean PGVECTOR_PRESENT = isPgvectorPresent();
+    private static final boolean PGVECTOR_PRESENT = isClassPresent(
+            "io.quarkiverse.langchain4j.pgvector.PgVectorEmbeddingStore");
 
-    private static boolean isPgvectorPresent() {
+    private static final boolean ANTHROPIC_PRESENT = isClassPresent(
+            "dev.omatheusmesmo.qlawkus.model.anthropic.AnthropicTierSource");
+
+    private final boolean anthropicPresent;
+
+    public LlmKindConfigSourceFactory() {
+        this(ANTHROPIC_PRESENT);
+    }
+
+    LlmKindConfigSourceFactory(boolean anthropicPresent) {
+        this.anthropicPresent = anthropicPresent;
+    }
+
+    private static boolean isClassPresent(String className) {
         try {
-            Class.forName("io.quarkiverse.langchain4j.pgvector.PgVectorEmbeddingStore", false,
-                    Thread.currentThread().getContextClassLoader());
+            Class.forName(className, false, Thread.currentThread().getContextClassLoader());
             return true;
         } catch (ClassNotFoundException e) {
             return false;
@@ -77,13 +101,14 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
         // "dummy" is the project-wide "no real key" sentinel (see QlawkusTestUtils#usesLLM), but the
         // quarkus-langchain4j openai extension treats a "dummy" api-key as unset and fails to start.
         // Map it (and a missing key) to a harmless placeholder so the app boots keyless (LLM off).
+        boolean anthropic = kind == ProviderKind.ANTHROPIC;
         String apiKey = value(context, NO_KEY_PLACEHOLDER,
-                "LLM_API_KEY", "quarkus.langchain4j.openai.\"primary\".api-key");
+                "LLM_API_KEY", anthropic ? ANTHROPIC_PRIMARY_API_KEY : "quarkus.langchain4j.openai.\"primary\".api-key");
         if ("dummy".equals(apiKey)) {
             apiKey = NO_KEY_PLACEHOLDER;
         }
         String baseUrl = value(context, kind.baseUrl(),
-                "LLM_BASE_URL", "quarkus.langchain4j.openai.\"primary\".base-url");
+                "LLM_BASE_URL", anthropic ? ANTHROPIC_PRIMARY_BASE_URL : "quarkus.langchain4j.openai.\"primary\".base-url");
         String chatModel = value(context, null, "LLM_CHAT_MODEL");
         if (chatModel == null) {
             chatModel = kind.chatModel().orElseThrow(() -> new IllegalArgumentException(
@@ -102,7 +127,8 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
                     () -> value(context, LOCAL_EMBEDDING_MODEL, LOCAL_EMBEDDING_MODEL_KEY,
                             "OLLAMA_FALLBACK_EMBEDDING_MODEL"));
         }
-        String embApiKey = value(context, localEmbeddings ? NO_KEY_PLACEHOLDER : apiKey, "LLM_EMBEDDING_API_KEY");
+        boolean reuseChatKey = !localEmbeddings && embKind == kind;
+        String embApiKey = value(context, reuseChatKey ? apiKey : NO_KEY_PLACEHOLDER, "LLM_EMBEDDING_API_KEY");
         String embBaseUrlDefault = embKind == kind ? baseUrl : embKind.baseUrl();
         String embBaseUrl = value(context, localEmbeddings ? localEmbeddingUrl(context) : embBaseUrlDefault,
                 "LLM_EMBEDDING_BASE_URL");
@@ -115,10 +141,22 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
                     "Embedding dimension is unknown for kind '%s'; set EMBEDDING_DIMENSION.".formatted(embKind));
         }
         Map<String, String> emitted = new HashMap<>();
-        emitSecondaryChat(context, kind, baseUrl, chatModel, emitted);
-        emitted.put("quarkus.langchain4j.openai.\"primary\".base-url", baseUrl);
-        emitted.put("quarkus.langchain4j.openai.\"primary\".api-key", apiKey);
-        emitted.put("quarkus.langchain4j.openai.\"primary\".chat-model.model-name", chatModel);
+        if (anthropic) {
+            emitted.put(OPENAI_PRIMARY_ENABLED, "false");
+            emitted.put(OPENAI_SECONDARY_ENABLED, "false");
+            if (anthropicPresent) {
+                emitAnthropicChat(context, kind, baseUrl, apiKey, chatModel, emitted);
+            }
+        } else {
+            emitSecondaryChat(context, kind, baseUrl, chatModel, emitted);
+            emitted.put("quarkus.langchain4j.openai.\"primary\".base-url", baseUrl);
+            emitted.put("quarkus.langchain4j.openai.\"primary\".api-key", apiKey);
+            emitted.put("quarkus.langchain4j.openai.\"primary\".chat-model.model-name", chatModel);
+            if (anthropicPresent) {
+                emitted.put(ANTHROPIC_PRIMARY_ENABLED, "false");
+                emitted.put(ANTHROPIC_SECONDARY_ENABLED, "false");
+            }
+        }
         emitted.put(OWNER_CONTEXT_WINDOW_KEY, resolveOwnerContextWindow(context, kind));
         emitted.put("qlawkus.embedding.base-url", embBaseUrl);
         emitted.put("qlawkus.embedding.api-key", embApiKey);
@@ -173,6 +211,25 @@ public class LlmKindConfigSourceFactory implements ConfigSourceFactory {
         emitted.put("quarkus.langchain4j.openai.\"secondary\".api-key", apiKey);
         emitted.put("quarkus.langchain4j.openai.\"secondary\".chat-model.model-name",
                 enabled ? model : primaryChatModel);
+        emitted.put("qlawkus.model.secondary-enabled", String.valueOf(enabled));
+    }
+
+    private static void emitAnthropicChat(ConfigSourceContext context, ProviderKind kind, String primaryBaseUrl,
+            String primaryApiKey, String primaryChatModel, Map<String, String> emitted) {
+        String model = value(context, kind.secondaryChatModel().orElse(null), "LLM_SECONDARY_CHAT_MODEL");
+        boolean enabled = model != null;
+        String baseUrl = enabled ? value(context, primaryBaseUrl, "LLM_SECONDARY_BASE_URL") : primaryBaseUrl;
+        String apiKey = enabled
+                ? value(context, ANTHROPIC_PRIMARY_API_KEY_REFERENCE, "LLM_SECONDARY_API_KEY")
+                : NO_KEY_PLACEHOLDER;
+        emitted.put(ANTHROPIC_PRIMARY_ENABLED, "true");
+        emitted.put(ANTHROPIC_PRIMARY_BASE_URL, primaryBaseUrl);
+        emitted.put(ANTHROPIC_PRIMARY_API_KEY, primaryApiKey);
+        emitted.put(ANTHROPIC_PRIMARY_MODEL, primaryChatModel);
+        emitted.put(ANTHROPIC_SECONDARY_ENABLED, String.valueOf(enabled));
+        emitted.put(ANTHROPIC_SECONDARY_BASE_URL, baseUrl);
+        emitted.put(ANTHROPIC_SECONDARY_API_KEY, apiKey);
+        emitted.put(ANTHROPIC_SECONDARY_MODEL, enabled ? model : primaryChatModel);
         emitted.put("qlawkus.model.secondary-enabled", String.valueOf(enabled));
     }
 

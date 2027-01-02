@@ -40,7 +40,7 @@ public class StartupSummary {
         Config config = ConfigProvider.getConfig();
         ActiveModel active = ActiveModel.of(config);
         Settings settings = new Settings(
-                active.configuredKind().orElse(null),
+                active.kind(),
                 active.model("primary").orElse(null),
                 active.model("secondary").orElse(null),
                 optional(config, "quarkus.langchain4j.ollama.\"fallback\".chat-model.model-name").orElse(null),

@@ -49,13 +49,17 @@ public final class ClientDeadline {
      */
     public static ClientDeadline forModel(String modelName) {
         Config config = ConfigProvider.getConfig();
+        ActiveModel active = ActiveModel.of(config);
+        if (!OPENAI.equalsIgnoreCase(active.nativePrefix())) {
+            return new ClientDeadline(null, null);
+        }
         boolean openAi = config.getOptionalValue(PROVIDER.formatted(modelName), String.class)
                 .map(OPENAI::equalsIgnoreCase)
                 .orElse(true);
         if (!openAi) {
             return new ClientDeadline(null, null);
         }
-        Duration timeout = ActiveModel.of(config).timeout(modelName);
+        Duration timeout = active.timeout(modelName);
         long millis = timeout.plus(MARGIN).toMillis();
         return new ClientDeadline(TypedGuard.create(ChatResponse.class)
                 .withTimeout().duration(millis, ChronoUnit.MILLIS).done()

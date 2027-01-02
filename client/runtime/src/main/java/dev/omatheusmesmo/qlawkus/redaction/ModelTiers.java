@@ -51,7 +51,10 @@ public class ModelTiers {
             }
         }
         if (found == null) {
-            throw new IllegalStateException("No chat client for " + prefix + ".");
+            String message = "anthropic".equalsIgnoreCase(prefix)
+                    ? "No chat client for anthropic. Add the model.anthropic capability to use LLM_KIND=anthropic."
+                    : "No chat client for " + prefix + ".";
+            throw new IllegalStateException(message);
         }
         return found;
     }

@@ -68,6 +68,17 @@ class RateLimitHeadersTest {
     }
 
     @Test
+    void retryAfterAppliesOn529OverloadedButRateLimitResetDoesNot() {
+        RateLimitHeaders.Hint retryAfter529 = RateLimitHeaders.retryDelay(
+                serverError(529, Map.of("Retry-After", List.of("6"))), FIXED_CLOCK).orElseThrow();
+        assertEquals(Duration.ofSeconds(6), retryAfter529.delay());
+        assertEquals(529, retryAfter529.status());
+
+        assertEquals(Optional.empty(), RateLimitHeaders.retryDelay(
+                serverError(529, Map.of("x-ratelimit-reset-requests", List.of("10s"))), FIXED_CLOCK));
+    }
+
+    @Test
     void rateLimitResetBucketSelectionUsesRemainingCountsOrMax() {
         RateLimitHeaders.Hint goDuration = RateLimitHeaders.retryDelay(
                 rateLimit(Map.of("x-ratelimit-reset-requests", List.of("6m0s"))), FIXED_CLOCK).orElseThrow();

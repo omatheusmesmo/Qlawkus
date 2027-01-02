@@ -4,10 +4,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import java.net.ConnectException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 
 import jakarta.inject.Inject;
+import jakarta.ws.rs.ProcessingException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -95,5 +97,41 @@ class EmbeddingGuardTest {
         assertEquals(0, fallbackCalls.get(), "a fallback vector would land in another vector space");
         assertEquals(CircuitBreakerState.CLOSED,
                 CircuitBreakerMaintenance.get().currentState(ModelFallbackConfig.CIRCUIT_BREAKER_EMBEDDING));
+    }
+
+    /**
+     * A chat provider without embeddings uses a local Ollama that may not be there. The owner must not wait through the
+     * backoff for a server that refuses the connection at once.
+     */
+    @Test
+    void aConversationDoesNotWaitForAnEmbeddingServerThatIsNotThere() {
+        AtomicInteger attempts = new AtomicInteger();
+
+        String result = WorkloadContext.callAs(WorkloadContext.INTERACTIVE,
+                () -> guard.call(refused(attempts), () -> "fallback-vector"));
+
+        assertEquals("fallback-vector", result);
+        assertEquals(1, attempts.get());
+    }
+
+    @Test
+    void backgroundWorkKeepsRetryingARefusedConnection() {
+        CircuitBreakerMaintenance.get().resetAll();
+        AtomicInteger attempts = new AtomicInteger();
+
+        try {
+            WorkloadContext.callAs(WorkloadContext.BATCH, () -> guard.call(refused(attempts), () -> "fallback-vector"));
+        } finally {
+            CircuitBreakerMaintenance.get().resetAll();
+        }
+
+        assertEquals(3, attempts.get(), "1 initial attempt + 2 retries, per the test-profile config");
+    }
+
+    private static Supplier<String> refused(AtomicInteger attempts) {
+        return () -> {
+            attempts.incrementAndGet();
+            throw new ProcessingException(new ConnectException("Connection refused"));
+        };
     }
 }

@@ -301,10 +301,13 @@ The table shows the jars a capability brings on top of the core agent, measured 
 |`console` |2.3 |0.0 |Mermaid 1.8. `console.voice` brings the console with it: leaving both out frees 2.9
 |`mcp-client` |1.1 |1.1 |jose4j 0.3, LangChain4j MCP 0.3
 |`web-fetch` |0.6 |0.6 |jsoup 0.6
+|`model.anthropic` |0.3 |0.3 |LangChain4j Anthropic 0.2
 |`specialists` |0.2 |0.2 |None
 |===
 
 Every other capability (`messaging.telegram`, `messaging.slack`, `messaging.whatsapp`, `skill-hub`, `self-observe`, `web-search`, `artifacts`, `heartbeat`, `triggers`, `decision.nvidia`) adds about 0.1 MiB or less.
+
+`model.anthropic` is the client for `LLM_KIND=anthropic`. The published image includes it, and it stays off with any other `LLM_KIND`. Without it, the setup wizard does not offer Claude, and the agent does not start with `LLM_KIND=anthropic`.
 
 The core carries these libraries above 1 MiB in every distribution:
 

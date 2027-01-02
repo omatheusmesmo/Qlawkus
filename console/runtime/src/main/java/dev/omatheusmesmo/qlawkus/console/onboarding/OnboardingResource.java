@@ -5,6 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -19,6 +20,7 @@ import org.jboss.resteasy.reactive.RestForm;
 import dev.omatheusmesmo.qlawkus.compose.CompositionAdminService;
 import dev.omatheusmesmo.qlawkus.config.CognitionConfig;
 import dev.omatheusmesmo.qlawkus.model.ProviderKind;
+import dev.omatheusmesmo.qlawkus.model.TierSource;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService.Actor;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService.Outcome;
 import dev.omatheusmesmo.qlawkus.permission.PermissionService.Status;
@@ -27,6 +29,7 @@ import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import dev.omatheusmesmo.qlawkus.tool.shell.GitHubConnection;
 import dev.omatheusmesmo.qlawkus.tool.shell.GitHubConnectionService;
 import dev.omatheusmesmo.qlawkus.tool.shell.RunAsLauncher;
+import io.quarkus.arc.All;
 import io.quarkus.qute.Location;
 import io.quarkus.qute.Template;
 import io.quarkus.qute.TemplateData;
@@ -54,6 +57,10 @@ public class OnboardingResource {
     private static final String LLM_API_KEY = "quarkus.langchain4j.openai.\"primary\".api-key";
     private static final String LLM_BASE_URL = "quarkus.langchain4j.openai.\"primary\".base-url";
     private static final String LLM_CHAT_MODEL = "quarkus.langchain4j.openai.\"primary\".chat-model.model-name";
+    private static final String ANTHROPIC = "anthropic";
+    private static final String ANTHROPIC_API_KEY = "quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key";
+    private static final String ANTHROPIC_BASE_URL = "quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url";
+    private static final String ANTHROPIC_CHAT_MODEL = "quarkus.langchain4j.anthropic.\"anthropic-primary\".chat-model.model-name";
     private static final String COGNITION_BACKEND = "qlawkus.cognition.backend";
     private static final String DATASOURCE_URL = "quarkus.datasource.jdbc.url";
     private static final Pattern POSTGRES_URL = Pattern.compile("jdbc:postgresql://[^/?\\s]+(/\\S*)?");
@@ -72,6 +79,7 @@ public class OnboardingResource {
     private final GitHubConnection connection;
     private final GitHubConnectionService github;
     private final RunAsLauncher runAs;
+    private final boolean claudeAvailable;
 
     public OnboardingResource(@Location("console/setup.html") Template setup,
             @Location("console/setup-result.html") Template result,
@@ -80,7 +88,8 @@ public class OnboardingResource {
             CompositionAdminService composition,
             GitHubConnection connection,
             GitHubConnectionService github,
-            RunAsLauncher runAs) {
+            RunAsLauncher runAs,
+            @All List<TierSource> chatClients) {
         this.setup = setup;
         this.result = result;
         this.state = state;
@@ -89,6 +98,7 @@ public class OnboardingResource {
         this.connection = connection;
         this.github = github;
         this.runAs = runAs;
+        this.claudeAvailable = chatClients.stream().anyMatch(client -> ANTHROPIC.equals(client.kind()));
     }
 
     @GET
@@ -110,6 +120,7 @@ public class OnboardingResource {
                 .data("backends", backendNames())
                 .data("currentBackend", state.currentBackend())
                 .data("providers", providerNames())
+                .data("claudeAvailable", claudeAvailable)
                 .data("withoutEmbeddings", String.join(", ", providersWithoutEmbeddings()))
                 .data("capabilities", caps)
                 .data("phaseB", phaseB)
@@ -124,19 +135,21 @@ public class OnboardingResource {
             return err("An API key is required.");
         }
         boolean providerChosen = provider != null && !provider.isBlank();
-        if (providerChosen && !providerNames().contains(provider.trim().toLowerCase(Locale.ROOT))) {
+        String normalizedProvider = providerChosen ? provider.trim().toLowerCase(Locale.ROOT) : "";
+        if (providerChosen && !providerNames().contains(normalizedProvider)) {
             return err("Unknown provider: " + provider.trim());
         }
+        boolean anthropic = ANTHROPIC.equals(normalizedProvider);
         try {
             if (providerChosen) {
-                secrets.setSecret(LLM_KIND, provider.trim().toLowerCase(Locale.ROOT));
+                secrets.setSecret(LLM_KIND, normalizedProvider);
             }
-            secrets.setSecret(LLM_API_KEY, apiKey.trim());
+            secrets.setSecret(anthropic ? ANTHROPIC_API_KEY : LLM_API_KEY, apiKey.trim());
             if (baseUrl != null && !baseUrl.isBlank()) {
-                secrets.setSecret(LLM_BASE_URL, baseUrl.trim());
+                secrets.setSecret(anthropic ? ANTHROPIC_BASE_URL : LLM_BASE_URL, baseUrl.trim());
             }
             if (chatModel != null && !chatModel.isBlank()) {
-                secrets.setSecret(LLM_CHAT_MODEL, chatModel.trim());
+                secrets.setSecret(anthropic ? ANTHROPIC_CHAT_MODEL : LLM_CHAT_MODEL, chatModel.trim());
             }
             return ok("LLM settings saved to the keystore.", "Restart the app to apply them.");
         } catch (RuntimeException e) {
@@ -249,12 +262,17 @@ public class OnboardingResource {
                 .toList();
     }
 
-    private static List<String> providerNames() {
-        return Arrays.stream(ProviderKind.values()).map(kind -> kind.name().toLowerCase(Locale.ROOT)).toList();
+    /** A kind whose client is not in this build is left out: the agent, and this page, would not start with it. */
+    private Stream<ProviderKind> offeredKinds() {
+        return Arrays.stream(ProviderKind.values()).filter(kind -> kind != ProviderKind.ANTHROPIC || claudeAvailable);
     }
 
-    private static List<String> providersWithoutEmbeddings() {
-        return Arrays.stream(ProviderKind.values()).filter(kind -> !kind.hasEmbeddings())
+    private List<String> providerNames() {
+        return offeredKinds().map(kind -> kind.name().toLowerCase(Locale.ROOT)).toList();
+    }
+
+    private List<String> providersWithoutEmbeddings() {
+        return offeredKinds().filter(kind -> !kind.hasEmbeddings())
                 .map(kind -> kind.name().toLowerCase(Locale.ROOT)).toList();
     }
 

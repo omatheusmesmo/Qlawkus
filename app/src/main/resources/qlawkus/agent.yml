@@ -9,6 +9,7 @@ version: 1
 build-time:
   default: disabled
   except:
+    - model.anthropic
     - cognition.pgvector
     - messaging.discord
     - messaging.telegram

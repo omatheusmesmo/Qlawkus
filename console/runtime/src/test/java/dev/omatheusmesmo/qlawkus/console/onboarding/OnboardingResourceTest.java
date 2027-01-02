@@ -6,10 +6,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.langchain4j.model.chat.ChatModel;
+import dev.langchain4j.model.chat.StreamingChatModel;
+import dev.omatheusmesmo.qlawkus.model.TierSource;
 import dev.omatheusmesmo.qlawkus.secrets.DiscordBotToken;
 import dev.omatheusmesmo.qlawkus.secrets.KeystoreSecretWriter;
 import io.quarkus.qute.Template;
@@ -57,7 +61,77 @@ class OnboardingResourceTest {
         assertEquals(Boolean.TRUE, model.get("ok"));
     }
 
+    @Test
+    void savesAnthropicSettingsUnderAnthropicKeysNeverOpenAi() {
+        Map<String, String> written = new HashMap<>();
+        Map<String, Object> model = new HashMap<>();
+        OnboardingResource resource = resource(written, model);
+
+        resource.saveLlm("anthropic", " https://proxy.example/v1/ ", " claude-opus-5-6 ", " sk-ant-example ");
+
+        assertEquals(Map.of(
+                "qlawkus.openai.kind", "anthropic",
+                "quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key", "sk-ant-example",
+                "quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url", "https://proxy.example/v1/",
+                "quarkus.langchain4j.anthropic.\"anthropic-primary\".chat-model.model-name", "claude-opus-5-6"),
+                written);
+        assertEquals(Boolean.TRUE, model.get("ok"));
+    }
+
+    @Test
+    void choosingAnotherProviderAfterAnthropicUsesOpenAiKeysAgain() {
+        Map<String, String> written = new HashMap<>();
+        Map<String, Object> model = new HashMap<>();
+        OnboardingResource resource = resource(written, model);
+
+        resource.saveLlm("anthropic", "", "claude-sonnet-5-6", "sk-ant-example");
+        written.clear();
+        resource.saveLlm("nvidia", "", "", "nv-example");
+
+        assertEquals(Map.of(
+                "qlawkus.openai.kind", "nvidia",
+                "quarkus.langchain4j.openai.\"primary\".api-key", "nv-example"),
+                written);
+        assertEquals(Boolean.TRUE, model.get("ok"));
+    }
+
+    @Test
+    void refusesAnthropicWhenItsClientIsNotInTheBuild() {
+        Map<String, String> written = new HashMap<>();
+        Map<String, Object> model = new HashMap<>();
+        OnboardingResource resource = resource(written, model, List.of(client("openai")));
+
+        resource.saveLlm("anthropic", "", "", "sk-ant-example");
+
+        assertEquals(Map.of(), written);
+        assertEquals(Boolean.FALSE, model.get("ok"));
+    }
+
+    private static TierSource client(String kind) {
+        return new TierSource() {
+            @Override
+            public String kind() {
+                return kind;
+            }
+
+            @Override
+            public ChatModel chat(String tier) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public StreamingChatModel streaming(String tier) {
+                throw new UnsupportedOperationException();
+            }
+        };
+    }
+
     private static OnboardingResource resource(Map<String, String> written, Map<String, Object> model) {
+        return resource(written, model, List.of(client("openai"), client("anthropic")));
+    }
+
+    private static OnboardingResource resource(Map<String, String> written, Map<String, Object> model,
+            List<TierSource> clients) {
         KeystoreSecretWriter secrets = new KeystoreSecretWriter(null) {
             @Override
             public void setSecret(String alias, String value) {
@@ -84,6 +158,6 @@ class OnboardingResourceTest {
                     }
                     return null;
                 });
-        return new OnboardingResource(null, resultTemplate, null, secrets, null, null, null, null);
+        return new OnboardingResource(null, resultTemplate, null, secrets, null, null, null, null, clients);
     }
 }

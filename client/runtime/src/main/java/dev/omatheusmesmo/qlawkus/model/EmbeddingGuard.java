@@ -70,6 +70,7 @@ public class EmbeddingGuard {
         List<Class<? extends Throwable>> abortsOn = new ArrayList<>(BREAKER_IGNORES);
         abortsOn.add(CircuitBreakerOpenException.class);
         abortsOn.add(ModelTimeoutException.class);
+        abortsOn.add(UnreachableEmbeddingException.class);
 
         Duration budget = RetryBudget.of(config);
         TypedGuard.Builder<Object> builder = TypedGuard.create(Object.class)
@@ -143,7 +144,8 @@ public class EmbeddingGuard {
         try {
             return (T) guards.get(workload).get(
                     () -> failures.observe(WorkloadGuards.EMBEDDING, workload,
-                            () -> ModelTimeoutException.guarding((Supplier<Object>) primary)));
+                            () -> UnreachableEmbeddingException.guarding(workload,
+                                    () -> ModelTimeoutException.guarding((Supplier<Object>) primary))));
         } finally {
             currentFallback.remove();
         }

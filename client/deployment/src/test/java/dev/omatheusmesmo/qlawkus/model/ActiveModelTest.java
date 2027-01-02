@@ -52,13 +52,6 @@ class ActiveModelTest {
     }
 
     @Test
-    void configuredKindOnlyReadsTheExplicitProperty() {
-        assertTrue(ActiveModel.of(config(Map.of("LLM_KIND", "mistral"))).configuredKind().isEmpty());
-        assertEquals(Optional.of("nvidia"),
-                ActiveModel.of(config(Map.of("qlawkus.openai.kind", "nvidia"))).configuredKind());
-    }
-
-    @Test
     void endpointReadsTheProviderBaseUrlOrDefaultsOllamaToLocalhost() {
         ActiveModel active = ActiveModel.of(config(Map.of(
                 "quarkus.langchain4j.\"primary\".chat-model.provider", "openai",
@@ -75,6 +68,31 @@ class ActiveModelTest {
         ActiveModel active = ActiveModel.of(config(Map.of("LLM_KIND", "mistral")));
 
         assertEquals("mistral", active.kind());
+    }
+
+    @Test
+    void anthropicKindReadsTheAnthropicNamedTierKeys() {
+        ActiveModel active = ActiveModel.of(config(Map.of(
+                "qlawkus.openai.kind", "anthropic",
+                "quarkus.langchain4j.anthropic.\"anthropic-primary\".chat-model.model-name", "claude-sonnet-5-6",
+                "quarkus.langchain4j.anthropic.\"anthropic-secondary\".chat-model.model-name", "claude-haiku-5-5",
+                "quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key", "example-anthropic-key",
+                "quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url", "https://api.anthropic.com/v1/",
+                "quarkus.langchain4j.anthropic.\"anthropic-primary\".timeout", "15s",
+                "quarkus.langchain4j.openai.\"primary\".api-key", "old-openai-key",
+                "quarkus.langchain4j.openai.\"primary\".base-url", "https://api.openai.com/v1/",
+                "quarkus.langchain4j.\"anthropic-primary\".chat-model.provider", "anthropic",
+                "quarkus.langchain4j.\"fallback\".chat-model.provider", "ollama")));
+
+        assertEquals("anthropic", active.kind());
+        assertEquals("anthropic", active.nativePrefix());
+        assertEquals(Optional.of("claude-sonnet-5-6"), active.model("primary"));
+        assertEquals(Optional.of("claude-haiku-5-5"), active.model("secondary"));
+        assertEquals(Optional.of("example-anthropic-key"), active.key());
+        assertEquals(Optional.of("https://api.anthropic.com/v1/"), active.baseUrl());
+        assertEquals(Duration.ofSeconds(15), active.timeout("primary"));
+        assertEquals(Optional.of("https://api.anthropic.com/v1/"), active.endpoint("primary", "chat-model"));
+        assertEquals(Optional.of("http://localhost:11434"), active.endpoint("fallback", "chat-model"));
     }
 
     @Test
