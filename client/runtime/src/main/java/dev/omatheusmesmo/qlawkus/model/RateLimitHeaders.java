@@ -84,7 +84,7 @@ public final class RateLimitHeaders {
     }
 
     private static Optional<Hint> fromHeaders(int status, Function<String, Optional<String>> headerLookup, Clock clock) {
-        if (status != 429 && status != 503) {
+        if (status != 429 && status != 503 && status != 529) {
             return Optional.empty();
         }
         Optional<Duration> retryAfter = headerLookup.apply(RETRY_AFTER)

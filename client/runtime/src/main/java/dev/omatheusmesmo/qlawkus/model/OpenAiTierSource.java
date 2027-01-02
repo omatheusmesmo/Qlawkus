@@ -1,6 +1,7 @@
 package dev.omatheusmesmo.qlawkus.model;
 
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Instance;
 import jakarta.inject.Inject;
 
 import dev.langchain4j.model.chat.ChatModel;
@@ -8,24 +9,26 @@ import dev.langchain4j.model.chat.StreamingChatModel;
 import io.quarkiverse.langchain4j.ModelName;
 
 /**
- * The OpenAI compatible client, which every current {@link ProviderKind} uses, plus the Ollama fallback those kinds
- * share.
+ * The OpenAI compatible client, which OpenAI compatible {@link ProviderKind} values use, plus the Ollama fallback
+ * that all kinds share. Models are resolved lazily through {@link Instance} so {@link #kind()} never builds one.
  */
 @ApplicationScoped
 public class OpenAiTierSource implements TierSource {
 
-    private final ChatModel primary;
-    private final ChatModel secondary;
-    private final ChatModel fallback;
-    private final StreamingChatModel streamingPrimary;
-    private final StreamingChatModel streamingSecondary;
-    private final StreamingChatModel streamingFallback;
+    private final Instance<ChatModel> primary;
+    private final Instance<ChatModel> secondary;
+    private final Instance<ChatModel> fallback;
+    private final Instance<StreamingChatModel> streamingPrimary;
+    private final Instance<StreamingChatModel> streamingSecondary;
+    private final Instance<StreamingChatModel> streamingFallback;
 
     @Inject
-    public OpenAiTierSource(@ModelName("primary") ChatModel primary, @ModelName("secondary") ChatModel secondary,
-            @ModelName("fallback") ChatModel fallback, @ModelName("primary") StreamingChatModel streamingPrimary,
-            @ModelName("secondary") StreamingChatModel streamingSecondary,
-            @ModelName("fallback") StreamingChatModel streamingFallback) {
+    public OpenAiTierSource(@ModelName("primary") Instance<ChatModel> primary,
+            @ModelName("secondary") Instance<ChatModel> secondary,
+            @ModelName("fallback") Instance<ChatModel> fallback,
+            @ModelName("primary") Instance<StreamingChatModel> streamingPrimary,
+            @ModelName("secondary") Instance<StreamingChatModel> streamingSecondary,
+            @ModelName("fallback") Instance<StreamingChatModel> streamingFallback) {
         this.primary = primary;
         this.secondary = secondary;
         this.fallback = fallback;
@@ -42,9 +45,9 @@ public class OpenAiTierSource implements TierSource {
     @Override
     public ChatModel chat(String tier) {
         return switch (tier) {
-            case ServedTier.PRIMARY -> primary;
-            case ServedTier.SECONDARY -> secondary;
-            case ServedTier.FALLBACK -> fallback;
+            case ServedTier.PRIMARY -> primary.get();
+            case ServedTier.SECONDARY -> secondary.get();
+            case ServedTier.FALLBACK -> fallback.get();
             default -> throw new IllegalArgumentException("Unknown model tier: " + tier);
         };
     }
@@ -52,9 +55,9 @@ public class OpenAiTierSource implements TierSource {
     @Override
     public StreamingChatModel streaming(String tier) {
         return switch (tier) {
-            case ServedTier.PRIMARY -> streamingPrimary;
-            case ServedTier.SECONDARY -> streamingSecondary;
-            case ServedTier.FALLBACK -> streamingFallback;
+            case ServedTier.PRIMARY -> streamingPrimary.get();
+            case ServedTier.SECONDARY -> streamingSecondary.get();
+            case ServedTier.FALLBACK -> streamingFallback.get();
             default -> throw new IllegalArgumentException("Unknown model tier: " + tier);
         };
     }

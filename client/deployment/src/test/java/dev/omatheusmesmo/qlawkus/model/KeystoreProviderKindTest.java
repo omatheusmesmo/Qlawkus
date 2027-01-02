@@ -77,6 +77,29 @@ class KeystoreProviderKindTest {
         assertEquals("http://localhost:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
     }
 
+    @Test
+    void switchingFromOpenAiToAnthropicDoesNotSendTheOldOpenAiKey() {
+        Path keystore = directory.resolve("secrets.p12");
+        KeystoreSecretWriter writer = new KeystoreSecretWriter(secretsConfig(keystore));
+        writer.setSecret(PRIMARY_API_KEY, "old-openai-key");
+        writer.setSecret("qlawkus.openai.kind", "anthropic");
+
+        SmallRyeConfig config = new SmallRyeConfigBuilder()
+                .withSources(new KeystoreSecretConfigSourceFactory())
+                .withSources(new LlmKindConfigSourceFactory(true))
+                .withSources(new PropertiesConfigSource(Map.of(
+                        "qlawkus.secrets.keystore-path", keystore.toString(),
+                        "qlawkus.secrets.keystore-password", PASSWORD), "application", 250))
+                .build();
+
+        assertEquals("no-key",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key").getValue());
+        assertEquals("https://api.anthropic.com/v1/",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url").getValue());
+        assertEquals("no-key", config.getConfigValue(EMBEDDING_API_KEY).getValue());
+        assertEquals("http://localhost:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+    }
+
     private SecretsConfig secretsConfig(Path keystore) {
         return new SecretsConfig() {
             @Override

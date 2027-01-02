@@ -39,6 +39,32 @@ class ModelEndpointsTest {
                 "qlawkus.model.secondary-enabled", "false", "qlawkus.model.fallback-enabled", "false"));
     }
 
+    @Test
+    void anthropicEndpointsReadTheAnthropicNamedChatModels() {
+        SmallRyeConfigBuilder values = new SmallRyeConfigBuilder()
+                .withConverter(Duration.class, 200, new DurationConverter())
+                .withMapping(ModelFallbackConfig.class)
+                .withDefaultValue("qlawkus.openai.kind", "anthropic")
+                .withDefaultValue("qlawkus.model.secondary-enabled", "true")
+                .withDefaultValue("qlawkus.model.fallback-enabled", "true")
+                .withDefaultValue("quarkus.langchain4j.\"anthropic-primary\".chat-model.provider", "anthropic")
+                .withDefaultValue("quarkus.langchain4j.\"anthropic-secondary\".chat-model.provider", "anthropic")
+                .withDefaultValue("quarkus.langchain4j.\"fallback\".chat-model.provider", "ollama")
+                .withDefaultValue("quarkus.langchain4j.\"fallback\".embedding-model.provider", "ollama")
+                .withDefaultValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url",
+                        "https://claude-one.example/v1/")
+                .withDefaultValue("quarkus.langchain4j.anthropic.\"anthropic-secondary\".base-url",
+                        "https://claude-two.example/v1/")
+                .withDefaultValue("quarkus.langchain4j.openai.\"primary\".base-url", "https://unused-openai.example/v1")
+                .withDefaultValue("qlawkus.embedding.base-url", "http://ollama.example:11434/v1");
+        SmallRyeConfig config = values.build();
+
+        Set<String> resolved = new ModelEndpoints(config, config.getConfigMapping(ModelFallbackConfig.class))
+                .endpoints().stream().map(URI::getHost).collect(Collectors.toSet());
+
+        assertEquals(Set.of("claude-one.example", "claude-two.example", "ollama.example", "localhost"), resolved);
+    }
+
     private static Set<String> hosts(String... settings) {
         SmallRyeConfigBuilder values = new SmallRyeConfigBuilder()
                 .withConverter(Duration.class, 200, new DurationConverter()).withMapping(ModelFallbackConfig.class);

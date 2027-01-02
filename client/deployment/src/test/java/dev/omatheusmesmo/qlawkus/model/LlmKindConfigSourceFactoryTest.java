@@ -299,4 +299,113 @@ class LlmKindConfigSourceFactoryTest {
         assertEquals("nvidia/nemotron-3.5-embed-1b", config.getConfigValue(EMBEDDING_MODEL).getValue());
         assertEquals("embedding-secret", config.getConfigValue(EMBEDDING_API_KEY).getValue());
     }
+
+    @Test
+    void anthropicKindEmitsAnthropicKeysAndDisablesOpenAiWhenModuleIsPresent() {
+        SmallRyeConfig config = configWith(new LlmKindConfigSourceFactory(true), Map.of(
+                "LLM_KIND", "anthropic",
+                "LLM_API_KEY", "anthropic-secret",
+                "quarkus.langchain4j.openai.\"primary\".api-key", "old-openai-key"));
+
+        assertEquals("true",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".enable-integration")
+                        .getValue());
+        assertEquals("https://api.anthropic.com/v1/",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url").getValue());
+        assertEquals("anthropic-secret",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key").getValue());
+        assertEquals("claude-sonnet-5-6",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".chat-model.model-name")
+                        .getValue());
+        assertEquals("true",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-secondary\".enable-integration")
+                        .getValue());
+        assertEquals("claude-haiku-5-5",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-secondary\".chat-model.model-name")
+                        .getValue());
+        assertEquals("anthropic-secret",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-secondary\".api-key").getValue());
+        assertEquals("true", config.getConfigValue(SECONDARY_ENABLED).getValue());
+        assertEquals("false",
+                config.getConfigValue("quarkus.langchain4j.openai.\"primary\".enable-integration").getValue());
+        assertEquals("false",
+                config.getConfigValue("quarkus.langchain4j.openai.\"secondary\".enable-integration").getValue());
+        assertEquals("200000",
+                config.getConfigValue(LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY).getValue());
+        assertEquals("http://localhost:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("no-key", config.getConfigValue(EMBEDDING_API_KEY).getValue());
+    }
+
+    @Test
+    void anthropicKindDoesNotReuseOpenAiKeyOrEmitNativeAnthropicKeysWhenAbsent() {
+        SmallRyeConfig config = configWith(new LlmKindConfigSourceFactory(false), Map.of(
+                "LLM_KIND", "anthropic",
+                "quarkus.langchain4j.openai.\"primary\".api-key", "old-openai-key"));
+
+        assertEquals("false",
+                config.getConfigValue("quarkus.langchain4j.openai.\"primary\".enable-integration").getValue());
+        assertEquals("false",
+                config.getConfigValue("quarkus.langchain4j.openai.\"secondary\".enable-integration").getValue());
+        assertNull(config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key").getValue());
+        assertNull(config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".base-url").getValue());
+        assertEquals("http://localhost:11434/v1", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("no-key", config.getConfigValue(EMBEDDING_API_KEY).getValue());
+    }
+
+    @Test
+    void nonAnthropicKindDisablesAnthropicWhenModuleIsPresentAndKeepsOpenAiKeysUnchanged() {
+        SmallRyeConfig withoutModule = configWith(new LlmKindConfigSourceFactory(false),
+                Map.of("LLM_KIND", "nvidia", "LLM_API_KEY", "nv-secret"));
+        SmallRyeConfig withModule = configWith(new LlmKindConfigSourceFactory(true),
+                Map.of("LLM_KIND", "nvidia", "LLM_API_KEY", "nv-secret"));
+
+        for (String key : List.of(PRIMARY_BASE_URL, PRIMARY_API_KEY, PRIMARY_CHAT_MODEL,
+                SECONDARY_BASE_URL, SECONDARY_API_KEY, SECONDARY_CHAT_MODEL, SECONDARY_ENABLED,
+                EMBEDDING_BASE_URL, EMBEDDING_API_KEY, EMBEDDING_MODEL, EMBEDDING_SIZE,
+                LlmKindConfigSourceFactory.OWNER_CONTEXT_WINDOW_KEY)) {
+            assertEquals(withoutModule.getConfigValue(key).getValue(), withModule.getConfigValue(key).getValue(), key);
+        }
+        assertNull(withoutModule
+                .getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".enable-integration").getValue());
+        assertEquals("false", withModule
+                .getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".enable-integration").getValue());
+        assertEquals("false", withModule
+                .getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-secondary\".enable-integration").getValue());
+    }
+
+    @Test
+    void anthropicChatKeyNeverGoesToAnotherProvidersEmbeddingEndpoint() {
+        SmallRyeConfig config = configWith(new LlmKindConfigSourceFactory(true), Map.of(
+                "LLM_KIND", "anthropic",
+                "LLM_API_KEY", "anthropic-secret",
+                "LLM_EMBEDDING_KIND", "openai"));
+
+        assertEquals("no-key", config.getConfigValue(EMBEDDING_API_KEY).getValue());
+        assertEquals("https://api.openai.com/v1/", config.getConfigValue(EMBEDDING_BASE_URL).getValue());
+        assertEquals("anthropic-secret",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key").getValue());
+    }
+
+    @Test
+    void anthropicSecondaryKeyFollowsNativeAnthropicPrimaryKeyFromKeystore() {
+        SmallRyeConfig config = new SmallRyeConfigBuilder()
+                .addDefaultInterceptors()
+                .withSources(new LlmKindConfigSourceFactory(true))
+                .withSources(new PropertiesConfigSource(Map.of("LLM_KIND", "anthropic"), "env", OVERRIDE_SOURCE_ORDINAL))
+                .withSources(new PropertiesConfigSource(Map.of(
+                        "quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key", "stored-anthropic-key"),
+                        "keystore", 350))
+                .build();
+
+        assertEquals("stored-anthropic-key",
+                config.getConfigValue("quarkus.langchain4j.anthropic.\"anthropic-secondary\".api-key").getValue());
+    }
+
+    private static SmallRyeConfig configWith(LlmKindConfigSourceFactory factory, Map<String, String> overrides) {
+        return new SmallRyeConfigBuilder()
+                .addDefaultInterceptors()
+                .withSources(factory)
+                .withSources(new PropertiesConfigSource(overrides, "env", OVERRIDE_SOURCE_ORDINAL))
+                .build();
+    }
 }

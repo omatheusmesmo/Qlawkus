@@ -44,6 +44,15 @@ class TierSourcePickTest {
     }
 
     @Test
+    void aMissingAnthropicSourceNamesTheMissingCapability() {
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> ModelTiers.pick(List.of(), "anthropic"));
+
+        assertEquals("No chat client for anthropic. Add the model.anthropic capability to use LLM_KIND=anthropic.",
+                failure.getMessage());
+    }
+
+    @Test
     void duplicateSourcesFailTheStart() {
         ChatModel chat = new ChatModel() {
         };

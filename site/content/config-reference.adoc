@@ -10,8 +10,10 @@ All runtime configuration for every module. Override any variable in your `.env`
 === Provider & resilience
 include::includes/qlawkus-client.adoc[]
 
-=== Provider kind (OpenAI-compatible)
+=== Provider kind (OpenAI-compatible and Anthropic)
 include::includes/qlawkus-client_qlawkus.openai.adoc[]
+
+`LLM_KIND=anthropic` uses the optional `model-anthropic` extension (capability `model.anthropic`, included in the published image). It exposes no `qlawkus.*` settings of its own; it reads `quarkus.langchain4j.anthropic."anthropic-primary".*` and `quarkus.langchain4j.anthropic."anthropic-secondary".*`, populated from `LLM_API_KEY`, `LLM_CHAT_MODEL`, `LLM_SECONDARY_CHAT_MODEL`, `LLM_BASE_URL` and `LLM_TIMEOUT`. Anthropic has no embeddings, so memory search uses the local Ollama unless `LLM_EMBEDDING_KIND` and `LLM_EMBEDDING_API_KEY` are set.
 
 === Models
 include::includes/qlawkus-client_qlawkus.model.adoc[]

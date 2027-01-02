@@ -207,12 +207,14 @@ Set `LLM_API_KEY` in `.env`. The Compose files ship `LLM_KIND=nvidia`; override 
 
 [source,bash]
 ----
-echo "LLM_KIND=nvidia"      >> .env   # or openai, deepseek, mistral, groq, xai, openrouter
+echo "LLM_KIND=nvidia"      >> .env   # or openai, anthropic, deepseek, mistral, groq, xai, openrouter
 echo "LLM_API_KEY=nvapi-xxxx" >> .env
 ./run.sh prod
 ----
 
-`groq`, `xai` and `openrouter` have no embedding model, which the memory search needs. With one of them, embeddings come from the local Ollama of the fallback tier (`OLLAMA_FALLBACK_BASE_URL` and `OLLAMA_FALLBACK_EMBEDDING_MODEL`), which `docker-compose.yml` and `docker-compose.local.yml` include and `docker-compose.files.yml` does not. Without an Ollama the agent still answers, but without that search. To use another provider for embeddings, set `LLM_EMBEDDING_KIND` and `LLM_EMBEDDING_API_KEY`.
+For Claude directly through Anthropic, set `LLM_KIND=anthropic` and `LLM_API_KEY` (the published image includes the `model.anthropic` capability). Defaults are `claude-sonnet-5-6` for the primary tier and `claude-haiku-5-5` for the secondary tier. You can also set `LLM_CHAT_MODEL=claude-opus-5-6`; it costs twice as much per token and needs 30-day data retention, so an organization with zero data retention gets an error.
+
+`anthropic`, `groq`, `xai` and `openrouter` have no embedding model, which the memory search needs. With one of those kinds, embeddings come from the local Ollama of the fallback tier (`OLLAMA_FALLBACK_BASE_URL` and `OLLAMA_FALLBACK_EMBEDDING_MODEL`), which `docker-compose.yml` and `docker-compose.local.yml` include and `docker-compose.files.yml` does not. Without an Ollama the agent still answers, but without that search. To use another provider for embeddings, set `LLM_EMBEDDING_KIND` and `LLM_EMBEDDING_API_KEY`; the chat key is never sent to another provider's embedding endpoint.
 
 The container maps host port *8742* to container `8080` (the Google OAuth redirect URI expects 8742).
 

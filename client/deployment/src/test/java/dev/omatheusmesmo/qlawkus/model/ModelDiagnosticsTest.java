@@ -85,6 +85,31 @@ class ModelDiagnosticsTest {
         assertEquals("Set LLM_API_KEY.", line.action());
     }
 
+    @Test
+    void anthropicKindReportsItsAnthropicKeyAndModel() {
+        Config config = mock(Config.class);
+        when(config.getOptionalValue(eq("qlawkus.openai.kind"), eq(String.class)))
+                .thenReturn(Optional.of("anthropic"));
+        when(config.getOptionalValue(eq("LLM_KIND"), eq(String.class))).thenReturn(Optional.empty());
+        when(config.getOptionalValue(eq("quarkus.langchain4j.anthropic.\"anthropic-primary\".api-key"),
+                eq(String.class))).thenReturn(Optional.of(SECRET));
+        when(config.getOptionalValue(eq("quarkus.langchain4j.anthropic.\"anthropic-primary\".chat-model.model-name"),
+                eq(String.class))).thenReturn(Optional.of("claude-sonnet-5-6"));
+        when(config.getOptionalValue(eq(PRIMARY_KEY), eq(String.class))).thenReturn(Optional.empty());
+
+        ModelFallbackConfig fallbackConfig = mock(ModelFallbackConfig.class);
+        when(fallbackConfig.secondaryEnabled()).thenReturn(true);
+        when(fallbackConfig.fallbackEnabled()).thenReturn(true);
+
+        PrimaryCircuit circuit = mock(PrimaryCircuit.class);
+        when(circuit.isOpen()).thenReturn(false);
+
+        DiagnosticLine line = new ModelDiagnostics(ActiveModel.of(config), fallbackConfig, circuit).lines().get(0);
+
+        assertEquals("kind=anthropic primary=claude-sonnet-5-6 secondary=on fallback=on", line.summary());
+        assertEquals(DiagnosticLine.Severity.OK, line.severity());
+    }
+
     private static DiagnosticLine line(Optional<String> kind, Optional<String> apiKey, boolean secondary,
             boolean fallback) {
         return line(kind, apiKey, secondary, fallback, false);
