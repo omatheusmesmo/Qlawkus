@@ -229,6 +229,19 @@
         templateSave.disabled = templateBusy;
     }
 
+    function copyTemplate(template) {
+        editTemplate(null);
+        templateHeading.textContent = "Copy of " + template.id;
+        templateId.value = template.id.slice(0, 27) + "-copy";
+        templateTitle.value = template.title;
+        templatePlaceholders.value = template.placeholders?.length ? template.placeholders.join(", ") : "";
+        templateTasks.value = JSON.stringify(template.tasks || [], null, 2);
+        templateConfirmed.checked = true;
+        templateUnattended.checked = false;
+        templateId.focus();
+        templateId.select();
+    }
+
     function renderTask(task) {
         const item = element("li", undefined, "spec-task");
         item.append(element("span", task.name, "mono spec-task-name"));
@@ -251,6 +264,7 @@
         for (const template of templates) {
             const item = element("li", undefined, "spec-card");
 
+            const shipped = template.origin === "SHIPPED";
             const top = element("div", undefined, "spec-card-top");
             top.append(element("strong", template.id, "mono"),
                 element("span", template.confirmed ? "Confirmed" : "Draft",
@@ -258,6 +272,9 @@
             const title = element("p", template.title, "spec-card-title");
 
             const meta = element("div", undefined, "spec-card-meta");
+            if (shipped) {
+                meta.append(element("span", "Shipped", "chip"));
+            }
             if (template.placeholders && template.placeholders.length) {
                 for (const placeholder of template.placeholders) {
                     meta.append(element("span", placeholder, "chip mono"));
@@ -275,28 +292,39 @@
             }
 
             const actionWrap = element("div", undefined, "row-actions");
-            if (!template.confirmed) {
-                const confirmBtn = element("button", "Confirm", "btn btn-primary btn-sm");
-                confirmBtn.type = "button";
-                confirmBtn.setAttribute("aria-label", "Confirm " + template.id);
-                confirmBtn.addEventListener("click", () => confirmTemplateById(template.id));
-                actionWrap.append(confirmBtn);
-            }
-            const editBtn = element("button", "Edit", "btn btn-secondary btn-sm");
-            editBtn.type = "button";
-            editBtn.setAttribute("aria-label", "Edit template " + template.id);
-            editBtn.addEventListener("click", () => {
-                if (templateBusy) return;
-                editTemplate(template);
-                templateTitle.focus();
-            });
-            actionWrap.append(editBtn);
+            if (shipped) {
+                const copyBtn = element("button", "Copy", "btn btn-secondary btn-sm");
+                copyBtn.type = "button";
+                copyBtn.setAttribute("aria-label", "Copy template " + template.id);
+                copyBtn.addEventListener("click", () => {
+                    if (templateBusy) return;
+                    copyTemplate(template);
+                });
+                actionWrap.append(copyBtn);
+            } else {
+                if (!template.confirmed) {
+                    const confirmBtn = element("button", "Confirm", "btn btn-primary btn-sm");
+                    confirmBtn.type = "button";
+                    confirmBtn.setAttribute("aria-label", "Confirm " + template.id);
+                    confirmBtn.addEventListener("click", () => confirmTemplateById(template.id));
+                    actionWrap.append(confirmBtn);
+                }
+                const editBtn = element("button", "Edit", "btn btn-secondary btn-sm");
+                editBtn.type = "button";
+                editBtn.setAttribute("aria-label", "Edit template " + template.id);
+                editBtn.addEventListener("click", () => {
+                    if (templateBusy) return;
+                    editTemplate(template);
+                    templateTitle.focus();
+                });
+                actionWrap.append(editBtn);
 
-            const removeBtn = element("button", "Remove", "btn btn-danger btn-sm");
-            removeBtn.type = "button";
-            removeBtn.setAttribute("aria-label", "Remove template " + template.id);
-            removeBtn.addEventListener("click", () => removeTemplateById(template.id));
-            actionWrap.append(removeBtn);
+                const removeBtn = element("button", "Remove", "btn btn-danger btn-sm");
+                removeBtn.type = "button";
+                removeBtn.setAttribute("aria-label", "Remove template " + template.id);
+                removeBtn.addEventListener("click", () => removeTemplateById(template.id));
+                actionWrap.append(removeBtn);
+            }
 
             item.append(top, title, meta, tasks, actionWrap);
             list.append(item);

@@ -49,35 +49,36 @@ public class CrewTemplateAdminResource {
     @GET
     public Response list() {
         requireOwner();
-        return uncached(new TemplatesView(templates.list(), templates.models()));
+        return uncached(new TemplatesView(templates.views(), templates.models()));
     }
 
     @GET
     @Path("/{id}")
     public Response get(@PathParam("id") String id) {
         requireOwner();
-        return uncached(templates.get(id));
+        return uncached(templates.view(id));
     }
 
     @POST
     public Response create(@NotNull TemplateRequest request) {
         requireOwner();
         CrewTemplate created = templates.create(request.toInput());
-        return Response.status(Response.Status.CREATED).entity(created).build();
+        return Response.status(Response.Status.CREATED)
+                .entity(CrewTemplateView.of(created, CrewTemplateView.Origin.OWNER)).build();
     }
 
     @PUT
     @Path("/{id}")
-    public CrewTemplate update(@PathParam("id") String id, @NotNull TemplateRequest request) {
+    public CrewTemplateView update(@PathParam("id") String id, @NotNull TemplateRequest request) {
         requireOwner();
-        return templates.update(id, request.toInput());
+        return CrewTemplateView.of(templates.update(id, request.toInput()), CrewTemplateView.Origin.OWNER);
     }
 
     @POST
     @Path("/{id}/confirm")
-    public CrewTemplate confirm(@PathParam("id") String id) {
+    public CrewTemplateView confirm(@PathParam("id") String id) {
         requireOwner();
-        return templates.confirm(id);
+        return CrewTemplateView.of(templates.confirm(id), CrewTemplateView.Origin.OWNER);
     }
 
     @DELETE
@@ -104,7 +105,7 @@ public class CrewTemplateAdminResource {
     }
 
     @RegisterForReflection
-    record TemplatesView(List<CrewTemplate> templates, List<SpecialistsConfig.Tier> models) {
+    record TemplatesView(List<CrewTemplateView> templates, List<SpecialistsConfig.Tier> models) {
     }
 
     @RegisterForReflection

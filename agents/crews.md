@@ -85,6 +85,16 @@ User-facing rules: `site/content/architecture.adoc` ("Shipped roles").
 - A role that is on by default needs an evaluation first, see below.
 - An earlier release rejects the whole catalog when one entry holds more than 1,200 characters of instructions. Say so in the notes of the release that raised the limit.
 
+## Shipped crew templates
+
+User-facing rules: `site/content/architecture.adoc` ("Crew templates") and `site/content/web-search.adoc` ("Research crew template").
+
+- `SpecialistsProcessor.shippedCrewTemplates` reads `META-INF/qlawkus/crew-templates/*.yml` at build time (`ShippedCrewTemplateFiles`, `ShippedCrewTemplateFile`) through `ApplicationArchive.getRootDirectories()` (same jar trap as shipped roles) and records them into `ShippedCrewTemplates` via `SpecialistsRecorder`. `ShippedCrewTemplate` and `ShippedCrewTemplateTask` must stay single-constructor records of plain text, booleans and lists so Quarkus can emit them into bytecode.
+- Shipped templates are always confirmed, read only (409 on update, delete, confirm or shadowing create/propose), and never `unattended`: `ShippedCrewTemplateFile` binds the YAML strictly, so an `unattended` or `worktree` key stops the build, and `ShippedCrewTemplate.toCrewTemplate()` passes `unattended = false`.
+- A task with no `tools` may use every `read` tool, private data included. Give every task of a shipped template that sees page text an explicit list.
+- `CrewTemplateService.hasTemplates()` returns true when shipped templates are offered even before `crew-templates.json` exists, so `viewCrewTemplate` and `runCrewTemplate` stay available as follow-ups. `qlawkus.specialists.shipped.enabled=false` hides shipped templates while keeping owner copies.
+- The shipped `research` template has 5 workers (3 parallel read-only researchers with `searchWeb` and `fetchUrl`, `checker` using shipped `fact-checker`, `writer` after `checker`), so `qlawkus.specialists.crew.max-workers` defaults to `5` (previously `4`). All dependencies keep `requiresSuccess: false` so partial results still flow to `checker` and `writer` when a budget ends early.
+
 ### Adding a role with its evaluation
 
 A role of this repository is three files of `specialists/runtime`, in one pull request, and `ShippedRolesTest` fails the build when one is missing, is out of date or is below the bar:

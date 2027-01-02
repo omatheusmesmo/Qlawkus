@@ -194,7 +194,7 @@ Environment variable: `+++QLAWKUS_SPECIALISTS_CREW_MAX_WORKERS+++`
 endif::add-copy-button-to-env-var[]
 --
 |int
-|`+++4+++`
+|`+++5+++`
 
 a| [[qlawkus-specialists_qlawkus-specialists-crew-max-active]] [.property-path]##link:#qlawkus-specialists_qlawkus-specialists-crew-max-active[`+++qlawkus.specialists.crew.max-active+++`]##
 ifdef::add-copy-button-to-config-props[]

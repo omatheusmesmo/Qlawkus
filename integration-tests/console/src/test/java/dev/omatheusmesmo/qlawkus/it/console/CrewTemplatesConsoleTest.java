@@ -83,8 +83,22 @@ class CrewTemplatesConsoleTest {
         owner().get("/console/specialists.js").then().statusCode(200)
                 .body(containsString("/api/admin/crew-templates"))
                 .body(containsString("unattended"))
+                .body(containsString("copyTemplate"))
                 .body(containsString("qlawkusConfirm"))
                 .body(containsString("qlawkusToast"));
+
+        owner().get(API).then().statusCode(200)
+                .body("templates.find { it.id == 'research' }.origin", equalTo("SHIPPED"))
+                .body("templates.find { it.id == 'research' }.confirmed", equalTo(true))
+                .body("templates.find { it.id == 'research' }.unattended", equalTo(false));
+        owner().get(API + "/research").then().statusCode(200)
+                .body("origin", equalTo("SHIPPED"))
+                .body("tasks.size()", equalTo(5));
+        owner().body("""
+                {"id":"research","title":"Changed","tasks":[{"name":"a","brief":"b"}]}
+                """).put(API + "/research").then().statusCode(409);
+        owner().post(API + "/research/confirm").then().statusCode(409);
+        owner().delete(API + "/research").then().statusCode(409);
 
         owner().get(API + "/" + id).then().statusCode(404);
         owner().body("""

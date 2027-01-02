@@ -86,7 +86,7 @@ public interface SpecialistsConfig {
         boolean enabled();
 
         /** Most tasks one crew accepts. */
-        @WithDefault("4")
+        @WithDefault("5")
         @Min(1)
         @Max(8)
         int maxWorkers();

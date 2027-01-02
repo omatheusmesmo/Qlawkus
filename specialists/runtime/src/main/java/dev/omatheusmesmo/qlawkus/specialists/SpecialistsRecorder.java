@@ -12,4 +12,8 @@ public class SpecialistsRecorder {
     public RuntimeValue<ShippedSpecialists> shipped(List<ShippedSpecialist> roles) {
         return new RuntimeValue<>(new ShippedSpecialists(roles));
     }
+
+    public RuntimeValue<ShippedCrewTemplates> shippedTemplates(List<ShippedCrewTemplate> templates) {
+        return new RuntimeValue<>(new ShippedCrewTemplates(templates));
+    }
 }
